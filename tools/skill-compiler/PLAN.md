@@ -88,29 +88,29 @@ flowchart TD
 ## Phases
 
 ### Phase 1 — core model
-- [ ] `trace.py` loader and `extract.py` step extraction + run rejection reasons
-- [ ] `values.py` expression AST, evaluation, source enumeration
-- [ ] `program.py` dataclasses with JSON round-trip
+- [x] `trace.py` loader and `extract.py` step extraction + run rejection reasons
+- [x] `values.py` expression AST, evaluation, source enumeration
+- [x] `program.py` dataclasses with JSON round-trip
 
 ### Phase 2 — engines
-- [ ] candidate generation: exact, nested paths, numeric conversion, len, string templates (greedy cover), list joins
-- [ ] `loops.py` for-each detection over list outputs/inputs (scalar and dict items), 0/1-iteration folding
-- [ ] `align.py` LCS progressive alignment, optional slots
-- [ ] `generalize.py` verify-on-all bindings, constants, parameter schema, conditions for optional steps, unbindable → parameters
-- [ ] outcome generalization (return expression)
-- [ ] `executor.py` interpreter + `MockTools`, self-check against every trace
-- [ ] `quality.py` scoring + rejection reasons (failed runs, inconsistent sequences, self-check failure)
+- [x] candidate generation: exact, nested paths, numeric conversion, len, string templates (greedy cover), list joins
+- [x] `loops.py` for-each detection over list outputs/inputs (scalar and dict items), 0/1-iteration folding
+- [x] `align.py` LCS progressive alignment, optional slots
+- [x] `generalize.py` verify-on-all bindings, constants, parameter schema, conditions for optional steps, unbindable → parameters
+- [x] outcome generalization (return expression)
+- [x] `executor.py` interpreter + `MockTools`, self-check against every trace
+- [x] `quality.py` scoring + rejection reasons (failed runs, inconsistent sequences, self-check failure)
 
 ### Phase 3 — outputs and CLI
-- [ ] `codegen.py` readable `skill.py` (`run(params, tools)`), `SKILL.md` with frontmatter, `skill.json`, generated pytest checks + fixtures
-- [ ] `gate.py` subprocess test runner with timeout and dry-run
-- [ ] `library.py` publish, semver bump (major/minor/patch) with change report, index.json, list/show/diff
-- [ ] `cli.py` with compile/test/publish/list/show/diff
+- [x] `codegen.py` readable `skill.py` (`run(params, tools)`), `SKILL.md` with frontmatter, `skill.json`, generated pytest checks + fixtures
+- [x] `gate.py` subprocess test runner with timeout and dry-run
+- [x] `library.py` publish, semver bump (major/minor/patch) with change report, index.json, list/show/diff
+- [x] `cli.py` with compile/test/publish/list/show/diff
 
 ### Phase 4 — tests, examples, docs
-- [ ] unit tests per engine; end-to-end CLI tests via subprocess
-- [ ] examples: invoice traces (copied Flight Recorder samples), backup traces (optional step + condition), issue-triage traces (loop over dict items), generator script, published sample library
-- [ ] README
+- [x] unit tests per engine; end-to-end CLI tests via subprocess
+- [x] examples: invoice traces (copied Flight Recorder samples), backup traces (optional step + condition), issue-triage traces (loop over dict items), generator script, published sample library
+- [x] README
 
 ## Test strategy
 
