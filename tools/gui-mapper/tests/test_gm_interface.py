@@ -107,7 +107,7 @@ def test_desktop_interfaces(load_example):
     ({"autocomplete": "shipping postal-code"}, {}, "x", "postal_code"), ({"autocomplete": "cc-number"}, {}, "x", "card_number"),
     ({}, {}, "E-mail address", "email"), ({}, {}, "Mobile phone", "phone"), ({"field": "zip"}, {}, "", "postal_code"),
     ({}, {}, "Date of birth", "date"), ({}, {}, "Quantity", "number"), ({}, {"multiline": True}, "Comments", "multiline"),
-    ({}, {}, "Full name", "text"),
+    ({}, {}, "Full name", "text"), ({}, {}, "Passport number", "text"), ({}, {}, "Boarding pass", "text"),
 ])
 def test_infer_field_type(attrs, states, name, expected):
     assert infer_field_type(Element("textbox", name, attrs=attrs, states=states)) == expected
@@ -181,3 +181,65 @@ def test_stubs_for_every_example_compile(examples_dir):
     for f in sorted(examples_dir.rglob("*.html")) + sorted((examples_dir / "desktop").glob("*.json")):
         code = to_python_stub(synthesize_interface(load_tree(f)))
         compile(code, f.name, "exec")
+
+
+def test_interface_hardening_edge_cases():
+    # Reserved field names (Submit, Self, Class) + triple-quoted app title compile and execute
+    t = html_to_tree(
+        '<title>App """v2"""</title>'
+        '<form aria-label="F">'
+        '<input id="s1" aria-label="Submit" required>'
+        '<input id="s2" aria-label="Self">'
+        '<input id="s3" aria-label="Class">'
+        '<input id="s4" aria-label="Class_">'
+        '<select id="tags" multiple aria-label="Tags"><option>a</option><option>b</option></select>'
+        '<button type="submit">Go</button></form>'
+    )
+    iface = synthesize_interface(t)
+    code = to_python_stub(iface)
+    ns: dict = {}
+    exec(compile(code, "edge_stub.py", "exec"), ns)
+    driver = ns["RecordingDriver"]()
+    client = ns[next(k for k in ns if k.endswith("Client"))](driver)
+    client.fill_f_form(submit_2="note", self_2="me", class_="A", class_2="B", tags=["a"])
+    assert ("set_text", "#s1", {"text": "note"}) in driver.calls
+    assert ("click", 'button[name="Go"]', {}) in driver.calls
+    with pytest.raises(ValueError):
+        client.select_tags(["invalid"])
+    with pytest.raises(ValueError):
+        to_python_stub(iface, class_name="123 bad")
+    with pytest.raises(ValueError):
+        to_python_stub(iface, class_name="class")
+
+    # Form whose controls are all nested inside fieldsets is still detected
+    t_fs = html_to_tree(
+        '<form aria-label="Checkout">'
+        '<fieldset><legend>Addr</legend><input id="city" aria-label="City"></fieldset>'
+        '<fieldset><legend>Go</legend><button type="submit">Pay</button></fieldset></form>'
+    )
+    iface_fs = synthesize_interface(t_fs)
+    assert len(iface_fs["forms"]) == 1 and iface_fs["forms"][0]["submit"] == "click_pay_button"
+    assert any(a["name"] == "fill_checkout_form" for a in iface_fs["actions"])
+
+    # Radio groups are scoped per form, deduplicated when unlabeled, and enabled if any option is enabled
+    t_rad = html_to_tree(
+        '<form aria-label="Billing"><input type="radio" name="plan" disabled aria-label="Monthly">'
+        '<input type="radio" name="plan" aria-label="Annual"></form>'
+        '<form aria-label="Shipping"><input type="radio" name="plan" aria-label="Standard">'
+        '<input type="radio" name="plan" aria-label="Express"></form>'
+        '<fieldset><legend>Empty</legend><input type="radio" name="u"><input type="radio" name="u"></fieldset>'
+    )
+    acts = actions_by_name(synthesize_interface(t_rad))
+    assert acts["choose_plan"]["options"] == ["Monthly", "Annual"] and acts["choose_plan"]["enabled"] is True
+    assert acts["shipping_choose_plan"]["options"] == ["Standard", "Express"]
+    assert acts["choose_empty"]["options"] == ["u", "u_2"] and len(acts["choose_empty"]["option_selectors"]) == 2
+
+    # Action names stay within the 64-char tool name limit
+    t_long = html_to_tree(
+        '<form aria-label="Very Long Enterprise Account Configuration Group Name">'
+        '<button>Download Complete Financial Audit Report</button></form>'
+        '<form aria-label="Second Very Long Enterprise Account Configuration Group">'
+        '<button>Download Complete Financial Audit Report</button></form>'
+    )
+    names = [a["name"] for a in synthesize_interface(t_long)["actions"]]
+    assert len(set(names)) == len(names) and all(len(n) <= 64 for n in names)

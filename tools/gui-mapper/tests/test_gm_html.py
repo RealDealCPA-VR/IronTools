@@ -47,6 +47,12 @@ def roles(html: str) -> list[str]:
     ('<h2 id="x">Section <br>title</h2>', "x", "Section title"),
     ('<form id="x"><h2>Contact us</h2><input></form>', "x", "Contact us"),
     ('<form id="x" name="search-form"><input></form>', "x", "search-form"),
+    ('<input id="x" type="button" title="Go">', "x", "Go"),
+    ('<input id="x" type="image" title="Send" src="s.png">', "x", "Send"),
+    ('<span id="a" aria-label="   ">Fallback</span><input id="x" aria-labelledby="a">', "x", "Fallback"),
+    ('<label for="other">Wrong <input id="x" title="Right"></label>', "x", "Right"),
+    ('<fieldset id="x" title="Box"><legend></legend><input></fieldset>', "x", "Box"),
+    ('<dialog id="x" open><h2 hidden>Secret</h2><h2>Visible</h2></dialog>', "x", "Visible"),
 ])
 def test_accessible_name(html, el_id, expected):
     assert accessible_name_of(html, el_id) == expected
@@ -101,10 +107,13 @@ def test_th_scope_and_summary():
 def test_hidden_content_is_pruned():
     html = """<div hidden><button>h1</button></div><div aria-hidden="true"><button>h2</button></div>
     <div style="display: none"><button>h3</button></div><div style="visibility:hidden"><button>h4</button></div>
+    <div style="display:\n  none !important"><button>h4b</button></div>
+    <div style="--display:none"><button>custom-prop-ok</button></div>
     <input type="hidden" name="csrf"><script>var b = "<button>h5</button>";</script><style>button{}</style>
-    <template><button>h6</button></template><noscript><button>h7</button></noscript><button>visible</button>"""
+    <template><template><button>h6a</button></template><template/><button>h6b</button></template>
+    <noscript><button>h7</button></noscript><button>visible</button>"""
     names = [e.name for e in html_to_tree(html).iter() if e.role == "button"]
-    assert names == ["visible"]
+    assert names == ["custom-prop-ok", "visible"]
 
 
 # ----------------------------------------------------------------------------- states and values
@@ -180,9 +189,31 @@ def test_text_handling():
 
 
 def test_labels_do_not_duplicate_as_text():
-    t = html_to_tree('<label for="a">Alpha</label><input id="a"><label><input type="checkbox"> Beta</label><label>Loose</label>')
+    t = html_to_tree(
+        '<label for="a"><span>Alpha</span></label><input id="a">'
+        '<label><input type="checkbox"> <span>Beta</span> <a href="/t">Terms</a></label><label>Loose</label>'
+    )
     texts = [e.name for e in t.iter() if e.role == "text"]
     assert texts == ["Loose"]
+    assert any(e.role == "link" and e.name == "Terms" for e in t.iter())
+
+
+def test_bom_empty_and_aria_labelledby_images(tmp_path):
+    from gui_mapper.adapters.html import load_html
+
+    assert html_to_tree("").root.role == "document" and html_to_tree("").root.children == []
+    p = tmp_path / "bom.html"
+    p.write_bytes(b"\xef\xbb\xbf<!DOCTYPE html><title>Caf\xc3\xa9</title><button>Save</button>")
+    t = load_html(p)
+    assert [(c.role, c.name) for c in t.root.children] == [("button", "Save")]
+    t2 = html_to_tree('<span id="l">Logo</span><img alt="" aria-labelledby="l"><svg aria-labelledby="l"></svg>'
+                      '<select><option hidden>Secret</option><option>Shown</option></select>'
+                      '<input type="email" type="text" aria-label="Mail">')
+    assert [e.role for e in t2.iter() if e.name == "Logo"] == ["text", "image", "image"]
+    sel = next(e for e in t2.iter() if e.role == "combobox")
+    assert sel.attrs["options"] == ["Shown"]
+    mail = next(e for e in t2.iter() if e.name == "Mail")
+    assert mail.attrs["type"] == "email"  # HTML5: first duplicate attribute wins
 
 
 def test_title_and_lang():

@@ -51,6 +51,7 @@ _STATE_ALIASES = {
     "pressed": "pressed", "offscreen": "offscreen", "isoffscreen": "offscreen", "required": "required",
     "readonly": "readonly", "read only": "readonly", "isreadonly": "readonly", "invalid": "invalid", "modal": "modal",
     "multiline": "multiline", "multi line": "multiline", "multiselectable": "multiselectable", "editable": "editable",
+    "protected": "protected", "ispassword": "protected",
 }
 
 _STATE_EXTRA = frozenset({"disabled", "visible", "isvisible", "displayed", "hidden"})
@@ -100,19 +101,38 @@ def states_from(d: dict[str, Any]) -> dict[str, Any]:
 
 
 def rebuild_flat(nodes: list[dict[str, Any]], child_key: str = "children") -> dict[str, Any] | None:
-    """Turn ``[{i, parent, ...}]`` (parents before children) into a nested tree."""
+    """Turn ``[{i, parent, ...}]`` into a nested tree (handles any node order and guards against cycles)."""
+    ordered: list[tuple[Any, dict[str, Any]]] = []
     by_index: dict[Any, dict[str, Any]] = {}
-    root = None
     for pos, n in enumerate(nodes):
+        if not isinstance(n, dict):
+            continue
         node = dict(n)
         node[child_key] = []
         idx = node.get("i", pos)
-        by_index[idx] = node
+        if idx not in by_index:
+            by_index[idx] = node
+            ordered.append((idx, node))
+    parent_of: dict[Any, Any] = {}
+    root = None
+    for idx, node in ordered:
         parent = node.get("parent", -1)
-        if parent in (-1, None) or parent not in by_index:
+        if parent in (-1, None) or parent not in by_index or parent == idx:
             if root is None:
                 root = node
             continue
+        cur = parent
+        cycle = False
+        while cur in parent_of:
+            cur = parent_of[cur]
+            if cur == idx:
+                cycle = True
+                break
+        if cycle:
+            if root is None:
+                root = node
+            continue
+        parent_of[idx] = parent
         by_index[parent][child_key].append(node)
     return root
 

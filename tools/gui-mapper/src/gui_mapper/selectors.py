@@ -173,11 +173,12 @@ def parse_selector(text: str) -> Selector:
     if not src:
         raise SelectorError("empty selector")
     if src.startswith("/"):
-        parts = [p for p in src.split("/") if p != ""]
-        try:
-            return Selector(index_path=tuple(int(p) for p in parts), text=src)
-        except ValueError as exc:
-            raise SelectorError(f"bad index path {src!r}") from exc
+        if src == "/":
+            return Selector(index_path=(), text=src)
+        parts = src[1:].split("/")
+        if any(not (p.isascii() and p.isdigit()) for p in parts):
+            raise SelectorError(f"bad index path {src!r}")
+        return Selector(index_path=tuple(int(p) for p in parts), text=src)
     lx = _Lexer(src)
     steps: list[Compound] = []
     combinator = " "
@@ -217,7 +218,8 @@ def parse_selector(text: str) -> Selector:
                     pred.op = m.group(1)
                     pred.value = lx.string(r"[^\]\s]+")
                     lx.skip_ws()
-                    if lx.peek() in ("i", "I") and lx.s[lx.i + 1:lx.i + 2] in ("]", " "):
+                    nxt = lx.s[lx.i + 1:lx.i + 2]
+                    if lx.peek() in ("i", "I") and (nxt == "]" or nxt.isspace()):
                         pred.ignore_case = True
                         lx.i += 1
                         lx.skip_ws()
@@ -340,7 +342,7 @@ _UNSTABLE_ID = re.compile(
 def is_stable_id(ident: str, platform: str = "") -> bool:
     if not ident:
         return False
-    if platform.startswith("windows") and re.fullmatch(r"\d{1,5}", ident):
+    if (platform.startswith("windows") or platform in ("uia", "win32")) and re.fullmatch(r"\d{1,5}", ident):
         return True  # Win32 dialog control ids are resource ids, stable across runs
     return _UNSTABLE_ID.search(ident) is None
 
@@ -372,7 +374,8 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
     if path is None:
         raise SelectorError("element is not part of this tree")
     el = tree.element_at(path)
-    assert el is not None
+    if el is None:
+        raise SelectorError("element is not part of this tree")
     out: list[Candidate] = []
 
     def add(sel: str, kind: str, score: int) -> bool:
@@ -394,7 +397,7 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
         if isinstance(v, str) and v:
             add(f"{el.role}[{key}={quote(v)}]", f"role+{key}", score)
     # scoped by the nearest ancestors that have a unique selector themselves
-    if len(out) < limit:
+    if len(out) < limit or max((c.score for c in out), default=0) < 75:
         for depth, anc in enumerate(tree.ancestors(path)[:6]):
             anc_path = path[: len(path) - 1 - depth]
             anc_sel = None
@@ -409,15 +412,18 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
                 break
             if el.name and add(f"{anc_sel} {el.role}", "scoped", 60):
                 break
-    if len(out) < limit:
+    if len(out) < limit or max((c.score for c in out), default=0) < 40:
         base = _role_name(el)
         hits = resolve(tree, base, index)
         idx = next((i for i, (p, _) in enumerate(hits) if p == path), None)
         if idx is not None:
             add(f"{base}:nth({idx})", "nth", 40 if el.name else 30)
     out.sort(key=lambda c: -c.score)
-    out = out[: max(limit - 1, 1)]
-    out.append(Candidate("/" + "/".join(map(str, path)), "index_path", 10))
+    idx_cand = Candidate("/" + "/".join(map(str, path)), "index_path", 10)
+    if limit <= 1:
+        return [out[0]] if out else [idx_cand]
+    out = out[: limit - 1]
+    out.append(idx_cand)
     return out
 
 

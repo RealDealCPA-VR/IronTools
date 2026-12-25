@@ -45,6 +45,11 @@ def test_screen_name():
     assert screen_name(html_to_tree("<h2>Heading</h2>")) == "Heading"
     modal = html_to_tree('<title>App</title><dialog open aria-modal="true"><h2>Confirm</h2></dialog>')
     assert screen_name(modal) == "Confirm"
+    from gui_mapper.adapters.uia import parse_uia
+
+    uia_modal = parse_uia({"platform": "windows-uia", "root": {"ControlType": "ControlType.Window", "Name": "App", "Children": [
+        {"ControlType": "ControlType.Window", "Name": "Save Changes", "IsModal": True, "ClassName": "#32770"}]}})
+    assert screen_name(uia_modal) == "Save Changes"
 
 
 # ----------------------------------------------------------------------------- sessions and graphs
@@ -121,6 +126,44 @@ def test_irontrace_inline_screens():
     assert [s.screen.root.name for s in steps] == ["A", "B"] and steps[0].action["kind"] == "click"
 
 
+def test_session_bom_truncated_irontrace_and_validation(tmp_path):
+    # Crash-truncated final line in IronTrace is tolerated
+    trace = tmp_path / "crashed.irontrace.jsonl"
+    trace.write_text(
+        "\ufeff"
+        + json.dumps({"v": 1, "run_id": "r1", "seq": 0, "ts": 0.0, "type": "run_start", "data": {"goal": "g", "agent": "a", "inputs": {}}}) + "\n"
+        + json.dumps({"v": 1, "run_id": "r1", "seq": 1, "ts": 1.0, "type": "observation", "data": {"source": "gui", "content": {"html": "<title>One</title><button>Go</button>"}}}) + "\n"
+        + json.dumps({"v": 1, "run_id": "r1", "seq": 2, "ts": 2.0, "type": "tool_call", "data": {"tool": "gui.click", "args": {"selector": "button"}, "call_id": "c1"}}) + "\n"
+        + '{"v": 1, "run_id": "r1", "seq": 3, "type": "observa',
+        encoding="utf-8",
+    )
+    steps = load_session(trace)
+    assert len(steps) == 1 and steps[0].screen.title == "One"
+    # Corrupted middle line still fails
+    bad_mid = tmp_path / "bad_mid.irontrace.jsonl"
+    bad_mid.write_text(
+        json.dumps({"v": 1, "run_id": "r1", "seq": 0, "ts": 0.0, "type": "run_start", "data": {}}) + "\n"
+        + "{broken middle\n"
+        + json.dumps({"v": 1, "run_id": "r1", "seq": 2, "ts": 2.0, "type": "run_end", "data": {"status": "aborted", "outcome": None}}) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        load_session(bad_mid)
+    # UTF-8 BOM session JSON works
+    bom_sess = tmp_path / "bom.json"
+    bom_sess.write_bytes(b'\xef\xbb\xbf{"steps":[{"screen":{"html":"<title>Line1\\nLine2</title>"},"action":{"kind":"click","selector":"#a","label":"go\\nnow"}},{"screen":{"html":"<title>Next</title>"}}]}')
+    g = build_graph(load_session(bom_sess))
+    assert "\n" not in g.to_mermaid().splitlines()[1] and 'go now' in g.to_mermaid()
+    with pytest.raises(KeyError):
+        g.node_for("")
+    assert g.node_for(g.nodes["s0"]["fingerprint"][:6].upper()) == "s0"
+    # Validation errors on malformed sessions & null seq in IronTrace
+    for bad in ([], {"steps": [{}]}, {"steps": [{"screen": {"html": "<p>x</p>"}, "action": "click"}]}):
+        with pytest.raises(ValueError):
+            session_from_doc(bad)  # type: ignore[arg-type]
+    assert session_from_irontrace([{"seq": None, "type": "run_start", "data": None}, "bad"]) == []  # type: ignore[list-item]
+
+
 # ----------------------------------------------------------------------------- UI diff
 
 
@@ -176,3 +219,15 @@ def test_diff_state_and_bounds_changes():
     assert ch['button "Go" #go']["state.enabled"] == {"from": True, "to": False} and "bounds" in ch['button "Go" #go']
     assert ch['checkbox "Opt" #opt']["state.checked"] == {"from": False, "to": True}
     assert d["broken_selectors"] == []
+
+
+def test_diff_interactive_root_and_reordered_options():
+    from gui_mapper.adapters.jsontree import json_to_tree
+
+    single = json_to_tree({"role": "button", "name": "OK"})
+    d = diff_trees(single, copy.deepcopy(single))
+    assert d["summary"]["selectors_ok"] == 1 and d["summary"]["selectors_broken"] == 0
+    a = html_to_tree('<select id="s"><option selected>A</option><option>B</option></select>')
+    b = html_to_tree('<select id="s"><option>B</option><option selected>A</option></select>')
+    d2 = diff_trees(a, b)
+    assert d2["changed"] == []

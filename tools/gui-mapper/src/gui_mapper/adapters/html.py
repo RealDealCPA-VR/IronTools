@@ -37,6 +37,7 @@ FORM_CONTROLS = frozenset({"input", "select", "textarea", "button", "fieldset", 
 KEEP_ATTRS = ("type", "href", "placeholder", "autocomplete", "pattern", "min", "max", "step", "maxlength", "minlength",
               "inputmode", "action", "method", "accept", "for", "lang", "target", "src", "alt")
 TEST_ID_ATTRS = ("data-testid", "data-test-id", "data-test", "data-qa", "data-cy", "data-automation-id")
+_HIDDEN_STYLE = re.compile(r"(?:^|;)(?:display:none|visibility:hidden)(?:;|!important|$)")
 
 
 class Node:
@@ -79,39 +80,53 @@ class DOMBuilder(HTMLParser):
         self.root = Node("#document")
         self.stack: list[Node] = [self.root]
         self._raw: str | None = None
+        self._raw_depth: int = 0
 
     @property
     def cur(self) -> Node:
         return self.stack[-1]
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if self._raw:
-            return
         tag = tag.lower()
+        if self._raw:
+            if tag == self._raw:
+                self._raw_depth += 1
+            return
         closes = IMPLIED_CLOSE.get(tag, frozenset())
         if tag in BLOCK_CLOSES_P:
             closes = closes | {"p"}
         while len(self.stack) > 1 and self.cur.tag in closes:
             self.stack.pop()
-        node = Node(tag, {k.lower(): (v if v is not None else "") for k, v in attrs}, self.cur)
+        attr_map: dict[str, str] = {}
+        for k, v in attrs:
+            attr_map.setdefault(k.lower(), "" if v is None else v)
+        node = Node(tag, attr_map, self.cur)
         self.cur.children.append(node)
         if tag in VOID:
             return
         self.stack.append(node)
         if tag in RAW_SKIP:
             self._raw = tag
+            self._raw_depth = 1
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if self._raw:
+            return
         self.handle_starttag(tag, attrs)
-        if tag.lower() not in VOID and self.cur.tag == tag.lower():
+        if t not in VOID and self.cur.tag == t:
             self.stack.pop()
-            if self._raw == tag.lower():
+            if self._raw == t:
                 self._raw = None
+                self._raw_depth = 0
 
     def handle_endtag(self, tag: str) -> None:
         tag = tag.lower()
         if self._raw:
             if tag != self._raw:
+                return
+            self._raw_depth -= 1
+            if self._raw_depth > 0:
                 return
             self._raw = None
         for i in range(len(self.stack) - 1, 0, -1):
@@ -140,12 +155,12 @@ def _is_hidden(node: Node) -> bool:
     if node.tag in NEVER_RENDERED:
         return True
     a = node.attrs
-    if "hidden" in a or a.get("aria-hidden", "").lower() == "true":
+    if "hidden" in a or a.get("aria-hidden", "").strip().lower() == "true":
         return True
-    if node.tag == "input" and a.get("type", "").lower() == "hidden":
+    if node.tag == "input" and a.get("type", "").strip().lower() == "hidden":
         return True
-    style = a.get("style", "").replace(" ", "").lower()
-    return "display:none" in style or "visibility:hidden" in style
+    style = re.sub(r"\s+", "", a.get("style", "")).lower()
+    return bool(_HIDDEN_STYLE.search(style))
 
 
 def _input_type(node: Node) -> str:
@@ -203,12 +218,18 @@ class _Doc:
             ref = self.by_id.get(i)
             if ref is None:
                 continue
-            texts.append(ref.attrs.get("aria-label") or self.text_content(ref, include_hidden=True))
+            texts.append(ref.attrs.get("aria-label", "").strip() or self.text_content(ref, include_hidden=True))
         return norm_space(" ".join(texts))
 
     def describedby(self, node: Node) -> str:
         ids = (node.attrs.get("aria-describedby") or "").split()
-        return norm_space(" ".join(self.text_content(self.by_id[i], include_hidden=True) for i in ids if i in self.by_id))
+        texts = []
+        for i in ids:
+            ref = self.by_id.get(i)
+            if ref is None:
+                continue
+            texts.append(ref.attrs.get("aria-label", "").strip() or self.text_content(ref, include_hidden=True))
+        return norm_space(" ".join(texts))
 
     def accessible_name(self, node: Node, role: str) -> tuple[str, str]:
         """Return ``(name, source)``; source tells which rule produced it (useful for tests/docs)."""
@@ -223,12 +244,20 @@ class _Doc:
         if tag in ("input", "select", "textarea", "meter", "progress", "output"):
             t = _input_type(node) if tag == "input" else ""
             if tag == "input" and t in ("submit", "reset", "button"):
-                return norm_space(a.get("value") or ("Submit" if t == "submit" else "Reset" if t == "reset" else "")), "value"
+                val = norm_space(a.get("value") or ("Submit" if t == "submit" else "Reset" if t == "reset" else ""))
+                if val:
+                    return val, "value"
             if tag == "input" and t == "image":
-                return norm_space(a.get("alt") or a.get("value") or "Submit"), "alt"
+                if norm_space(a.get("alt")):
+                    return norm_space(a.get("alt")), "alt"
+                if norm_space(a.get("value")):
+                    return norm_space(a.get("value")), "value"
+                if norm_space(a.get("title")):
+                    return norm_space(a.get("title")), "title"
+                return "Submit", "alt"
             labels = list(self.labels_for.get(a.get("id", ""), [])) if a.get("id") else []
             wrapping = next((p for p in node.ancestors() if p.tag == "label"), None)
-            if wrapping is not None and wrapping not in labels:
+            if wrapping is not None and wrapping not in labels and (not wrapping.get("for") or wrapping.get("for") == a.get("id")):
                 labels.append(wrapping)
             text = norm_space(" ".join(self.text_content(lbl, skip_controls=True) for lbl in labels))
             if text:
@@ -240,19 +269,27 @@ class _Doc:
         elif tag == "fieldset":
             legend = next((c for c in node.elements() if c.tag == "legend"), None)
             if legend is not None:
-                return norm_space(self.text_content(legend)), "legend"
+                text = norm_space(self.text_content(legend))
+                if text:
+                    return text, "legend"
         elif tag == "table":
             cap = next((c for c in node.elements() if c.tag == "caption"), None)
             if cap is not None:
-                return norm_space(self.text_content(cap)), "caption"
+                text = norm_space(self.text_content(cap))
+                if text:
+                    return text, "caption"
         elif tag == "figure":
             cap = next((c for c in node.elements() if c.tag == "figcaption"), None)
             if cap is not None:
-                return norm_space(self.text_content(cap)), "figcaption"
+                text = norm_space(self.text_content(cap))
+                if text:
+                    return text, "figcaption"
         elif tag == "dialog" or role == "dialog":
-            heading = next((n for n in node.iter() if re.fullmatch(r"h[1-6]", n.tag)), None)
-            if heading is not None:
-                return norm_space(self.text_content(heading)), "heading"
+            for heading in node.iter():
+                if re.fullmatch(r"h[1-6]", heading.tag) and not _is_hidden(heading):
+                    text = norm_space(self.text_content(heading))
+                    if text:
+                        return text, "heading"
         elif tag == "form" and a.get("name"):
             pass  # forms get aria-label/labelledby/title only (below), name attr is a fallback at the end
         if role in NAME_FROM_CONTENT and tag not in ("select", "textarea", "input"):
@@ -264,9 +301,11 @@ class _Doc:
         if tag in ("input", "textarea") and a.get("placeholder", "").strip():
             return norm_space(a["placeholder"]), "placeholder"
         if tag == "form":
-            heading = next((n for n in node.iter() if re.fullmatch(r"h[1-6]|legend", n.tag)), None)
-            if heading is not None:
-                return norm_space(self.text_content(heading)), "heading"
+            for heading in node.iter():
+                if re.fullmatch(r"h[1-6]|legend", heading.tag) and not _is_hidden(heading):
+                    text = norm_space(self.text_content(heading))
+                    if text:
+                        return text, "heading"
             if a.get("name") or a.get("id"):
                 return a.get("name") or a.get("id") or "", "name-attr"
         return "", ""
@@ -300,9 +339,9 @@ def implicit_role(node: Node) -> str:
     if re.fullmatch(r"h[1-6]", tag):
         return "heading"
     if tag == "img":
-        return "none" if a.get("alt") == "" and not a.get("aria-label") else "image"
+        return "none" if a.get("alt") == "" and not (a.get("aria-label") or a.get("aria-labelledby")) else "image"
     if tag == "svg":
-        return "image" if a.get("aria-label") or a.get("role") else "none"
+        return "image" if (a.get("aria-label") or a.get("aria-labelledby") or a.get("role")) else "none"
     if tag in ("section", "article"):
         return "region" if (a.get("aria-label") or a.get("aria-labelledby") or a.get("title")) else "generic"
     if tag == "th":
@@ -454,11 +493,11 @@ class HtmlConverter:
             out["value"] = a["value"]
         if node.tag in ("select", "input") and role in ("combobox", "listbox"):
             opts = [norm_space(self.doc.text_content(o)) for o in node.iter()
-                    if o.tag == "option" and not ("value" in o.attrs and o.attrs["value"] == "")]
+                    if o.tag == "option" and not _is_hidden(o) and not ("value" in o.attrs and o.attrs["value"] == "")]
             if node.tag == "input" and a.get("list") in self.doc.by_id:
                 dl = self.doc.by_id[a["list"]]
-                opts = [o.get("value") or norm_space(self.doc.text_content(o)) for o in dl.iter() if o.tag == "option"]
-            out["options"] = opts
+                opts = [val for o in dl.iter() if o.tag == "option" and (val := norm_space(o.get("value") or self.doc.text_content(o)))]
+            out["options"] = [o for o in opts if o]
         if a.get("aria-controls"):
             out["controls"] = a["aria-controls"]
         if a.get("aria-haspopup"):
@@ -474,14 +513,14 @@ class HtmlConverter:
 
     # ------------------------------------------------------------------ conversion
 
-    def convert(self, node: Node) -> list[Element]:
+    def convert(self, node: Node, in_label: bool = False) -> list[Element]:
         if _is_hidden(node):
             return []
         role, src = element_role(node)
         children: list[Element] = []
-        loose_ok = role not in NAME_FROM_CONTENT and role not in VALUE_ROLES and node.tag not in ("select", "textarea", "svg")
-        if node.tag == "label" and self._labels_a_control(node):
-            loose_ok = False  # the text became the control's accessible name
+        child_in_label = in_label or (node.tag == "label" and self._labels_a_control(node))
+        loose_ok = (not child_in_label and role not in NAME_FROM_CONTENT
+                    and role not in VALUE_ROLES and node.tag not in ("select", "textarea", "svg"))
         for c in node.children:
             if isinstance(c, str):
                 if loose_ok and c.strip():
@@ -489,10 +528,12 @@ class HtmlConverter:
                 continue
             if node.tag == "svg":
                 continue
-            children.extend(self.convert(c))
+            children.extend(self.convert(c, in_label=child_in_label))
         children = _merge_text(children)
         if role in ("generic", "none"):
             # transparent wrapper: hoist the children (keep test ids on interactive descendants only)
+            return children
+        if in_label and role == "text":
             return children
         name, name_src = self.doc.accessible_name(node, role)
         if role == "text" and not name:
@@ -581,12 +622,12 @@ def _merge_text(items: list[Element]) -> list[Element]:
 
 def html_to_tree(html: str, source: str = "") -> UITree:
     """Parse an HTML document into a :class:`UITree`."""
-    return HtmlConverter(parse_dom(html), source).tree()
+    return HtmlConverter(parse_dom(html.lstrip("\ufeff")), source).tree()
 
 
 def load_html(path: str | Path) -> UITree:
     p = Path(path)
-    return html_to_tree(p.read_text(encoding="utf-8", errors="replace"), source=str(p))
+    return html_to_tree(p.read_text(encoding="utf-8-sig", errors="replace"), source=str(p))
 
 
 def accessible_name_of(html: str, element_id: str) -> str:

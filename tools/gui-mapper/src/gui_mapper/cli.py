@@ -11,7 +11,7 @@ from typing import Any
 from . import __version__
 from .adapters.uia import CaptureError
 from .graph import build_graph, load_session, render_graph
-from .interface import render_interface, synthesize_interface, to_mcp_tools, to_openai_tools, to_python_stub
+from .interface import class_name_for, render_interface, synthesize_interface, to_mcp_tools, to_openai_tools, to_python_stub
 from .loader import FORMATS, load_tree
 from .model import UITree
 from .render import render_tree, tree_stats
@@ -94,6 +94,8 @@ def cmd_tree(args: argparse.Namespace) -> int:
 
 
 def cmd_selectors(args: argparse.Namespace) -> int:
+    if args.limit < 1:
+        raise ValueError("--limit must be at least 1")
     tree = _load(args)
     if args.for_selector:
         hits = resolve(tree, args.for_selector)
@@ -140,12 +142,19 @@ def cmd_export_tools(args: argparse.Namespace) -> int:
     elif args.format_out == "openai":
         text = _dump(to_openai_tools(iface))
     else:
-        text = to_python_stub(iface, args.class_name)
+        code = to_python_stub(iface, args.class_name)
+        if args.json:
+            cls = args.class_name or class_name_for(iface.get("app", ""))
+            text = _dump({"class_name": cls, "app": iface.get("app", ""), "code": code})
+        else:
+            text = code
     _write_or_print(args, text)
     return 0
 
 
 def cmd_graph(args: argparse.Namespace) -> int:
+    if not (0.0 <= args.merge <= 1.0):
+        raise ValueError("--merge must be between 0.0 and 1.0")
     g = build_graph(load_session(args.session), merge_threshold=args.merge)
     if args.path:
         path = g.shortest_path(args.path[0], args.path[1])
@@ -153,13 +162,13 @@ def cmd_graph(args: argparse.Namespace) -> int:
             print(f"no path from {args.path[0]!r} to {args.path[1]!r}", file=sys.stderr)
             return 1
         if args.json:
-            print(_dump(path))
+            _write_or_print(args, _dump(path))
         else:
-            for e in path:
-                print(f"{g.nodes[e['from']]['name']}  --[{e['action']}]-->  {g.nodes[e['to']]['name']}")
+            text = "\n".join(f"{g.nodes[e['from']]['name']}  --[{e['action']}]-->  {g.nodes[e['to']]['name']}" for e in path)
+            _write_or_print(args, text)
         return 0
     if args.format_out == "mermaid":
-        _write_or_print(args, g.to_mermaid())
+        _write_or_print(args, _dump({**g.to_dict(), "mermaid": g.to_mermaid()}) if args.json else g.to_mermaid())
     elif args.format_out == "json" or args.json:
         _write_or_print(args, _dump(g.to_dict()))
     else:
@@ -168,6 +177,8 @@ def cmd_graph(args: argparse.Namespace) -> int:
 
 
 def cmd_diff(args: argparse.Namespace) -> int:
+    if not (0.0 <= args.threshold <= 1.0):
+        raise ValueError("--threshold must be between 0.0 and 1.0")
     d = diff_trees(_load(args, args.old), _load(args, args.new), threshold=args.threshold)
     print(_dump(d) if args.json else render_diff(d))
     return 1 if args.fail_on_broken and d["broken_selectors"] else 0
@@ -176,7 +187,13 @@ def cmd_diff(args: argparse.Namespace) -> int:
 def cmd_roles(args: argparse.Namespace) -> int:
     if args.raw:
         role = normalize_role(args.raw, args.platform, args.subrole)
-        print(_dump({"raw": args.raw, "platform": args.platform, "role": role}) if args.json else role)
+        if args.json:
+            out: dict[str, Any] = {"raw": args.raw, "platform": args.platform, "role": role}
+            if args.subrole:
+                out["subrole"] = args.subrole
+            print(_dump(out))
+        else:
+            print(role)
         return 0
     table = role_table()
     if args.json:
@@ -196,17 +213,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    def add(name: str, help_: str, func, with_input: bool = True):  # type: ignore[no-untyped-def]
+    def add(name: str, help_: str, func, with_input: bool = True, with_format: bool = True):  # type: ignore[no-untyped-def]
         sp = sub.add_parser(name, help=help_, parents=[common])
         sp.set_defaults(func=func)
         if with_input:
             sp.add_argument("input", help="HTML file, tree JSON or platform dump")
-            sp.add_argument("--format", choices=FORMATS, default="auto", help="input format (default: detect)")
+            if with_format:
+                sp.add_argument("--format", choices=FORMATS, default="auto", help="input format (default: detect)")
         return sp
 
-    sp = add("import-html", "convert an HTML page to a UI tree", cmd_import_html)
+    sp = add("import-html", "convert an HTML page to a UI tree", cmd_import_html, with_format=False)
     sp.add_argument("-o", "--output")
-    sp = add("import-json", "convert a JSON dump (generic, UIA, AX, AT-SPI) to a UI tree", cmd_import_json)
+    sp = add("import-json", "convert a JSON dump (generic, UIA, AX, AT-SPI) to a UI tree", cmd_import_json, with_format=False)
     sp.add_argument("--platform", choices=["auto", "generic", "uia", "ax", "atspi", "tree"], default="auto")
     sp.add_argument("-o", "--output")
 
@@ -273,6 +291,8 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args) or 0)
+    except BrokenPipeError:
+        return 0
     except (SelectorError, CaptureError, KeyError) as exc:
         print(f"error: {exc.args[0] if exc.args else exc}", file=sys.stderr)
         return 2

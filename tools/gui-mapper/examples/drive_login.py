@@ -49,6 +49,11 @@ class SimulatedDriver:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError):
+            pass
     tree = load_tree(HERE / "web" / "login.html")
     iface = synthesize_interface(tree)
     print(f"{iface['app']}: {len(iface['actions'])} actions")

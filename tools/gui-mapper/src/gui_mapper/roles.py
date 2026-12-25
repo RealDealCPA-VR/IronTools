@@ -177,7 +177,7 @@ def canonical_platform(platform: str | None) -> str:
 def _uia_key(raw: str) -> str:
     s = raw.strip()
     if s.isdigit():
-        s = UIA_CONTROL_TYPES.get(int(s), "Custom")
+        s = UIA_CONTROL_TYPES.get(int(s), "")
     s = re.sub(r"^(ControlType\.|UIA_)", "", s, flags=re.I)
     s = re.sub(r"ControlTypeId$", "", s, flags=re.I)
     return s.replace(" ", "").replace("_", "").lower()
@@ -185,7 +185,7 @@ def _uia_key(raw: str) -> str:
 
 def _atspi_key(raw: str) -> str:
     s = raw.strip().lower()
-    s = re.sub(r"^(atspi\.)?(role[_ ])", "", s)
+    s = re.sub(r"^(atspi[._])?(role[_ ])", "", s)
     return s.replace("_", " ").replace("-", " ")
 
 
@@ -197,27 +197,29 @@ def normalize_role(raw: str | int | None, platform: str | None = "generic", subr
     if raw is None or raw == "":
         return "unknown"
     plat = canonical_platform(platform)
-    text = str(raw)
-    if plat in ("ax", "generic") and (subrole or text.lower().startswith("ax")):
+    text = str(raw).strip()
+    if not text:
+        return "unknown"
+    low = text.lower()
+    if plat in ("ax", "generic") and (subrole or low.startswith("ax")):
         if subrole:
             hit = AX_SUBROLE_MAP.get(subrole.strip().lower())
             if hit:
                 return hit
-        hit = AX_ROLE_MAP.get(text.strip().lower())
+        hit = AX_ROLE_MAP.get(low)
         if hit:
             return hit
     if plat in ("uia", "generic"):
         hit = UIA_ROLE_MAP.get(_uia_key(text))
-        if hit and (plat == "uia" or text.lower().startswith(("controltype", "uia_")) or text.isdigit()):
+        if hit and (plat == "uia" or low.startswith(("controltype", "uia_")) or text.isdigit()):
             return hit
     if plat in ("atspi", "generic"):
         hit = ATSPI_ROLE_MAP.get(_atspi_key(text))
-        if hit and (plat == "atspi" or " " in _atspi_key(text) or text.lower().startswith("role_")):
+        if hit and (plat == "atspi" or " " in _atspi_key(text) or low.startswith(("role_", "atspi"))):
             return hit
-    key = text.strip().lower()
-    if key in ARIA_ROLE_MAP:
-        return ARIA_ROLE_MAP[key]
-    squashed = re.sub(r"[\s_\-]", "", key.rsplit(".", 1)[-1])
+    if low in ARIA_ROLE_MAP:
+        return ARIA_ROLE_MAP[low]
+    squashed = re.sub(r"[\s_\-]", "", low.rsplit(".", 1)[-1])
     if squashed in GENERIC_ALIASES:
         return GENERIC_ALIASES[squashed]
     # last resort: any table, most specific first

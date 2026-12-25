@@ -41,6 +41,12 @@ def tree_from_doc(doc: Any, fmt: str = "auto", source: str = "") -> UITree:
         return parse_ax(doc, source)
     if fmt == "atspi":
         return parse_atspi(doc, source)
+    if fmt == "html":
+        if isinstance(doc, str):
+            return html_to_tree(doc, source=source)
+        if isinstance(doc, dict) and isinstance(doc.get("html"), str):
+            return html_to_tree(doc["html"], source=source)
+        raise ValueError("HTML format requires an HTML string or {'html': ...} object")
     if fmt == "generic":
         return json_to_tree(doc, source)
     raise ValueError(f"unknown format {fmt!r} (expected one of {', '.join(FORMATS)})")

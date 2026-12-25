@@ -10,17 +10,19 @@ __version__ = "0.1.0"
 
 from .adapters.html import html_to_tree, load_html
 from .adapters.jsontree import json_to_tree
-from .graph import NavGraph, Step, build_graph, fingerprint, load_session, session_from_doc
+from .adapters.uia import CaptureError
+from .graph import NavGraph, Step, build_graph, fingerprint, load_session, session_from_doc, session_from_irontrace
 from .interface import synthesize_interface, to_mcp_tools, to_openai_tools, to_python_stub
 from .loader import detect_format, load_tree, tree_from_doc
 from .model import Bounds, Element, UITree
 from .roles import CANONICAL_ROLES, normalize_role
-from .selectors import best_selector, generate_selectors, parse_selector, resolve, resolve_one
+from .selectors import SelectorError, best_selector, generate_selectors, parse_selector, resolve, resolve_one
 from .uidiff import diff_trees
 
 __all__ = [
-    "Bounds", "CANONICAL_ROLES", "Element", "NavGraph", "Step", "UITree", "__version__", "best_selector", "build_graph",
-    "detect_format", "diff_trees", "fingerprint", "generate_selectors", "html_to_tree", "json_to_tree", "load_html",
-    "load_session", "load_tree", "normalize_role", "parse_selector", "resolve", "resolve_one", "session_from_doc",
+    "Bounds", "CANONICAL_ROLES", "CaptureError", "Element", "NavGraph", "SelectorError", "Step", "UITree",
+    "__version__", "best_selector", "build_graph", "detect_format", "diff_trees", "fingerprint",
+    "generate_selectors", "html_to_tree", "json_to_tree", "load_html", "load_session", "load_tree",
+    "normalize_role", "parse_selector", "resolve", "resolve_one", "session_from_doc", "session_from_irontrace",
     "synthesize_interface", "to_mcp_tools", "to_openai_tools", "to_python_stub", "tree_from_doc",
 ]

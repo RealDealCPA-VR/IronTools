@@ -31,7 +31,7 @@ class _Indexed:
         self.tree = tree
         self.items: list[tuple[tuple[int, ...], Element, str]] = []
         for path, el in tree.walk():
-            if significant(el) and el is not tree.root:
+            if significant(el) and (el is not tree.root or is_interactive(el.role)):
                 anc = " / ".join(a.name or a.role for a in reversed(tree.ancestors(path)) if a.name or a.role in ("form", "dialog"))
                 self.items.append((path, el, anc))
 
@@ -114,7 +114,10 @@ def _changes(a: Element, b: Element) -> dict[str, Any]:
         ch["actions"] = {"from": a.actions, "to": b.actions}
     oa, ob = a.attrs.get("options"), b.attrs.get("options")
     if oa != ob and (oa or ob):
-        ch["options"] = {"added": [o for o in ob or [] if o not in (oa or [])], "removed": [o for o in oa or [] if o not in (ob or [])]}
+        added_o = [o for o in ob or [] if o not in (oa or [])]
+        removed_o = [o for o in oa or [] if o not in (ob or [])]
+        if added_o or removed_o:
+            ch["options"] = {"added": added_o, "removed": removed_o}
     if a.bounds and b.bounds:
         dx, dy = b.bounds.x - a.bounds.x, b.bounds.y - a.bounds.y
         if abs(dx) > 8 or abs(dy) > 8 or abs(b.bounds.width - a.bounds.width) > 8 or abs(b.bounds.height - a.bounds.height) > 8:
@@ -164,7 +167,7 @@ def diff_trees(old: UITree, new: UITree, threshold: float = 0.55) -> dict[str, A
             entry["confidence"] = match[3]
             entry["new_element"] = match[1][1].label()
         else:
-            anc = " / ".join(a.name or a.role for a in reversed(old.ancestors(path)) if a.name)
+            anc = " / ".join(a.name or a.role for a in reversed(old.ancestors(path)) if a.name or a.role in ("form", "dialog"))
             plausible = [it for it in new_items if _ratio(el.name, it[1].name) >= 0.6
                          or (el.automation_id and _ratio(el.automation_id, it[1].automation_id) >= 0.6)]
             best = max(((similarity(el, anc, it[1], it[2]), it) for it in plausible), key=lambda t: t[0], default=(0.0, None))

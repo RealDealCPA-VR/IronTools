@@ -52,8 +52,10 @@ def render_tree(tree: UITree, max_depth: int | None = None, interactive_only: bo
             prefix = ("/" + "/".join(map(str, path)) + "  ") if show_paths else ""
             lines.append(prefix + "  " * depth + describe(el))
         if max_depth is not None and depth >= max_depth:
-            if el.children:
-                lines.append("  " * (depth + 1) + f"… {sum(1 for _ in el.iter()) - 1} more")
+            if shown and el.children:
+                rem = sum(1 for x in el.iter() if x is not el and (not interactive_only or _keep(x)))
+                if rem:
+                    lines.append("  " * (depth + 1) + f"… {rem} more")
             return
         for i, c in enumerate(el.children):
             visit(c, depth + 1 if shown else depth, path + (i,))

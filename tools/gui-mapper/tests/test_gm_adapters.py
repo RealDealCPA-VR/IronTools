@@ -77,6 +77,38 @@ def test_uia_build_command_encodes_script_and_quotes_args():
     decoded = base64.b64decode(argv[4]).decode("utf-16-le")
     assert UIA_SCRIPT.strip() in decoded
     assert "-Title 'It''s mine' -Process 'notepad' -MaxDepth 3 -MaxNodes 10" in decoded
+    assert "process not found" in UIA_SCRIPT and "OrdinalIgnoreCase" in UIA_SCRIPT
+
+
+def test_adapter_edge_cases_and_malformed_roots():
+    # UIA IsEnabled=null defaults to enabled
+    t_uia = parse_uia({"platform": "windows-uia", "root": {"ControlType": "ControlType.Button", "Name": "OK", "IsEnabled": None}})
+    assert t_uia.root.enabled is True
+    # AX boolean AXValue=True on checkbox and toggle; invalid dict coords ignored
+    t_ax = parse_ax({"platform": "macos-ax", "root": {"AXRole": "AXWindow", "AXTitle": "W", "AXChildren": [
+        {"AXRole": "AXCheckBox", "AXTitle": "CB", "AXValue": True, "AXPosition": {"x": "bad", "y": 1}, "AXSize": [10, 10]},
+        {"AXRole": "AXCheckBox", "AXSubrole": "AXToggle", "AXTitle": "TG", "AXValue": True},
+    ]}})
+    assert t_ax.root.children[0].states["checked"] is True and t_ax.root.children[0].bounds is None
+    assert t_ax.root.children[1].states["pressed"] is True
+    # AT-SPI toggle button does not emit spurious checked state; editable textbox deduplicates actions
+    t_at = parse_atspi({"platform": "linux-atspi", "root": {"role": "frame", "name": "F", "children": [
+        {"role": "toggle button", "name": "Pin", "states": ["enabled", "showing", "checkable"], "actions": ["click"]},
+        {"role": "text", "name": "Ed", "states": ["enabled", "showing", "editable"], "actions": ["focus"], "attributes": "bad"},
+    ]}})
+    assert "pressed" in t_at.root.children[0].states and "checked" not in t_at.root.children[0].states
+    assert t_at.root.children[1].actions == ["focus", "set_text"]
+    # Explicit null roots and non-dict inputs raise ValueError
+    for fn in (parse_uia, parse_ax, parse_atspi):
+        with pytest.raises(ValueError):
+            fn({"root": None})
+        with pytest.raises(ValueError):
+            fn([])  # type: ignore[arg-type]
+    # Generic JSON protected alias & tree_from_doc html format
+    g = json_to_tree({"role": "textbox", "name": "PIN", "isPassword": True})
+    assert g.root.states["protected"] is True
+    assert tree_from_doc("<button>Hi</button>", "html").root.children[0].name == "Hi"
+    assert tree_from_doc({"html": "<button>Yo</button>"}, "html").root.children[0].name == "Yo"
 
 
 def test_capture_argument_and_platform_errors():
@@ -239,6 +271,11 @@ def test_jsontree_helpers():
     assert normalize_action("expand or contract") is None or normalize_action("Expand") == "expand"
     assert states_from({"states": {"IsEnabled": False, "custom": 1}, "hidden": True}) == {"enabled": False, "custom": 1, "offscreen": True}
     assert rebuild_flat([{"parent": -1}, {"parent": 0}], "kids")["kids"][0]["parent"] == 0
+    # out-of-order nodes and cycles are handled safely
+    rebuilt = rebuild_flat([{"i": 1, "parent": 0, "name": "child"}, {"i": 0, "parent": -1, "name": "root"}])
+    assert rebuilt["name"] == "root" and rebuilt["children"][0]["name"] == "child"
+    cyclic = rebuild_flat([{"i": 0, "parent": 1, "name": "a"}, {"i": 1, "parent": 0, "name": "b"}])
+    assert cyclic is not None and len(cyclic["children"]) == 1
 
 
 # ----------------------------------------------------------------------------- loader

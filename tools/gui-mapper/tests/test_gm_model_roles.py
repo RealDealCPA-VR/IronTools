@@ -19,7 +19,10 @@ def test_bounds_parse(value, expected):
     assert (b.x, b.y, b.width, b.height) == expected
 
 
-@pytest.mark.parametrize("value", [None, "", [], [1, 2], "a,b,c,d", {"foo": 1}])
+@pytest.mark.parametrize("value", [
+    None, "", [], [1, 2], "a,b,c,d", {"foo": 1},
+    {"right": 40, "bottom": 60}, [float("inf"), 0, 10, 10], {"x": float("nan"), "y": 0, "w": 1, "h": 1},
+])
 def test_bounds_parse_invalid(value):
     assert Bounds.parse(value) is None
 
@@ -62,11 +65,23 @@ def test_tree_from_dict_errors():
         UITree.from_dict({"schema": "other", "root": {}})
     with pytest.raises(ValueError):
         UITree.from_dict({"schema": "irontools.gui-mapper/tree"})
+    with pytest.raises(ValueError):
+        UITree.from_dict([])  # type: ignore[arg-type]
+
+
+def test_element_from_dict_tolerates_malformed_subfields_and_ancestors_bounds():
+    el = Element.from_dict({"role": "group", "states": ["bad"], "actions": "click", "attrs": 123, "children": [None, {"role": "button", "name": "OK"}]})
+    assert el.states == {} and el.actions == [] and el.attrs == {} and len(el.children) == 1
+    t = UITree(root=el)
+    assert t.ancestors((99,)) == [] and t.ancestors((-1,)) == [] and t.ancestors((0, 5)) == []
 
 
 def test_save(tmp_path):
-    p = sample_tree().save(tmp_path / "x" / "t.json")
-    assert UITree.from_dict(__import__("json").loads(p.read_text())).root.name == "Main"
+    tree = sample_tree()
+    tree.title = "Main – Café"
+    p = tree.save(tmp_path / "x" / "t.json")
+    loaded = UITree.from_dict(__import__("json").loads(p.read_text(encoding="utf-8")))
+    assert loaded.root.name == "Main" and loaded.title == "Main – Café"
 
 
 @pytest.mark.parametrize("raw,platform,expected", [
@@ -84,7 +99,10 @@ def test_save(tmp_path):
     ("ControlType.CheckBox", "generic", "checkbox"), ("AXRadioButton", "generic", "radio"), ("push button", "generic", "button"),
     ("Edit", "generic", "textbox"), ("TextField", "generic", "textbox"), ("android.widget.EditText", "generic", "textbox"),
     ("Switch", "generic", "switch"), ("dropdown", "generic", "combobox"), ("ImageView", "generic", "image"),
-    ("text", "generic", "text"), ("", "generic", "unknown"), (None, "generic", "unknown"), ("flux-capacitor", "generic", "unknown"),
+    ("text", "generic", "text"), ("", "generic", "unknown"), ("   ", "generic", "unknown"),
+    (None, "generic", "unknown"), ("flux-capacitor", "generic", "unknown"),
+    ("  AXButton  ", "generic", "button"), (" 50004 ", "generic", "textbox"),
+    ("ATSPI_ROLE_PUSH_BUTTON", "atspi", "button"), ("123", "generic", "unknown"),
 ])
 def test_normalize_role(raw, platform, expected):
     assert normalize_role(raw, platform) == expected

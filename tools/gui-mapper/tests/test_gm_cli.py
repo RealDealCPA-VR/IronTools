@@ -126,10 +126,19 @@ def test_roles_command():
     assert "textbox" in json.loads(run("roles", "--json").stdout)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="checks the error path on non-Windows platforms")
-def test_capture_unavailable_platform_errors():
-    proc = run("capture", "--platform", "uia", "--title", "x", check=False)
-    assert proc.returncode == 2 and "only available on Windows" in proc.stderr
+_CURRENT_PLATFORM = "uia" if sys.platform == "win32" else "ax" if sys.platform == "darwin" else "atspi"
+
+
+@pytest.mark.parametrize("platform,flag,expected", [
+    row for row in (
+        ("uia", "--title", "only available on Windows"),
+        ("ax", "--app", "only available on macOS"),
+        ("atspi", "--app", "only available on Linux"),
+    ) if row[0] != _CURRENT_PLATFORM
+])
+def test_capture_unavailable_platform_errors(platform, flag, expected):
+    proc = run("capture", "--platform", platform, flag, "x", check=False)
+    assert proc.returncode == 2 and expected in proc.stderr
 
 
 def test_capture_requires_a_target():
@@ -142,8 +151,42 @@ def test_missing_input_file():
     assert proc.returncode == 2 and "error:" in proc.stderr
 
 
+def test_cli_json_validity_paths_with_spaces_and_validation(tmp_path):
+    # --json always produces valid JSON, even for --to python and --to mermaid
+    py_json = json.loads(run("export-tools", str(EX / "web" / "login.html"), "--to", "python", "--json").stdout)
+    assert py_json["class_name"] == "AcmePortalSignInClient" and "class AcmePortalSignInClient:" in py_json["code"]
+    mm_json = json.loads(run("graph", str(EX / "session" / "acme-session.json"), "--to", "mermaid", "--json").stdout)
+    assert mm_json["mermaid"].startswith("flowchart LR") and len(mm_json["nodes"]) == 4
+    role_json = json.loads(run("roles", "AXCheckBox", "--subrole", "AXSwitch", "--json").stdout)
+    assert role_json["role"] == "switch" and role_json["subrole"] == "AXSwitch"
+    # graph --path honors -o, and paths with spaces + Unicode work end-to-end
+    spaced = tmp_path / "my dir café"
+    spaced.mkdir()
+    page = spaced / "login page.html"
+    page.write_text((EX / "web" / "login.html").read_text(encoding="utf-8"), encoding="utf-8")
+    out_path = spaced / "shortest path.txt"
+    run("graph", str(EX / "session" / "acme-session.json"), "--path", "Sign in", "Settings", "-o", str(out_path))
+    assert "click Sign in" in out_path.read_text(encoding="utf-8")
+    assert "… 7 more" in run("tree", str(page), "--interactive", "--depth", "2").stdout
+    assert "Email address" in run("tree", str(page), "--interactive", "--depth", "3").stdout
+    # import-html / import-json do not advertise a dead --format flag
+    assert "--format" not in run("import-html", "--help").stdout
+    assert "--format" not in run("import-json", "--help").stdout
+    # Invalid CLI arguments fail cleanly with exit 2
+    for bad_args in (
+        ("export-tools", str(page), "--to", "python", "--class-name", "123 bad"),
+        ("graph", str(EX / "session" / "acme-session.json"), "--merge", "1.5"),
+        ("diff", str(page), str(page), "--threshold", "-0.1"),
+        ("selectors", str(page), "--limit", "0"),
+    ):
+        proc = run(*bad_args, check=False)
+        assert proc.returncode == 2 and "error:" in proc.stderr, bad_args
+
+
 def test_drive_login_example_runs():
-    proc = subprocess.run([sys.executable, str(EX / "drive_login.py")], capture_output=True, text=True, encoding="utf-8",
-                          env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1"), timeout=60)
-    assert proc.returncode == 0, proc.stderr
-    assert "toggle    checkbox[name=\"Remember me\"]" in proc.stdout and "click     #login-submit" in proc.stdout
+    for enc in ("utf-8", "cp437"):
+        proc = subprocess.run([sys.executable, str(EX / "drive_login.py")], capture_output=True,
+                              env=dict(os.environ, PYTHONIOENCODING=enc, PYTHONDONTWRITEBYTECODE="1"), timeout=60)
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")
+        out = proc.stdout.decode("utf-8", errors="replace")
+        assert 'toggle    checkbox[name="Remember me"]' in out and "click     #login-submit" in out

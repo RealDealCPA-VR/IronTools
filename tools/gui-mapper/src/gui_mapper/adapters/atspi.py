@@ -23,6 +23,8 @@ _ACTIONS = {"click": "click", "press": "click", "activate": "click", "jump": "cl
 def capture_atspi(app: str, max_depth: int = 25, max_nodes: int = 4000) -> UITree:  # pragma: no cover - needs a Linux desktop
     if not sys.platform.startswith("linux"):
         raise CaptureError("AT-SPI capture is only available on Linux")
+    if not app:
+        raise CaptureError("give an application name (--app)")
     try:
         import pyatspi  # type: ignore[import-not-found]
     except ImportError as exc:
@@ -97,10 +99,10 @@ def atspi_element(d: dict[str, Any], platform: str = "atspi") -> Element:
         "focusable": "focusable" in states_raw,
         "offscreen": bool(states_raw) and "showing" not in states_raw and "visible" not in states_raw,
     }
-    if role in ("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio") or "checkable" in states_raw:
-        st["checked"] = "mixed" if "indeterminate" in states_raw else ("checked" in states_raw)
     if raw.lower() == "toggle button":
         st["pressed"] = "pressed" in states_raw or "checked" in states_raw
+    elif role in ("checkbox", "radio", "switch", "menuitemcheckbox", "menuitemradio") or "checkable" in states_raw:
+        st["checked"] = "mixed" if "indeterminate" in states_raw else ("checked" in states_raw)
     if "selectable" in states_raw or "selected" in states_raw:
         st["selected"] = "selected" in states_raw
     if "expandable" in states_raw:
@@ -125,10 +127,10 @@ def atspi_element(d: dict[str, Any], platform: str = "atspi") -> Element:
         if na == "expand" and "collapse" not in actions:
             actions.append("collapse")
     if role in ("textbox", "searchbox") and "editable" in states_raw:
-        actions = ["focus", "set_text"] + actions
+        actions = ["focus", "set_text"] + [a for a in actions if a not in ("focus", "set_text")]
     if not d.get("actions") and not actions:
         actions = default_actions(role, st)
-    attrs_raw = d.get("attributes") or {}
+    attrs_raw = d.get("attributes") if isinstance(d.get("attributes"), dict) else {}
     value: Any = None
     val = d.get("value")
     attrs: dict[str, Any] = {}
@@ -155,7 +157,9 @@ def atspi_element(d: dict[str, Any], platform: str = "atspi") -> Element:
 
 
 def parse_atspi(doc: dict[str, Any], source: str = "") -> UITree:
-    root_raw = doc.get("root") or doc
+    if not isinstance(doc, dict):
+        raise ValueError("AT-SPI dump must be a JSON object")
+    root_raw = doc["root"] if "root" in doc else doc
     if not isinstance(root_raw, dict):
         raise ValueError("AT-SPI dump has no root element")
     root = atspi_element(root_raw)

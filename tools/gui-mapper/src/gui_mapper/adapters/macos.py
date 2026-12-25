@@ -4,6 +4,7 @@ System Events) and a parser for the AX JSON dump."""
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -56,6 +57,8 @@ _AX_ACTIONS = {"axpress": "click", "axconfirm": "click", "axpick": "select", "ax
 def capture_ax(app: str, max_depth: int = 25, max_nodes: int = 3000, timeout: float = 60.0) -> UITree:
     if sys.platform != "darwin":
         raise CaptureError("AX capture is only available on macOS")
+    if not app:
+        raise CaptureError("give an application name (--app)")
     exe = shutil.which("osascript")
     if not exe:
         raise CaptureError("osascript not found")
@@ -66,19 +69,25 @@ def capture_ax(app: str, max_depth: int = 25, max_nodes: int = 3000, timeout: fl
         raise CaptureError(f"AX capture timed out after {timeout}s") from exc
     if proc.returncode != 0:
         raise CaptureError(proc.stderr.strip()[:500] or "osascript failed (is Accessibility access granted?)")
-    return parse_ax(json.loads(proc.stdout), source=f"ax:{app}")
+    try:
+        doc = json.loads(proc.stdout)
+    except ValueError as exc:
+        raise CaptureError(f"could not parse AX output: {proc.stdout[:200]!r}") from exc
+    return parse_ax(doc, source=f"ax:{app}")
 
 
 def _pair(v: Any) -> tuple[float, float] | None:
-    if isinstance(v, (list, tuple)) and len(v) == 2:
-        try:
-            return float(v[0]), float(v[1])
-        except (TypeError, ValueError):
-            return None
-    if isinstance(v, dict):
-        a, b = (v.get("x", v.get("width")), v.get("y", v.get("height")))
-        if a is not None and b is not None:
-            return float(a), float(b)
+    try:
+        if isinstance(v, (list, tuple)) and len(v) == 2:
+            x, y = float(v[0]), float(v[1])
+            return (x, y) if math.isfinite(x) and math.isfinite(y) else None
+        if isinstance(v, dict):
+            a, b = (v.get("x", v.get("width")), v.get("y", v.get("height")))
+            if a is not None and b is not None:
+                x, y = float(a), float(b)
+                return (x, y) if math.isfinite(x) and math.isfinite(y) else None
+    except (TypeError, ValueError):
+        return None
     return None
 
 
@@ -97,12 +106,12 @@ def ax_element(d: dict[str, Any], platform: str = "ax") -> Element:
         st["expanded"] = bool(d["AXExpanded"])
     value = d.get("AXValue")
     if role in ("checkbox", "radio", "switch", "tab") and value is not None:
-        v = str(value)
+        v = str(value).strip().lower()
         flag = True if v in ("1", "true") else "mixed" if v == "2" else False
         st["selected" if role == "tab" else "checked"] = flag
         value = None
     if (sub or "") == "AXToggle" and value is not None:
-        st["pressed"] = str(value) in ("1", "true")
+        st["pressed"] = str(value).strip().lower() in ("1", "true")
         value = None
     if role == "text" and value not in (None, "") and not (d.get("AXTitle") or d.get("AXDescription")):
         d = {**d, "AXTitle": str(value)}
@@ -143,7 +152,9 @@ def ax_element(d: dict[str, Any], platform: str = "ax") -> Element:
 
 
 def parse_ax(doc: dict[str, Any], source: str = "") -> UITree:
-    root_raw = doc.get("root") or doc
+    if not isinstance(doc, dict):
+        raise ValueError("AX dump must be a JSON object")
+    root_raw = doc["root"] if "root" in doc else doc
     if not isinstance(root_raw, dict):
         raise ValueError("AX dump has no root element")
     root = ax_element(root_raw)

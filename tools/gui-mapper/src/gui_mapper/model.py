@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,16 +52,19 @@ class Bounds:
             if isinstance(value, str):
                 value = [float(p) for p in value.replace(";", ",").split(",")]
             if isinstance(value, (list, tuple)) and len(value) == 4:
-                return cls(*(float(v) for v in value))
+                nums = tuple(float(v) for v in value)
+                return cls(*nums) if all(math.isfinite(n) for n in nums) else None
             if isinstance(value, dict):
                 low = {k.lower(): v for k, v in value.items()}
                 if "width" in low or "w" in low:
-                    return cls(float(low.get("x", low.get("left", 0))), float(low.get("y", low.get("top", 0))),
-                               float(low.get("width", low.get("w", 0))), float(low.get("height", low.get("h", 0))))
+                    nums = (float(low.get("x", low.get("left", 0))), float(low.get("y", low.get("top", 0))),
+                            float(low.get("width", low.get("w", 0))), float(low.get("height", low.get("h", 0))))
+                    return cls(*nums) if all(math.isfinite(n) for n in nums) else None
                 if "right" in low:
                     left, top = float(low["left"]), float(low["top"])
-                    return cls(left, top, float(low["right"]) - left, float(low["bottom"]) - top)
-        except (TypeError, ValueError):
+                    nums = (left, top, float(low["right"]) - left, float(low["bottom"]) - top)
+                    return cls(*nums) if all(math.isfinite(n) for n in nums) else None
+        except (TypeError, ValueError, KeyError):
             return None
         return None
 
@@ -143,6 +147,12 @@ class Element:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Element":
+        if not isinstance(d, dict):
+            raise ValueError("element must be a JSON object")
+        raw_states = d.get("states")
+        raw_attrs = d.get("attrs")
+        raw_actions = d.get("actions")
+        raw_children = d.get("children")
         return cls(
             role=str(d.get("role") or "unknown"),
             name=str(d.get("name") or ""),
@@ -150,11 +160,11 @@ class Element:
             class_name=str(d.get("class_name") or ""),
             value=None if d.get("value") is None else str(d["value"]),
             bounds=Bounds.parse(d.get("bounds")),
-            states=dict(d.get("states") or {}),
-            actions=list(d.get("actions") or []),
-            children=[cls.from_dict(c) for c in d.get("children") or []],
+            states=dict(raw_states) if isinstance(raw_states, dict) else {},
+            actions=[str(a) for a in raw_actions] if isinstance(raw_actions, (list, tuple)) else [],
+            children=[cls.from_dict(c) for c in raw_children if isinstance(c, dict)] if isinstance(raw_children, list) else [],
             source_role=str(d.get("source_role") or ""),
-            attrs=dict(d.get("attrs") or {}),
+            attrs=dict(raw_attrs) if isinstance(raw_attrs, dict) else {},
             description=str(d.get("description") or ""),
         )
 
@@ -206,12 +216,19 @@ class UITree:
 
     def ancestors(self, path: tuple[int, ...]) -> list[Element]:
         """Ancestors of the element at *path*, nearest first (excludes the element itself)."""
+        if not path:
+            return []
         chain = [self.root]
         el = self.root
-        for i in path[:-1] if path else ():
+        for i in path[:-1]:
+            if i < 0 or i >= len(el.children):
+                return []
             el = el.children[i]
             chain.append(el)
-        return list(reversed(chain)) if path else []
+        last = path[-1]
+        if last < 0 or last >= len(el.children):
+            return []
+        return list(reversed(chain))
 
     def count(self) -> int:
         return sum(1 for _ in self.iter())
@@ -222,12 +239,15 @@ class UITree:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "UITree":
+        if not isinstance(d, dict):
+            raise ValueError("tree document must be a JSON object")
         if d.get("schema") not in (None, SCHEMA):
             raise ValueError(f"not a gui-mapper tree: schema {d.get('schema')!r}")
         if not isinstance(d.get("root"), dict):
             raise ValueError("tree document has no 'root' object")
-        return cls(root=Element.from_dict(d["root"]), platform=d.get("platform", "generic"), source=d.get("source", ""),
-                   title=d.get("title", ""), meta=dict(d.get("meta") or {}))
+        raw_meta = d.get("meta")
+        return cls(root=Element.from_dict(d["root"]), platform=str(d.get("platform") or "generic"), source=str(d.get("source") or ""),
+                   title=str(d.get("title") or ""), meta=dict(raw_meta) if isinstance(raw_meta, dict) else {})
 
     def save(self, path: str | os.PathLike[str]) -> Path:
         p = Path(path)

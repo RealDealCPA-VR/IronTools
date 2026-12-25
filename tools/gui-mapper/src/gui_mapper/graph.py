@@ -46,9 +46,11 @@ def fingerprint(tree: UITree) -> str:
 
 
 def screen_name(tree: UITree) -> str:
-    dialogs = [el for el in tree.iter() if el.role == "dialog" and el.name and el.states.get("open", True) is not False and el is not tree.root]
-    if dialogs and any(d.states.get("modal") and d.states.get("open") for d in dialogs):
-        return next(d.name for d in dialogs if d.states.get("modal") and d.states.get("open"))
+    dialogs = [el for el in tree.iter() if el.role == "dialog" and el.name
+               and el.states.get("open", True) is not False and not el.states.get("offscreen") and el is not tree.root]
+    modal = next((d for d in dialogs if d.states.get("modal")), None)
+    if modal is not None:
+        return modal.name
     if tree.title:
         return tree.title
     heading = next((el for el in tree.iter() if el.role == "heading" and el.name), None)
@@ -82,24 +84,46 @@ def _load_screen(spec: Any, base: Path) -> UITree:
 
 def load_session(path: str | os.PathLike[str]) -> list[Step]:
     p = Path(path)
-    text = p.read_text(encoding="utf-8")
-    first = next((ln for ln in text.splitlines() if ln.strip()), "")
+    text = p.read_text(encoding="utf-8-sig")
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        raise ValueError(f"{p}: empty session file")
     try:
-        head = json.loads(first)
+        head = json.loads(lines[0])
     except ValueError:
         head = None
     if isinstance(head, dict) and "type" in head and "run_id" in head:
-        return session_from_irontrace([json.loads(ln) for ln in text.splitlines() if ln.strip()], p.parent)
+        events: list[dict[str, Any]] = []
+        for i, ln in enumerate(lines):
+            try:
+                ev = json.loads(ln)
+            except ValueError as exc:
+                if i == len(lines) - 1:
+                    break  # tolerate crash-truncated trailing IronTrace line
+                raise ValueError(f"{p}: malformed IronTrace JSON at line {i + 1}: {exc}") from exc
+            if isinstance(ev, dict):
+                events.append(ev)
+        return session_from_irontrace(events, p.parent)
     doc = json.loads(text)
     return session_from_doc(doc, p.parent)
 
 
 def session_from_doc(doc: dict[str, Any], base: str | os.PathLike[str] = ".") -> list[Step]:
+    if not isinstance(doc, dict):
+        raise ValueError("session document must be a JSON object")
     steps = doc.get("steps")
     if not isinstance(steps, list):
         raise ValueError("session document needs a 'steps' list")
     b = Path(base)
-    return [Step(_load_screen(s["screen"], b), s.get("action")) for s in steps]
+    out: list[Step] = []
+    for i, s in enumerate(steps):
+        if not isinstance(s, dict) or "screen" not in s:
+            raise ValueError(f"session step {i} must be an object with 'screen'")
+        action = s.get("action")
+        if action is not None and not isinstance(action, dict):
+            raise ValueError(f"session step {i} 'action' must be an object or null")
+        out.append(Step(_load_screen(s["screen"], b), action))
+    return out
 
 
 def session_from_irontrace(events: list[dict[str, Any]], base: str | os.PathLike[str] = ".") -> list[Step]:
@@ -108,15 +132,19 @@ def session_from_irontrace(events: list[dict[str, Any]], base: str | os.PathLike
     b = Path(base)
     steps: list[Step] = []
     pending: dict[str, Any] | None = None
-    for ev in sorted(events, key=lambda e: e.get("seq", 0)):
-        data = ev.get("data") or {}
+    valid = [e for e in events if isinstance(e, dict)]
+    for ev in sorted(valid, key=lambda e: e.get("seq") if isinstance(e.get("seq"), (int, float)) else 0):
+        data = ev.get("data")
+        if not isinstance(data, dict):
+            continue
         if ev.get("type") == "observation" and str(data.get("source", "")).lower() in ("gui", "ui", "screen"):
             if steps and pending is not None:
                 steps[-1].action = pending
             pending = None
             steps.append(Step(_load_screen(data.get("content"), b)))
         elif ev.get("type") == "tool_call" and str(data.get("tool", "")).startswith("gui."):
-            args = data.get("args") or {}
+            raw_args = data.get("args")
+            args = raw_args if isinstance(raw_args, dict) else {}
             pending = {"kind": data["tool"][4:], "selector": args.get("selector", ""),
                        **{k: v for k, v in args.items() if k != "selector"}}
     return steps
@@ -141,10 +169,12 @@ class NavGraph:
     start: str | None = None
 
     def node_for(self, ref: str) -> str:
+        if not ref:
+            raise KeyError("empty screen reference")
         if ref in self.nodes:
             return ref
         low = ref.lower()
-        hits = [nid for nid, n in self.nodes.items() if n["name"].lower() == low or n["fingerprint"].startswith(ref)]
+        hits = [nid for nid, n in self.nodes.items() if n["name"].lower() == low or n["fingerprint"].startswith(low)]
         if not hits:
             hits = [nid for nid, n in self.nodes.items() if low in n["name"].lower()]
         if len(hits) != 1:
@@ -186,10 +216,10 @@ class NavGraph:
     def to_mermaid(self) -> str:
         lines = ["flowchart LR"]
         for nid, n in self.nodes.items():
-            label = n["name"].replace('"', "'")
+            label = " ".join(n["name"].split()).replace('"', "'")
             lines.append(f'    {nid}["{label}"]')
         for e in sorted(self.edges.values(), key=lambda e: (e["from"], e["to"], e["action"])):
-            label = e["action"].replace('"', "'").replace("|", "/")
+            label = " ".join(e["action"].split()).replace('"', "'").replace("|", "/")
             if len(label) > 48:
                 label = label[:45] + "..."
             count = f" x{e['count']}" if e["count"] > 1 else ""

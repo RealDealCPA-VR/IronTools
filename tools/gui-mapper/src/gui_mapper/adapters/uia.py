@@ -28,13 +28,14 @@ $pids = @()
 if ($Process -ne "") {
   if ($Process -match '^\d+$') { $pids = @([int]$Process) }
   else { $pids = @(Get-Process -Name $Process -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) }
+  if ($pids.Count -eq 0) { [Console]::Out.Write('{"error": "process not found"}'); exit 3 }
 }
 $target = $null
 foreach ($w in $windows) {
   try {
     $name = $w.Current.Name; $wpid = $w.Current.ProcessId
     if ($Title -eq "" -and $pids.Count -eq 0) { continue }
-    if ($Title -ne "" -and $name -notlike "*$Title*") { continue }
+    if ($Title -ne "" -and ($null -eq $name -or $name.IndexOf($Title, [System.StringComparison]::OrdinalIgnoreCase) -lt 0)) { continue }
     if ($pids.Count -gt 0 -and ($pids -notcontains $wpid)) { continue }
     $target = $w; break
   } catch { }
@@ -44,7 +45,7 @@ $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
 $nodes = New-Object System.Collections.ArrayList
 function Dump-Element($el, [int]$parent, [int]$depth) {
   if ($nodes.Count -ge $MaxNodes) { return }
-  $c = $el.Current
+  try { $c = $el.Current } catch { return }
   $info = [ordered]@{
     i = $nodes.Count; parent = $parent
     ControlType = $c.ControlType.ProgrammaticName; LocalizedControlType = $c.LocalizedControlType
@@ -54,9 +55,11 @@ function Dump-Element($el, [int]$parent, [int]$depth) {
     HelpText = $c.HelpText; AccessKey = $c.AccessKey; AcceleratorKey = $c.AcceleratorKey
   }
   $r = $c.BoundingRectangle
-  if (-not $r.IsEmpty) { $info.BoundingRectangle = @([double]$r.X, [double]$r.Y, [double]$r.Width, [double]$r.Height) }
+  if (-not $r.IsEmpty -and -not [double]::IsInfinity($r.X) -and -not [double]::IsNaN($r.X) -and -not [double]::IsInfinity($r.Y) -and -not [double]::IsNaN($r.Y) -and -not [double]::IsInfinity($r.Width) -and -not [double]::IsNaN($r.Width) -and -not [double]::IsInfinity($r.Height) -and -not [double]::IsNaN($r.Height)) {
+    $info.BoundingRectangle = @([double]$r.X, [double]$r.Y, [double]$r.Width, [double]$r.Height)
+  }
   $pats = @()
-  foreach ($p in $el.GetSupportedPatterns()) { $pats += ($p.ProgrammaticName -replace 'PatternIdentifiers\.Pattern$', '') }
+  try { foreach ($p in $el.GetSupportedPatterns()) { $pats += ($p.ProgrammaticName -replace 'PatternIdentifiers\.Pattern$', '') } } catch { }
   $info.Patterns = $pats
   try { if ($pats -contains 'Value') { $vp = $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current; $info.Value = $vp.Value; $info.IsReadOnly = $vp.IsReadOnly } } catch { }
   try { if ($pats -contains 'Toggle') { $info.ToggleState = $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState.ToString() } } catch { }
@@ -67,10 +70,10 @@ function Dump-Element($el, [int]$parent, [int]$depth) {
   [void]$nodes.Add($info)
   $me = [int]$info.i
   if ($depth -ge $MaxDepth) { return }
-  $child = $walker.GetFirstChild($el)
+  try { $child = $walker.GetFirstChild($el) } catch { return }
   while ($null -ne $child) {
     Dump-Element $child $me ($depth + 1)
-    $child = $walker.GetNextSibling($child)
+    try { $child = $walker.GetNextSibling($child) } catch { break }
   }
 }
 Dump-Element $target -1 0
@@ -128,7 +131,10 @@ def capture_uia(title: str = "", process: str = "", max_depth: int = 25, max_nod
     if "error" in doc:
         raise CaptureError(str(doc["error"]))
     if proc.returncode != 0:
-        raise CaptureError(proc.stderr.decode("utf-8", errors="replace")[:500])
+        err = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise CaptureError(err[:500] if err else f"UIA capture exited with status {proc.returncode}")
+    if not doc:
+        raise CaptureError("UIA capture produced no output")
     return parse_uia(doc, source=f"uia:{title or process}")
 
 
@@ -146,7 +152,7 @@ def uia_element(d: dict[str, Any], platform: str = "uia") -> Element:
     if role == "document" and any(p.startswith("Value") for p in patterns_raw) and not _flag(d.get("IsReadOnly")):
         role = "textbox"  # editable documents (Notepad, WordPad, rich edits) behave like multi-line text boxes
     st: dict[str, Any] = {
-        "enabled": _flag(d.get("IsEnabled", True)),
+        "enabled": _flag(True if d.get("IsEnabled") is None else d.get("IsEnabled")),
         "focused": _flag(d.get("HasKeyboardFocus")),
         "focusable": _flag(d.get("IsKeyboardFocusable")),
         "offscreen": _flag(d.get("IsOffscreen")),
@@ -204,10 +210,14 @@ def uia_element(d: dict[str, Any], platform: str = "uia") -> Element:
 
 def parse_uia(doc: dict[str, Any], source: str = "") -> UITree:
     """Parse the capture script's output (flat ``nodes`` with parents) or a nested ``root``/``Children`` dump."""
+    if not isinstance(doc, dict):
+        raise ValueError("UIA dump must be a JSON object")
     if isinstance(doc.get("nodes"), list):
         root_raw = rebuild_flat(doc["nodes"], "Children")
+    elif "root" in doc:
+        root_raw = doc["root"]
     else:
-        root_raw = doc.get("root") or doc
+        root_raw = doc
     if not isinstance(root_raw, dict):
         raise ValueError("UIA dump has no root element")
     root = uia_element(root_raw)

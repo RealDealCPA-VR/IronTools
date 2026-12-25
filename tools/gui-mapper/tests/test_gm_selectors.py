@@ -55,7 +55,7 @@ def test_parse_selector_structure():
 
 
 @pytest.mark.parametrize("bad", ["", "  ", "> button", "button[name=", 'button[name="x"', "button:nope", "button:nth(x)",
-                                 "/a/b", "button[name='x']junk", "#", "button!"])
+                                 "/a/b", "/-1", "//0", "button[name='x']junk", "#", "button!"])
 def test_parse_errors(bad):
     with pytest.raises(SelectorError):
         parse_selector(bad)
@@ -142,11 +142,21 @@ def test_stable_ids_and_formatting():
     for bad in ("", "123", "ember1234", ":r1a:", "a1b2c3d4e5f6", "react-select-3-input", "item-1234567", "__next",
                 "550e8400-e29b-41d4-a716-446655440000", "mui-12"):
         assert not is_stable_id(bad), bad
-    assert is_stable_id("15", "windows-uia") and not is_stable_id("15", "web")
+    assert is_stable_id("15", "windows-uia") and is_stable_id("15", "uia") and not is_stable_id("15", "web")
     assert format_id("ok") == "#ok" and format_id("has space") == '#"has space"'
     assert quote('a"b\\c') == '"a\\"b\\\\c"'
+    assert parse_selector('button[name="ok" i\t]').steps[0].predicates[0].ignore_case is True
 
 
 def test_errors_for_foreign_elements(tree):
     with pytest.raises(SelectorError):
         generate_selectors(tree, Element("button", "not in tree"))
+    with pytest.raises(SelectorError):
+        generate_selectors(tree, (99,))
+
+
+def test_best_selector_matches_full_generation_and_respects_limit_1():
+    t = html_to_tree('<form aria-label="Search"><a id="ember123" href="/go">More</a></form><a href="/other">More</a>')
+    a = resolve_one(t, "#ember123")
+    assert best_selector(t, a) == generate_selectors(t, a, limit=5)[0].selector == 'form[name="Search"] link[name="More"]'
+    assert len(generate_selectors(t, a, limit=1)) == 1
