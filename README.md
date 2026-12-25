@@ -7,6 +7,7 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-4cc9f0?style=for-the-badge&logo=python&logoColor=white&labelColor=0b0f17" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/runtime%20deps-zero-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="zero runtime dependencies"/>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/RealDealCPA-VR/IronTools/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0b0f17" alt="CI status"/></a>
+  <img src="https://img.shields.io/badge/tests-1%2C599%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="1,599 tests passing"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b388ff?style=for-the-badge&labelColor=0b0f17" alt="MIT license"/></a>
 </p>
 
@@ -370,10 +371,35 @@ folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool R
 | 📊 Model Profiler | `python -m model_profiler run -m mock:swift-3b -m mock:atlas-8b -m mock:sage-14b --out runs/demo` |
 | 🏁 Experiment Engine | `python -m experiment_engine run examples/sorting/experiment.json --tournament` |
 | 🧪 Environment Cloner | `python examples/walkthrough.py` |
-| 🖱️ GUI Mapper | `python -m gui_mapper --help` (see its README for the login-page walkthrough) |
+| 🖱️ GUI Mapper | `python -m gui_mapper export-tools examples/web/login.html --to mcp` |
 | 🌳 Decision Distiller | `python -m decision_distiller train examples/expense_history.csv --label decision --target-accuracy 0.925 --out expense.json` |
 
 <!-- QUICKSTART-DETAILS:END -->
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 🏆 The forge, by the numbers
+
+| | Tool | Source lines | Test lines | Tests | |
+|---|---|--:|--:|--:|---|
+| 01 | [skill-compiler](tools/skill-compiler) | 2,914 | 654 | **50** | `███` |
+| 02 | [exception-engine](tools/exception-engine) | 3,577 | 1,088 | **101** | `███████` |
+| 03 | [workflow-distiller](tools/workflow-distiller) | 2,611 | 830 | **82** | `██████` |
+| 04 | [state-inspector](tools/state-inspector) | 5,582 | 1,932 | **229** | `████████████████` |
+| 05 | [knowledge-compiler](tools/knowledge-compiler) | 5,202 | 1,284 | **123** | `█████████` |
+| 06 | [flight-recorder](tools/flight-recorder) | 3,458 | 777 | **70** | `█████` |
+| 07 | [code-indexer](tools/code-indexer) | 4,034 | 942 | **68** | `█████` |
+| 08 | [scenario-generator](tools/scenario-generator) | 4,399 | 865 | **96** | `███████` |
+| 09 | [objective-verifier](tools/objective-verifier) | 2,822 | 885 | **131** | `█████████` |
+| 10 | [model-profiler](tools/model-profiler) | 3,179 | 1,061 | **108** | `████████` |
+| 11 | [context-optimizer](tools/context-optimizer) | 3,198 | 783 | **65** | `█████` |
+| 12 | [environment-cloner](tools/environment-cloner) | 3,146 | 1,087 | **104** | `███████` |
+| 13 | [gui-mapper](tools/gui-mapper) | 3,645 | 1,278 | **223** | `████████████████` |
+| 14 | [experiment-engine](tools/experiment-engine) | 2,602 | 852 | **72** | `█████` |
+| 15 | [decision-distiller](tools/decision-distiller) | 2,962 | 940 | **77** | `█████` |
+| | **Total** | **53,331** | **15,258** | **1,599** | 15 / 15 suites green |
+
+Every suite also passes in one combined pytest session. CI runs each suite on Linux, macOS and Windows with Python 3.10 and 3.13.
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
