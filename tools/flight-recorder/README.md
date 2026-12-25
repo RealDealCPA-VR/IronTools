@@ -191,6 +191,8 @@ with Recorder(goal="Answer billing question", agent="support", path="run.jsonl")
 ### Importing external traces & streaming large files
 
 ```python
+from pathlib import Path
+
 from flight_recorder import (
     RunStore,
     detect_format,
@@ -208,7 +210,7 @@ from flight_recorder import (
 )
 
 # Convert external logs (auto-detects otel, openai, anthropic, gemini, claude-code, langgraph)
-fmt = detect_format("examples/imports/openai_sample.json")
+fmt = detect_format(Path("examples/imports/openai_sample.json"))   # Path reads from disk; str parses JSON/JSONL text
 run, resolved_fmt, written = import_file(
     "examples/imports/openai_sample.json", fmt="auto", output="imported.jsonl"
 )
