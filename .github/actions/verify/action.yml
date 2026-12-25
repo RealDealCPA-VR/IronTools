@@ -79,7 +79,7 @@ runs:
         }
         needed = mode_tools.get(mode, ["flight-recorder", "objective-verifier", "exception-engine", "code-indexer", "experiment-engine"])
 
-        subprocess.run([sys.executable, "-m", "pip", "install", "--no-input", "setuptools", "wheel"], check=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "--no-input", "--upgrade", "setuptools>=77", "wheel"], check=True)
         for name in needed:
             pkg_dir = repo_root / "tools" / name
             if (pkg_dir / "pyproject.toml").is_file():
