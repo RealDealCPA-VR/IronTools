@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-code-indexer"
+version = "0.1.0"
+description = "Semantic code indexer: hybrid search and graph queries over Python and JS/TS repositories"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+irontools-code-indexer = "code_indexer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
