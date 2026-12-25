@@ -5,29 +5,118 @@ on:
     branches: [main]
   pull_request:
 
-jobs:
-  discover:
-    runs-on: ubuntu-latest
-    outputs:
-      tools: ${{ steps.list.outputs.tools }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: list
-        run: echo "tools=$(ls -d tools/*/ | xargs -n1 basename | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+permissions:
+  contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
   test:
-    needs: discover
+    name: Test (${{ matrix.os }}, py${{ matrix.python }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.10", "3.13"]
-        tool: ${{ fromJson(needs.discover.outputs.tools) }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install pytest
-      - run: python -m pytest tools/${{ matrix.tool }} -q
+      - name: Install pytest only (verifies zero runtime dependencies)
+        run: python -m pip install pytest
+      - name: Run all 15 tool suites in isolation
+        run: python scripts/test_all.py
+      - name: Run all 15 tool suites in one combined pytest session
+        run: python -m pytest tools -q -p no:cacheprovider
+
+  packaging:
+    name: Package & CLI (${{ matrix.os }}, py${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install PEP 517 build backend
+        run: python -m pip install setuptools wheel
+      - name: Install all 15 tools (--no-deps) and verify CLI entry points
+        shell: bash
+        run: |
+          python - <<'PY'
+          import shutil
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          tools = sorted(p for p in Path("tools").iterdir() if (p / "pyproject.toml").is_file())
+          assert len(tools) == 15, f"expected 15 tools, found {len(tools)}"
+          for tool in tools:
+              subprocess.run(
+                  [sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation", str(tool)],
+                  check=True,
+              )
+          for tool in tools:
+              cli = f"irontools-{tool.name}"
+              exe = shutil.which(cli)
+              assert exe, f"console script not found on PATH: {cli}"
+              pkg = tool.name.replace("-", "_")
+              subprocess.run([exe, "--version"], check=True)
+              subprocess.run([exe, "--help"], check=True, stdout=subprocess.DEVNULL)
+              subprocess.run([sys.executable, "-m", pkg, "--help"], check=True, stdout=subprocess.DEVNULL)
+          print(f"Verified {len(tools)} installed packages and console scripts.")
+          PY
+
+  repo-checks:
+    name: Repo & asset integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check shell script syntax
+        run: bash -n scripts/checkpoint.sh
+      - name: Verify SVG assets are valid XML, up to date, and referenced
+        shell: bash
+        run: |
+          python - <<'PY'
+          import sys
+          import tempfile
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          svgs = sorted(Path("assets").rglob("*.svg"))
+          assert svgs, "no SVG assets found"
+          readme = Path("README.md").read_text(encoding="utf-8")
+          for svg in svgs:
+              ET.parse(svg)
+              rel = svg.as_posix()
+              assert rel in readme, f"unreferenced SVG in README.md: {rel}"
+
+          sys.path.insert(0, str(Path("scripts").resolve()))
+          import gen_art
+
+          with tempfile.TemporaryDirectory() as td:
+              gen_art.ASSETS = Path(td) / "assets"
+              gen_art.main()
+              for generated in sorted(gen_art.ASSETS.rglob("*.svg")):
+                  rel = generated.relative_to(td)
+                  committed = Path(rel)
+                  assert committed.is_file(), f"missing generated SVG: {rel}"
+                  assert committed.read_text(encoding="utf-8") == generated.read_text(encoding="utf-8"), (
+                      f"SVG out of sync with scripts/gen_art.py: {rel}"
+                  )
+          print(f"Verified {len(svgs)} valid XML SVGs (all referenced and in sync with gen_art.py).")
+          PY

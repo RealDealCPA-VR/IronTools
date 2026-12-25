@@ -364,15 +364,15 @@ folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool R
 | 🛡️ Exception Engine | `python -m exception_engine ingest examples/app.log` then `python -m exception_engine clusters` |
 | 🎯 Objective Verifier | `python -m objective_verifier check-trace examples/traces/agent_overclaims.jsonl --root examples/workspace` (exits 1: it catches the agent's false claims) |
 | 📡 State Inspector | `python -m state_inspector diff examples/snapshots/before.json examples/snapshots/after.json` |
-| 📖 Knowledge Compiler | `python -m knowledge_compiler compile examples/ -o inventory.kc.json` then `validate inventory.kc.json` |
-| 🕸️ Code Indexer | `python -m code_indexer index examples/inventory_py examples/storefront_ts` then `cycles` |
+| 📖 Knowledge Compiler | `python -m knowledge_compiler compile examples/ -o inventory.kc.json` then `python -m knowledge_compiler validate inventory.kc.json` |
+| 🕸️ Code Indexer | `python -m code_indexer index examples/inventory_py examples/storefront_ts` then `python -m code_indexer cycles` |
 | 🧲 Context Optimizer | `python -m context_optimizer eval examples/tasks.json --per-task` |
 | 🎲 Scenario Generator | `python -m scenario_generator from-schema examples/schemas/invoice.schema.json --seed 7` |
 | 📊 Model Profiler | `python -m model_profiler run -m mock:swift-3b -m mock:atlas-8b -m mock:sage-14b --out runs/demo` |
 | 🏁 Experiment Engine | `python -m experiment_engine run examples/sorting/experiment.json --tournament` |
 | 🧪 Environment Cloner | `python examples/walkthrough.py` |
 | 🖱️ GUI Mapper | `python -m gui_mapper export-tools examples/web/login.html --to mcp` |
-| 🌳 Decision Distiller | `python -m decision_distiller train examples/expense_history.csv --label decision --target-accuracy 0.925 --out expense.json` |
+| 🌳 Decision Distiller | `python -m decision_distiller train examples/expense_history.csv --label decision --rationale rationale --id report_id --target-accuracy 0.925 --out expense.json` |
 
 <!-- QUICKSTART-DETAILS:END -->
 
@@ -399,7 +399,7 @@ folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool R
 | 15 | [decision-distiller](tools/decision-distiller) | 2,962 | 940 | **77** | `█████` |
 | | **Total** | **53,331** | **15,258** | **1,599** | 15 / 15 suites green |
 
-Every suite also passes in one combined pytest session. CI runs each suite on Linux, macOS and Windows with Python 3.10 and 3.13.
+Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 

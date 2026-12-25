@@ -3,6 +3,7 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .venv/
 venv/
 build/
@@ -10,6 +11,11 @@ dist/
 .coverage
 htmlcov/
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db-journal
+*.db-wal
+*.db-shm
 .irontools-tmp/
 .DS_Store
 Thumbs.db

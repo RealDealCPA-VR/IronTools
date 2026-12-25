@@ -1,12 +1,13 @@
 """Generate the animated SVG artwork used by the IronTools README.
 
 Usage: python scripts/gen_art.py
-Writes assets/cards/*.svg, assets/loop.svg and assets/divider.svg.
+Writes assets/cards/*.svg, assets/loop.svg, assets/divider.svg and assets/terminal.svg.
 Every image is pure SVG + CSS/SMIL animation, so it renders (and moves) on GitHub.
 """
 from __future__ import annotations
 
 import math
+import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -169,8 +170,6 @@ def g_profiler(c: str) -> str:
 
 def g_context(c: str) -> str:
     out = []
-    import random
-
     rnd = random.Random(7)
     for i in range(14):
         x, y = rnd.randint(8, 112), rnd.randint(8, 112)
@@ -485,10 +484,10 @@ def main() -> None:
     cards = ASSETS / "cards"
     cards.mkdir(parents=True, exist_ok=True)
     for i, t in enumerate(TOOLS, 1):
-        (cards / f"{t[0]}.svg").write_text(card(i, *t), encoding="utf-8")
-    (ASSETS / "loop.svg").write_text(loop_svg(), encoding="utf-8")
-    (ASSETS / "divider.svg").write_text(divider_svg(), encoding="utf-8")
-    (ASSETS / "terminal.svg").write_text(terminal_svg(), encoding="utf-8")
+        (cards / f"{t[0]}.svg").write_text(card(i, *t), encoding="utf-8", newline="\n")
+    (ASSETS / "loop.svg").write_text(loop_svg(), encoding="utf-8", newline="\n")
+    (ASSETS / "divider.svg").write_text(divider_svg(), encoding="utf-8", newline="\n")
+    (ASSETS / "terminal.svg").write_text(terminal_svg(), encoding="utf-8", newline="\n")
     print(f"wrote {len(TOOLS)} cards, loop.svg, divider.svg, terminal.svg")
 
 

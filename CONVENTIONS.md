@@ -32,15 +32,17 @@ tools/<tool-dir>/
    and a Python API. CLI commands that produce data support `--json`.
 5. **Tests**: each tool ships a real pytest suite (unit + an end-to-end CLI test) runnable
    from the repo root: `python -m pytest tools/<tool-dir> -q`. Tests import the package via
-   `tests/conftest.py`, which inserts `src/` onto `sys.path`, so no install step is needed.
+   `tests/conftest.py`, which guards and inserts `src/` onto `sys.path`, so no install step
+   is needed. Shared fixture names (such as `examples_dir`) must resolve relative to
+   `request.path` so sibling tools never shadow each other in a combined pytest session.
 6. **Interoperability**: tools that consume or produce agent run data use the
    [IronTrace format](docs/IRONTRACE.md).
 7. **Safety**: tools that execute code or commands (Environment Cloner, Experiment Engine,
    Skill Compiler test runner, Knowledge Compiler procedures) run them in subprocesses with
    timeouts, inside temp directories, never with `shell=True` on untrusted input, and support
    a dry-run mode.
-8. **Windows, macOS and Linux** must all work: use `pathlib`, `sys.executable`, no POSIX-only
-   calls without a fallback.
+8. **Windows, macOS and Linux** must all work: use `pathlib`, `sys.executable`, explicit
+   `encoding="utf-8"` for text file I/O, and no POSIX-only calls without a fallback.
 
 ## Package map
 
