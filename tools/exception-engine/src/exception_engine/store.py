@@ -73,9 +73,13 @@ class Store:
         self.path = str(path)
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(self.path)
-        self.conn.row_factory = sqlite3.Row
-        self.conn.executescript(SCHEMA)
+        self.conn = sqlite3.connect(self.path, timeout=15.0)
+        try:
+            self.conn.row_factory = sqlite3.Row
+            self.conn.executescript(SCHEMA)
+        except Exception:
+            self.conn.close()
+            raise
 
     # context manager ---------------------------------------------------------------------
     def __enter__(self) -> "Store":
@@ -102,14 +106,13 @@ class Store:
                 if not ev.fingerprint:
                     annotate(ev)
                 key = occurrence_key(ev)
-                try:
-                    self.conn.execute(
-                        "INSERT INTO occurrences (occ_key, fingerprint, ts, source, location, exc_type, message,"
-                        " event_json, ingested_at) VALUES (?,?,?,?,?,?,?,?,?)",
-                        (key, ev.fingerprint, ev.ts, ev.source, ev.location, ev.exc_type, ev.message,
-                         json.dumps(ev.to_dict(), default=str), now),
-                    )
-                except sqlite3.IntegrityError:
+                cur = self.conn.execute(
+                    "INSERT OR IGNORE INTO occurrences (occ_key, fingerprint, ts, source, location, exc_type, message,"
+                    " event_json, ingested_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                    (key, ev.fingerprint, ev.ts, ev.source, ev.location, ev.exc_type, ev.message,
+                     json.dumps(ev.to_dict(), default=str), now),
+                )
+                if cur.rowcount == 0:
                     res.duplicates += 1
                     continue
                 res.added += 1
@@ -132,9 +135,13 @@ class Store:
                     if ev.ts is not None:
                         first = ev.ts if first is None else min(first, ev.ts)
                         last = ev.ts if last is None else max(last, ev.ts)
+                    rem = row["remediation"]
+                    if rem is None and remediation_for:
+                        rem = remediation_for(ev)
                     self.conn.execute(
-                        "UPDATE clusters SET count=count+1, first_seen=?, last_seen=?, sources_json=? WHERE fingerprint=?",
-                        (first, last, json.dumps(sources), ev.fingerprint),
+                        "UPDATE clusters SET count=count+1, first_seen=?, last_seen=?, sources_json=?, remediation=?"
+                        " WHERE fingerprint=?",
+                        (first, last, json.dumps(sources), rem, ev.fingerprint),
                     )
         return res
 
@@ -176,17 +183,27 @@ class Store:
         }.get(sort)
         if order is None:
             raise ValueError(f"unknown sort {sort!r}")
+        if limit is not None and limit < 0:
+            raise ValueError("limit must be >= 0")
+        if examples < 0:
+            raise ValueError("examples must be >= 0")
+        if min_count < 0:
+            raise ValueError("min_count must be >= 0")
         sql = f"SELECT * FROM clusters WHERE count >= ? ORDER BY {order}, fingerprint"
         params: list[Any] = [min_count]
-        if limit:
+        if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
         return [self._cluster_from_row(r, examples) for r in self.conn.execute(sql, params)]
 
     def resolve(self, prefix: str) -> str:
         """Resolve a fingerprint prefix to a full fingerprint (must be unambiguous)."""
+        if not prefix:
+            raise KeyError("fingerprint prefix must not be empty")
+        escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         rows = self.conn.execute(
-            "SELECT fingerprint FROM clusters WHERE fingerprint LIKE ? ORDER BY fingerprint", (prefix + "%",)
+            "SELECT fingerprint FROM clusters WHERE fingerprint LIKE ? ESCAPE '\\' ORDER BY fingerprint",
+            (escaped + "%",),
         ).fetchall()
         if not rows:
             raise KeyError(f"no cluster matches {prefix!r}")
@@ -195,18 +212,22 @@ class Store:
         return rows[0][0]
 
     def cluster(self, fingerprint: str, examples: int = 5) -> Cluster:
+        if examples < 0:
+            raise ValueError("examples must be >= 0")
         fp = self.resolve(fingerprint)
         row = self.conn.execute("SELECT * FROM clusters WHERE fingerprint=?", (fp,)).fetchone()
         return self._cluster_from_row(row, examples)
 
     def occurrences(self, fingerprint: str | None = None, limit: int | None = None) -> list[ErrorEvent]:
+        if limit is not None and limit < 0:
+            raise ValueError("limit must be >= 0")
         sql = "SELECT event_json FROM occurrences"
         params: list[Any] = []
         if fingerprint:
             sql += " WHERE fingerprint=?"
             params.append(fingerprint)
         sql += " ORDER BY COALESCE(ts, 0) DESC, id DESC"
-        if limit:
+        if limit is not None:
             sql += " LIMIT ?"
             params.append(limit)
         return [ErrorEvent.from_dict(json.loads(r[0])) for r in self.conn.execute(sql, params)]
@@ -245,6 +266,8 @@ class Store:
     # analysis ----------------------------------------------------------------------------
     def timeline(self, fingerprint: str | None = None, bucket_seconds: int = 86400) -> list[tuple[float, int]]:
         """Occurrence counts per time bucket (only buckets with data), oldest first."""
+        if bucket_seconds <= 0:
+            raise ValueError("bucket_seconds must be positive")
         sql = "SELECT CAST(ts / ? AS INTEGER) * ?, COUNT(*) FROM occurrences WHERE ts IS NOT NULL"
         params: list[Any] = [bucket_seconds, bucket_seconds]
         if fingerprint:
@@ -259,10 +282,13 @@ class Store:
         if not points:
             return {"buckets": [], "direction": "unknown", "series": []}
         start, end = points[0][0], points[-1][0]
+        # Cap to the most recent 400 buckets so recent activity is never truncated away.
+        max_buckets = 400
+        start = max(start, end - (max_buckets - 1) * bucket_seconds)
         counts = dict(points)
         series = []
         t = start
-        while t <= end and len(series) < 400:
+        while t <= end and len(series) < max_buckets:
             series.append(counts.get(t, 0))
             t += bucket_seconds
         direction = trend_direction(series)

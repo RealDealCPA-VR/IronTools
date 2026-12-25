@@ -5,6 +5,7 @@ import copy
 import difflib
 import importlib.util
 import json
+import locale
 import os
 import platform
 import re
@@ -113,7 +114,8 @@ class Runbook:
         if self.variables:
             lines += ["## Extracted variables", "", "| name | value |", "|---|---|"]
             for k, v in sorted(self.variables.items()):
-                lines.append(f"| `{k}` | `{v}` |")
+                cell = " ".join(str(v).split()).replace("|", "\\|")
+                lines.append(f"| `{k}` | `{cell}` |")
             lines.append("")
         lines += ["## Steps", ""]
         for i, s in enumerate(self.steps, 1):
@@ -231,7 +233,7 @@ def _short(t: str) -> str:
 def http_status(event: ErrorEvent) -> int | None:
     for key in ("status_code", "status", "http_status", "statusCode"):
         v = event.context.get(key)
-        if isinstance(v, int) or (isinstance(v, str) and v.isdigit()):
+        if (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, str) and v.isdigit()):
             return int(v)
     m = _STATUS_RE.search(event.message)
     if m:
@@ -253,7 +255,7 @@ def classify(event: ErrorEvent) -> FailureClass | None:
                 # Generic OSError subclasses are refined by message patterns of more specific classes.
                 return _refine(fc, texts)
         for pat in fc.patterns:
-            if any(re.search(pat, t, re.IGNORECASE if pat.islower() else 0) for t in texts):
+            if any(re.search(pat, t, re.IGNORECASE) for t in texts):
                 return fc
     return None
 
@@ -262,7 +264,9 @@ def _refine(fc: FailureClass, texts: list[str]) -> FailureClass:
     # e.g. "OSError: [Errno 28] No space left" is already handled by pattern order; a
     # PermissionError that is really an expired token stays a permission error.
     for cand in FAILURE_CLASSES[: FAILURE_CLASSES.index(fc)]:
-        if cand.id in ("disk_full", "memory_error") and any(re.search(p, t) for p in cand.patterns for t in texts):
+        if cand.id in ("disk_full", "memory_error") and any(
+            re.search(p, t, re.IGNORECASE) for p in cand.patterns for t in texts
+        ):
             return cand
     return fc
 
@@ -270,48 +274,47 @@ def _refine(fc: FailureClass, texts: list[str]) -> FailureClass:
 _QUOTED = r"""['"]([^'"]+)['"]"""
 
 
-def extract_variables(event: ErrorEvent) -> dict[str, Any]:
-    """Pull useful parameters (path, module, key, url, host, port, ...) out of the failure."""
-    msg = event.message
-    v: dict[str, Any] = {}
-    m = re.search(r"(?:No such file or directory|Permission denied|Is a directory|Not a directory|"
-                  r"cannot find the (?:file|path) specified|No space left on device)[^:]*:\s*" + _QUOTED, msg)
-    if m:
-        v["path"] = m.group(1)
+def _extract_from_exc(exc_type: str, msg: str, v: dict[str, Any]) -> None:
+    if "path" not in v:
+        m = re.search(r"(?:No such file or directory|Permission denied|Is a directory|Not a directory|"
+                      r"cannot find the (?:file|path) specified|No space left on device)[^:]*:\s*" + _QUOTED, msg)
+        if m:
+            v["path"] = m.group(1)
     if "path" not in v:
         m = re.search(r"((?:[A-Za-z]:\\|/)[^\s'\"]+)", msg)
         if m and not msg.startswith("http"):
             cand = m.group(1).rstrip(".,;)")
             if not re.match(r"^/\d", cand) and "://" not in msg[max(0, m.start() - 3): m.start() + 1]:
                 v["path"] = cand
-    for key in ("path", "file", "filename", "filepath"):
-        if "path" not in v and isinstance(event.context.get("args"), dict) and event.context["args"].get(key):
-            v["path"] = str(event.context["args"][key])
-    m = re.search(r"No module named " + _QUOTED, msg)
-    if m:
-        v["module"] = m.group(1)
-        v["package"] = m.group(1).split(".")[0]
-    m = re.search(r"cannot import name " + _QUOTED + r"(?: from " + _QUOTED + r")?", msg)
-    if m:
-        v["name"] = m.group(1)
-        if m.group(2):
-            v["module"] = m.group(2)
-            v["package"] = m.group(2).split(".")[0]
-    if _short(event.exc_type) == "KeyError":
+    if "module" not in v:
+        m = re.search(r"No module named " + _QUOTED, msg)
+        if m:
+            v["module"] = m.group(1)
+            v["package"] = m.group(1).split(".")[0]
+    if "name" not in v:
+        m = re.search(r"cannot import name " + _QUOTED + r"(?: from " + _QUOTED + r")?", msg)
+        if m:
+            v["name"] = m.group(1)
+            if m.group(2):
+                v.setdefault("module", m.group(2))
+                v.setdefault("package", m.group(2).split(".")[0])
+    if "key" not in v and _short(exc_type) == "KeyError":
         m = re.match(r"^\s*" + _QUOTED + r"\s*$", msg) or re.match(r"^\s*(\S+)\s*$", msg)
         if m:
             v["key"] = m.group(1)
-    m = re.search(r"(?:missing (?:required )?(?:field|key|property)|field required)[:\s]+" + _QUOTED, msg, re.I)
-    if m:
-        v["key"] = m.group(1)
-    m = re.search(r"\b(https?://[^\s'\"<>)]+)", msg) or re.search(r"\b(https?://[^\s'\"<>)]+)", str(event.context.get("url", "")))
-    if m:
-        url = m.group(1).rstrip(".,;")
-        v["url"] = url
-        hm = re.match(r"https?://([^/:]+)(?::(\d+))?", url)
-        if hm:
-            v["host"] = hm.group(1)
-            v["port"] = int(hm.group(2)) if hm.group(2) else (443 if url.startswith("https") else 80)
+    if "key" not in v:
+        m = re.search(r"(?:missing (?:required )?(?:field|key|property)|field required)[:\s]+" + _QUOTED, msg, re.I)
+        if m:
+            v["key"] = m.group(1)
+    if "url" not in v:
+        m = re.search(r"\b(https?://[^\s'\"<>)]+)", msg)
+        if m:
+            url = m.group(1).rstrip(".,;")
+            v["url"] = url
+            hm = re.match(r"https?://([^/:]+)(?::(\d+))?", url)
+            if hm:
+                v.setdefault("host", hm.group(1))
+                v.setdefault("port", int(hm.group(2)) if hm.group(2) else (443 if url.startswith("https") else 80))
     m = re.search(r"host=" + _QUOTED + r"(?:,\s*port=(\d+))?", msg)
     if m:
         v.setdefault("host", m.group(1))
@@ -321,25 +324,53 @@ def extract_variables(event: ErrorEvent) -> dict[str, Any]:
     if m:
         v.setdefault("host", m.group(1))
         v.setdefault("port", int(m.group(2)))
+    if "retry_after" not in v:
+        m = re.search(r"Retry-After[:=]\s*(\d+)", msg, re.I) or re.search(r"retry after (\d+)", msg, re.I)
+        if m:
+            v["retry_after"] = int(m.group(1))
+    if "encoding" not in v:
+        m = re.search(r"'([\w-]+)' codec can't (?:decode|encode)", msg)
+        if m:
+            v["encoding"] = m.group(1)
+    if "position" not in v:
+        m = re.search(r"position (\d+)", msg)
+        if m:
+            v["position"] = int(m.group(1))
+    if "line" not in v:
+        m = re.search(r"line (\d+) column (\d+) \(char (\d+)\)", msg)
+        if m:
+            v["line"], v["column"], v["char"] = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if "timeout_s" not in v:
+        m = re.search(r"(?:after|timeout(?: of)?|timed out after)\s*=?\s*(\d+(?:\.\d+)?)\s*(ms|s|sec|seconds)?", msg, re.I)
+        if m:
+            val = float(m.group(1))
+            v["timeout_s"] = val / 1000.0 if (m.group(2) or "").lower() == "ms" else val
+
+
+def extract_variables(event: ErrorEvent) -> dict[str, Any]:
+    """Pull useful parameters (path, module, key, url, host, port, ...) out of the failure."""
+    v: dict[str, Any] = {}
+    _extract_from_exc(event.exc_type, event.message, v)
+    for cause in reversed(event.chain):
+        _extract_from_exc(cause.exc_type, cause.message, v)
+    args = event.context.get("args")
+    for key in ("path", "file", "filename", "filepath"):
+        if "path" not in v and isinstance(args, dict) and args.get(key):
+            v["path"] = str(args[key])
+    if "url" not in v:
+        ctx_url = event.context.get("url") or (args.get("url") if isinstance(args, dict) else None)
+        if ctx_url:
+            m = re.search(r"\b(https?://[^\s'\"<>)]+)", str(ctx_url))
+            if m:
+                url = m.group(1).rstrip(".,;")
+                v["url"] = url
+                hm = re.match(r"https?://([^/:]+)(?::(\d+))?", url)
+                if hm:
+                    v.setdefault("host", hm.group(1))
+                    v.setdefault("port", int(hm.group(2)) if hm.group(2) else (443 if url.startswith("https") else 80))
     status = http_status(event)
     if status:
         v["status"] = status
-    m = re.search(r"Retry-After[:=]\s*(\d+)", msg, re.I) or re.search(r"retry after (\d+)", msg, re.I)
-    if m:
-        v["retry_after"] = int(m.group(1))
-    m = re.search(r"'([\w-]+)' codec can't (?:decode|encode)", msg)
-    if m:
-        v["encoding"] = m.group(1)
-    m = re.search(r"position (\d+)", msg)
-    if m:
-        v["position"] = int(m.group(1))
-    m = re.search(r"line (\d+) column (\d+) \(char (\d+)\)", msg)
-    if m:
-        v["line"], v["column"], v["char"] = int(m.group(1)), int(m.group(2)), int(m.group(3))
-    m = re.search(r"(?:after|timeout(?: of)?|timed out after)\s*=?\s*(\d+(?:\.\d+)?)\s*(ms|s|sec|seconds)?", msg, re.I)
-    if m:
-        val = float(m.group(1))
-        v["timeout_s"] = val / 1000.0 if (m.group(2) or "").lower() == "ms" else val
     if event.context.get("tool"):
         v["tool"] = event.context["tool"]
     if event.frames:
@@ -612,16 +643,23 @@ def generic_runbook() -> Runbook:
                     Step("verify", "Run the regression test", command="python -m pytest tests/regressions -q")])
 
 
-def _fill(value: Any, variables: dict[str, Any]) -> Any:
+def _escape_py_str(s: str) -> str:
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("'", "\\'").replace("\r", "\\r").replace("\n", "\\n")
+
+
+def _fill(value: Any, variables: dict[str, Any], *, escape_code: bool = False) -> Any:
     if isinstance(value, str):
         def rep(m: re.Match[str]) -> str:
             k = m.group(1)
-            return str(variables[k]) if k in variables else m.group(0)
+            if k not in variables:
+                return m.group(0)
+            s = str(variables[k])
+            return _escape_py_str(s) if escape_code else s
         return re.sub(r"(?<!\{)\{(\w+)\}(?!\})", rep, value)
     if isinstance(value, list):
-        return [_fill(x, variables) for x in value]
+        return [_fill(x, variables, escape_code=escape_code) for x in value]
     if isinstance(value, dict):
-        return {k: _fill(x, variables) for k, x in value.items()}
+        return {k: _fill(x, variables, escape_code=escape_code) for k, x in value.items()}
     return value
 
 
@@ -635,6 +673,8 @@ def build_runbook(target: ErrorEvent | Cluster, class_id: str | None = None) -> 
     else:
         event = target
         fingerprint = event.fingerprint or None
+    if class_id is not None and class_id != "generic" and class_id not in KNOWLEDGE_BASE:
+        raise ValueError(f"unknown remediation class {class_id!r}; expected one of {sorted(KNOWLEDGE_BASE)}")
     if class_id is None:
         fc = classify(event)
         class_id = fc.id if fc else None
@@ -648,7 +688,7 @@ def build_runbook(target: ErrorEvent | Cluster, class_id: str | None = None) -> 
         step.command = _fill(step.command, variables) if step.command else None
         step.code = step.code.replace("{{", "\x00").replace("}}", "\x01") if step.code else None
         if step.code:
-            step.code = _fill(step.code, variables).replace("\x00", "{").replace("\x01", "}")
+            step.code = _fill(step.code, variables, escape_code=True).replace("\x00", "{").replace("\x01", "}")
         step.params = _fill(step.params, variables)
     rb.variables = variables
     rb.fingerprint = fingerprint
@@ -739,7 +779,7 @@ def _act_check_import(p: dict[str, Any]) -> dict[str, Any]:
 
 def _act_python_info(p: dict[str, Any]) -> dict[str, Any]:
     return {"executable": sys.executable, "version": platform.python_version(), "platform": sys.platform,
-            "cwd": os.getcwd(), "preferred_encoding": __import__("locale").getpreferredencoding(False),
+            "cwd": os.getcwd(), "preferred_encoding": locale.getpreferredencoding(False),
             "filesystem_encoding": sys.getfilesystemencoding()}
 
 
@@ -749,10 +789,15 @@ def _act_env_present(p: dict[str, Any]) -> dict[str, Any]:
 
 
 def _act_json_validate(p: dict[str, Any]) -> dict[str, Any]:
-    path = Path(p["path"])
+    path = Path(p["path"]).expanduser()
     if not path.is_file():
         return {"path": str(path), "exists": False}
-    raw = path.read_bytes()[:50_000_000]
+    limit = 50_000_000
+    size = path.stat().st_size
+    if size > limit:
+        return {"path": str(path), "valid": False, "bytes": size, "error": f"file exceeds {limit} byte validation cap"}
+    with path.open("rb") as fh:
+        raw = fh.read(limit)
     try:
         json.loads(raw.decode("utf-8-sig"))
         return {"path": str(path), "valid": True, "bytes": len(raw)}
@@ -764,14 +809,22 @@ def _act_json_validate(p: dict[str, Any]) -> dict[str, Any]:
 
 
 def _act_detect_encoding(p: dict[str, Any]) -> dict[str, Any]:
-    path = Path(p["path"])
+    path = Path(p["path"]).expanduser()
     if not path.is_file():
         return {"path": str(path), "exists": False}
-    raw = path.read_bytes()[:1_000_000]
+    with path.open("rb") as fh:
+        raw = fh.read(1_000_000)
     bom = None
-    for name, mark in (("utf-8-sig", b"\xef\xbb\xbf"), ("utf-16-le", b"\xff\xfe"), ("utf-16-be", b"\xfe\xff")):
+    for name, mark in (
+        ("utf-8-sig", b"\xef\xbb\xbf"),
+        ("utf-32-le", b"\xff\xfe\x00\x00"),
+        ("utf-32-be", b"\x00\x00\xfe\xff"),
+        ("utf-16-le", b"\xff\xfe"),
+        ("utf-16-be", b"\xfe\xff"),
+    ):
         if raw.startswith(mark):
             bom = name
+            break
     ok = []
     for enc in ("utf-8", "utf-16", "cp1252", "latin-1"):
         try:
@@ -793,7 +846,7 @@ def _act_memory_info(p: dict[str, Any]) -> dict[str, Any]:
     meminfo = Path("/proc/meminfo")
     if meminfo.exists():
         vals = {}
-        for line in meminfo.read_text().splitlines():
+        for line in meminfo.read_text(encoding="utf-8", errors="replace").splitlines():
             k, _, rest = line.partition(":")
             if k in ("MemTotal", "MemAvailable"):
                 vals[k] = int(rest.split()[0]) // 1024
@@ -806,13 +859,21 @@ def _act_memory_info(p: dict[str, Any]) -> dict[str, Any]:
                         ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
                         ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
                         ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                        ("sullAvailExtendedVirtual", ctypes.c_ulonglong)]
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
 
         st = MEMORYSTATUSEX()
         st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):  # type: ignore[attr-defined]
             return {"total_mb": st.ullTotalPhys // 2**20, "available_mb": st.ullAvailPhys // 2**20,
                     "source": "GlobalMemoryStatusEx"}
+    if hasattr(os, "sysconf"):
+        try:
+            pages = os.sysconf("SC_PHYS_PAGES")
+            page_size = os.sysconf("SC_PAGE_SIZE")
+            if pages > 0 and page_size > 0:
+                return {"total_mb": (pages * page_size) // 2**20, "available_mb": None, "source": "os.sysconf"}
+        except (ValueError, OSError):
+            pass
     return {"total_mb": None, "available_mb": None, "source": "unavailable"}
 
 
@@ -841,8 +902,16 @@ def _act_command(p: dict[str, Any]) -> dict[str, Any]:
     argv = p.get("argv")
     if not isinstance(argv, list) or not argv:
         raise ValueError("command action needs an argv list")
-    proc = subprocess.run([str(a) for a in argv], capture_output=True, text=True,
-                          timeout=float(p.get("timeout", 30)), shell=False)
+    proc = subprocess.run(
+        [str(a) for a in argv],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        stdin=subprocess.DEVNULL,
+        timeout=float(p.get("timeout", 30)),
+        shell=False,
+    )
     return {"argv": argv, "exit_code": proc.returncode, "stdout": proc.stdout[-4000:], "stderr": proc.stderr[-4000:]}
 
 

@@ -17,7 +17,7 @@ from .remediation import (
     extract_variables,
 )
 from .report import render_report
-from .rules import Rule, RuleSet, generate_rules, run_cases, self_test
+from .rules import Rule, RuleError, RuleSet, generate_rules, run_cases, self_test
 from .store import Store
 from .testgen import GeneratedTest, derive_reproduction, generate_test
 
@@ -26,6 +26,6 @@ __all__ = [
     "annotate", "compute_fingerprint", "stack_signature", "template_message", "template_to_regex",
     "detect_format", "parse_file", "parse_irontrace", "parse_string", "parse_text", "parse_traceback_text",
     "KNOWLEDGE_BASE", "RetryPolicy", "Runbook", "Step", "build_runbook", "classify", "execute_runbook",
-    "extract_variables", "render_report", "Rule", "RuleSet", "generate_rules", "run_cases", "self_test",
+    "extract_variables", "render_report", "Rule", "RuleError", "RuleSet", "generate_rules", "run_cases", "self_test",
     "Store", "GeneratedTest", "derive_reproduction", "generate_test",
 ]

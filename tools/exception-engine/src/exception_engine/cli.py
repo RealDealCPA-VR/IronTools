@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Any
@@ -195,8 +196,10 @@ def cmd_match(args: argparse.Namespace) -> int:
 
 def cmd_test_rules(args: argparse.Namespace) -> int:
     rules = RuleSet.load(args.rules)
-    data = json.loads(Path(args.cases).read_text(encoding="utf-8"))
+    data = json.loads(Path(args.cases).read_text(encoding="utf-8-sig"))
     cases = data.get("cases", []) if isinstance(data, dict) else data
+    if not isinstance(cases, list):
+        raise ValueError(f"{args.cases}: expected a list of cases or {{\"cases\": [...]}}")
     results = run_cases(rules, cases)
     failed = [r for r in results if not r.passed]
     if args.json:
@@ -214,8 +217,10 @@ def cmd_remediate(args: argparse.Namespace) -> int:
             target: Any = store.cluster(args.fingerprint, examples=3)
     elif args.type:
         target = annotate(ErrorEvent(ExceptionInfo(args.type, args.message or "")))
+    elif args.cls:
+        target = annotate(ErrorEvent(ExceptionInfo("", args.message or "")))
     else:
-        raise SystemExit("remediate: give a FINGERPRINT or --type/--message")
+        raise ValueError("remediate: give a FINGERPRINT, --type, or --class")
     rb = build_runbook(target, class_id=args.cls)
     text = rb.to_json() if args.format == "json" else rb.to_markdown()
     if args.out:
@@ -226,7 +231,8 @@ def cmd_remediate(args: argparse.Namespace) -> int:
         exec_results = execute_runbook(rb, dry_run=not args.no_dry_run, allow_network=args.allow_network,
                                        allow_commands=args.allow_commands)
     if args.json:
-        _out({"runbook": rb.to_dict(), "execution": [r.to_dict() for r in exec_results] if exec_results else None,
+        _out({"runbook": rb.to_dict(),
+              "execution": [r.to_dict() for r in exec_results] if exec_results is not None else None,
               "dry_run": not args.no_dry_run})
         return 0
     if not args.out:
@@ -357,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args) or 0)
-    except (KeyError, FileNotFoundError, RuleError, ValueError) as exc:
+    except (KeyError, OSError, sqlite3.Error, RuleError, ValueError) as exc:
         msg = exc.args[0] if isinstance(exc, KeyError) and exc.args else str(exc)
         print(f"error: {msg}", file=sys.stderr)
         return 2

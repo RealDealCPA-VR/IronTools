@@ -153,3 +153,89 @@ def test_occurrence_key_distinguishes_locations() -> None:
     with Store() as store:
         res = store.add(parse_string(text))
         assert res.added == 2 and res.new_clusters == 1
+
+
+def test_normalize_path_windows_stdlib_and_drive() -> None:
+    from exception_engine.normalize import is_library_frame
+
+    win_stdlib = r"C:\Users\VR\AppData\Local\Programs\Python\Python313\Lib\json\decoder.py"
+    win_stdlib2 = r"C:\Python312\Lib\subprocess.py"
+    lin_stdlib = "/usr/lib/python3.12/json/decoder.py"
+    assert normalize_path(win_stdlib) == "<stdlib>/json/decoder.py" == normalize_path(lin_stdlib)
+    assert normalize_path(win_stdlib2) == "<stdlib>/subprocess.py"
+    assert is_library_frame(Frame(win_stdlib, 10, "decode")) is True
+    assert is_library_frame(Frame(win_stdlib2, 10, "run")) is True
+    # site-packages under Windows Python\Lib must still normalize to package path, not <stdlib>
+    win_site = r"C:\Python312\Lib\site-packages\requests\models.py"
+    assert normalize_path(win_site) == "requests/models.py"
+    assert normalize_path(r"C:\foo.py") == normalize_path("/foo.py") == "foo.py"
+
+    a = _ev("boom", [Frame(win_stdlib2, 10, "run")])
+    b = _ev("boom", [Frame("/usr/lib/python3.12/subprocess.py", 99, "run")])
+    assert a.fingerprint == b.fingerprint
+
+
+def test_template_truncation_placeholder_and_whitespace_regex() -> None:
+    # Placeholder straddling char 500 must not be sliced in half
+    msg = "a" * 498 + " 12345"
+    tpl = template_message(msg)
+    assert tpl.endswith("<NUM>")
+    assert re.search(template_to_regex(tpl), msg)
+
+    # Literal uppercase angle-bracket token that is not a placeholder must stay literal
+    rx = template_to_regex("<EOF>")
+    assert re.search(rx, "<EOF>")
+    assert not re.search(rx, "anything else")
+
+    # Leading/trailing whitespace in raw message must still match template_to_regex
+    padded = "  bad value 42  \n"
+    assert re.search(template_to_regex(template_message(padded)), padded)
+
+
+def test_store_hardening_resolve_limits_trend_and_corrupt_cleanup(tmp_path: Path) -> None:
+    import sqlite3
+
+    with Store() as store:
+        ev = annotate(ErrorEvent(ExceptionInfo("KeyError", "'k'"), ts=0.0, location="a:1"))
+        store.add([ev])
+        # Empty prefix and LIKE wildcards must not match even with a single cluster
+        for bad in ("", "%", "_", "________________"):
+            with pytest.raises(KeyError):
+                store.resolve(bad)
+        assert store.clusters(limit=0) == []
+        assert store.occurrences(limit=0) == []
+        with pytest.raises(ValueError):
+            store.clusters(limit=-1)
+        with pytest.raises(ValueError):
+            store.clusters(examples=-1)
+        with pytest.raises(ValueError):
+            store.clusters(min_count=-1)
+        with pytest.raises(ValueError):
+            store.occurrences(limit=-1)
+        with pytest.raises(ValueError):
+            store.timeline(bucket_seconds=0)
+        # Remediation backfilled when a later occurrence classifies the cluster
+        ev2 = annotate(ErrorEvent(ExceptionInfo("KeyError", "'k'"), ts=10.0, location="a:2"))
+        store.add([ev2], remediation_for=lambda _e: "schema_drift")
+        assert store.cluster(ev.fingerprint).remediation == "schema_drift"
+
+    # Trend across > 400 buckets must keep the most recent 400 buckets (not drop recent spikes)
+    with Store() as store:
+        day = 86400.0
+        e1 = annotate(ErrorEvent(ExceptionInfo("KeyError", "'a'"), ts=0.0, location="a:1"))
+        e2 = annotate(ErrorEvent(ExceptionInfo("KeyError", "'a'"), ts=500 * day, location="a:2"))
+        e3 = annotate(ErrorEvent(ExceptionInfo("KeyError", "'a'"), ts=500 * day + 1, location="a:3"))
+        store.add([e1, e2, e3])
+        tr = store.trend(e1.fingerprint)
+        assert len(tr["series"]) == 400
+        assert tr["buckets"][-1] == 500 * day
+        assert tr["series"][-1] == 2
+        assert tr["direction"] == "new"
+
+    # Corrupt DB must close SQLite handle on init failure so Windows cleanup can unlink it
+    bad_db = tmp_path / "corrupt.db"
+    bad_db.write_text("not a sqlite database", encoding="utf-8")
+    with pytest.raises(sqlite3.DatabaseError):
+        Store(bad_db)
+    bad_db.unlink()  # fails with PermissionError on Windows if conn leaked
+    assert not bad_db.exists()

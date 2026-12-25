@@ -2,7 +2,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any
+
+
+def _first_str(d: dict[str, Any], keys: tuple[str, ...], default: str) -> str:
+    for k in keys:
+        v = d.get(k)
+        if v is not None and v != "":
+            return str(v)
+    return default
 
 
 @dataclass
@@ -26,19 +35,22 @@ class Frame:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Frame":
         lineno = d.get("lineno", d.get("line_number", d.get("lineNumber")))
-        if lineno is None and isinstance(d.get("line"), int):
+        if isinstance(lineno, bool):
+            lineno = None
+        if lineno is None and isinstance(d.get("line"), int) and not isinstance(d.get("line"), bool):
             lineno = d["line"]  # some reporters use "line" for the line number
         try:
-            lineno = int(lineno) if lineno is not None else None
+            lineno = int(lineno) if lineno is not None and not isinstance(lineno, bool) else None
         except (TypeError, ValueError):
             lineno = None
         line = d.get("line", d.get("code", d.get("context_line")))
+        mod = d.get("module")
         return cls(
-            filename=str(d.get("filename", d.get("file", d.get("abs_path", d.get("path", "<unknown>"))))),
+            filename=_first_str(d, ("filename", "file", "abs_path", "path"), "<unknown>"),
             lineno=lineno,
-            function=str(d.get("function", d.get("func", d.get("name", "<module>")))),
+            function=_first_str(d, ("function", "func", "name"), "<module>"),
             line=str(line).strip() if isinstance(line, str) else None,
-            module=d.get("module"),
+            module=str(mod) if mod is not None else None,
         )
 
 
@@ -67,11 +79,15 @@ class ExceptionInfo:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "ExceptionInfo":
+        raw_frames = d.get("frames")
+        frames = [Frame.from_dict(f) for f in raw_frames if isinstance(f, dict)] if isinstance(raw_frames, list) else []
+        msg = d.get("message")
+        rel = d.get("relation")
         return cls(
-            exc_type=str(d.get("exc_type", "Exception")),
-            message=str(d.get("message", "")),
-            frames=[Frame.from_dict(f) for f in d.get("frames", []) if isinstance(f, dict)],
-            relation=d.get("relation"),
+            exc_type=_first_str(d, ("exc_type", "type"), "Exception"),
+            message="" if msg is None else str(msg),
+            frames=frames,
+            relation=str(rel) if rel is not None else None,
         )
 
 
@@ -137,23 +153,35 @@ class ErrorEvent:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "ErrorEvent":
         """Build from an ErrorEvent dict (as produced by ``to_dict``) or a loose dict."""
+        raw_frames = d.get("frames")
+        frames = [Frame.from_dict(f) for f in raw_frames if isinstance(f, dict)] if isinstance(raw_frames, list) else []
+        raw_chain = d.get("chain")
+        chain = [ExceptionInfo.from_dict(c) for c in raw_chain if isinstance(c, dict)] if isinstance(raw_chain, list) else []
+        msg = d.get("message")
         exc = ExceptionInfo(
-            exc_type=str(d.get("exc_type", d.get("type", "Exception"))),
-            message=str(d.get("message", "")),
-            frames=[Frame.from_dict(f) for f in d.get("frames", []) if isinstance(f, dict)],
+            exc_type=_first_str(d, ("exc_type", "type"), "Exception"),
+            message="" if msg is None else str(msg),
+            frames=frames,
         )
         ts = d.get("ts")
+        ts_val: float | None = None
+        if isinstance(ts, (int, float)) and not isinstance(ts, bool):
+            f = float(ts)
+            if math.isfinite(f):
+                ts_val = f
+        raw_ctx = d.get("context")
+        ctx = dict(raw_ctx) if isinstance(raw_ctx, dict) else {}
         return cls(
             exception=exc,
-            chain=[ExceptionInfo.from_dict(c) for c in d.get("chain", []) if isinstance(c, dict)],
-            ts=float(ts) if isinstance(ts, (int, float)) else None,
-            source=str(d.get("source", "unknown")),
-            location=str(d.get("location", "")),
-            context=dict(d.get("context", {}) or {}),
-            raw=str(d.get("raw", "")),
-            fingerprint=str(d.get("fingerprint", "")),
-            template=str(d.get("template", "")),
-            stack_signature=str(d.get("stack_signature", "")),
+            chain=chain,
+            ts=ts_val,
+            source=_first_str(d, ("source",), "unknown"),
+            location="" if d.get("location") is None else str(d.get("location")),
+            context=ctx,
+            raw="" if d.get("raw") is None else str(d.get("raw")),
+            fingerprint="" if d.get("fingerprint") is None else str(d.get("fingerprint")),
+            template="" if d.get("template") is None else str(d.get("template")),
+            stack_signature="" if d.get("stack_signature") is None else str(d.get("stack_signature")),
         )
 
 

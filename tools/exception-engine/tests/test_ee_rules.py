@@ -127,7 +127,7 @@ def test_rule_roundtrip_and_ordering(tmp_path: Path) -> None:
     rs2 = RuleSet.load(p)
     hits = rs2.match(ev("KeyError", "'sku'"))
     assert [h.rule.id for h in hits] == ["crit", "low"]
-    assert json.loads(p.read_text())["version"] == 1
+    assert json.loads(p.read_text(encoding="utf-8"))["version"] == 1
 
 
 def test_ruleset_errors(tmp_path: Path) -> None:
@@ -193,3 +193,61 @@ def test_run_cases_reports_failures() -> None:
     ])
     assert [r.passed for r in results] == [False, False, False, False, True]
     assert "expected ['r1'] to match" in results[0].detail
+
+
+@pytest.mark.parametrize(
+    "cond",
+    [
+        {"all": [{"type": "KeyError"}], "source": "prod"},
+        {"any": [{"type": "KeyError"}], "not": {"source": "staging"}},
+        {"not": {"source": "staging"}, "type": "KeyError"},
+        {"frame": "bad"},
+        {"frame": {}},
+        {"frame": {"function": "(unclosed"}},
+        {"frame": {"position": "outermost"}},
+        {"frame": {"bogus": "x"}},
+        {"type": {"bogus_op": 1}},
+        {"type": {"regex": "(unclosed"}},
+        {"message": ["ok", "(unclosed"]},
+        {"source": {"regex": "(unclosed"}},
+        {"class": ["disk_full", "nope"]},
+        {"field": "context.x", "in": 123},
+    ],
+)
+def test_validation_hardening(cond: dict) -> None:
+    with pytest.raises(RuleError):
+        validate_condition(cond)
+
+
+def test_apply_ops_consistency_and_ruleset_defensive(tmp_path: Path) -> None:
+    assert apply_ops(True, 503, {"eq": "503"}) is True
+    assert apply_ops(True, 503, {"ne": "503"}) is False
+    assert apply_ops(True, True, {"eq": 1}) is False
+    assert apply_ops(True, True, {"gt": 0}) is False
+    assert apply_ops(True, True, {"in": [1, 2]}) is False
+    assert apply_ops(True, None, {"contains": "None"}) is False
+    assert apply_ops(True, None, {"startswith": "No"}) is False
+    assert apply_ops(True, None, {"endswith": "ne"}) is False
+    with pytest.raises(RuleError):
+        apply_ops(True, "a", {"in": "abc"})
+
+    for bad in (42, {"rules": "not-a-list"}, {"rules": [123]}, {"rules": [{"id": "x", "when": {"always": True}, "tags": "bad"}]}):
+        with pytest.raises(RuleError):
+            RuleSet.from_dict(bad)  # type: ignore[arg-type]
+
+    bom_rules = tmp_path / "bom_rules.json"
+    bom_rules.write_bytes(b'\xef\xbb\xbf{"version": 1, "rules": [{"id": "r1", "when": {"type": "KeyError"}}]}')
+    rs = RuleSet.load(bom_rules)
+    assert len(rs) == 1
+
+    # Non-dict case entry produces a failed CaseResult instead of crashing
+    res = run_cases(rs, ["not-a-dict"])  # type: ignore[list-item]
+    assert len(res) == 1 and res[0].passed is False
+
+    # Message with leading/trailing whitespace passes self_test
+    from exception_engine.models import Cluster
+    padded = ev("ValueError", "  bad value 42  ")
+    c = Cluster(padded.fingerprint, padded.exc_type, padded.template, padded.stack_signature, 1, examples=[padded])
+    gen_rs = generate_rules([c])
+    checks = self_test(gen_rs, [c])
+    assert checks and all(ch.passed for ch in checks)

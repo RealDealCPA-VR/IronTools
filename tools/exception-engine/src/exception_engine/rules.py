@@ -97,6 +97,8 @@ def _lookup(view: Any, dotted: str) -> tuple[bool, Any]:
 
 
 def _cmp(a: Any, b: Any, op: str) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return False
     try:
         if op == "gt":
             return float(a) > float(b)
@@ -109,6 +111,22 @@ def _cmp(a: Any, b: Any, op: str) -> bool:
     except (TypeError, ValueError):
         return False
     raise RuleError(f"unknown comparison {op}")
+
+
+def _eq_match(value: Any, arg: Any) -> bool:
+    if isinstance(value, bool) != isinstance(arg, bool):
+        return False
+    if value == arg:
+        return True
+    return isinstance(arg, str) and value is not None and not isinstance(value, bool) and str(value) == arg
+
+
+def _in_match(value: Any, item: Any) -> bool:
+    if isinstance(value, bool) != isinstance(item, bool):
+        return False
+    if value == item:
+        return True
+    return value is not None and item is not None and not isinstance(value, bool) and str(value) == str(item)
 
 
 def apply_ops(present: bool, value: Any, spec: dict[str, Any]) -> bool:
@@ -124,31 +142,37 @@ def apply_ops(present: bool, value: Any, spec: dict[str, Any]) -> bool:
         if not present:
             return False
         if op == "eq":
-            if value != arg and not (isinstance(arg, str) and str(value) == arg and not isinstance(value, bool)):
+            if not _eq_match(value, arg):
                 return False
         elif op == "ne":
-            if value == arg:
+            if _eq_match(value, arg):
                 return False
         elif op == "in":
-            if value not in arg and str(value) not in [str(x) for x in arg]:
+            if not isinstance(arg, (list, tuple, set)):
+                raise RuleError(f"operator 'in' requires a list, got {type(arg).__name__}")
+            if not any(_in_match(value, x) for x in arg):
                 return False
         elif op == "not_in":
-            if value in arg or str(value) in [str(x) for x in arg]:
+            if not isinstance(arg, (list, tuple, set)):
+                raise RuleError(f"operator 'not_in' requires a list, got {type(arg).__name__}")
+            if any(_in_match(value, x) for x in arg):
                 return False
         elif op == "regex":
             if value is None or not _rx(str(arg), flags).search(str(value)):
                 return False
         elif op == "contains":
+            if value is None:
+                return False
             if isinstance(value, (list, tuple, dict)):
                 if arg not in value:
                     return False
             elif str(arg) not in str(value):
                 return False
         elif op == "startswith":
-            if not str(value).startswith(str(arg)):
+            if value is None or not str(value).startswith(str(arg)):
                 return False
         elif op == "endswith":
-            if not str(value).endswith(str(arg)):
+            if value is None or not str(value).endswith(str(arg)):
                 return False
         elif op in ("gt", "gte", "lt", "lte"):
             if not _cmp(value, arg, op):
@@ -229,10 +253,15 @@ def evaluate(cond: Any, view: dict[str, Any]) -> bool:
     return all(results)
 
 
+_FRAME_KEYS = {"module", "function", "file", "position"}
+
+
 def _frame_matches(frames: list[dict[str, Any]], spec: Any) -> bool:
     if not isinstance(spec, dict):
         raise RuleError("frame predicate must be an object")
     position = spec.get("position", "any")
+    if position not in ("any", "innermost"):
+        raise RuleError(f"frame.position must be 'any' or 'innermost', got {position!r}")
     cands = frames[-1:] if position == "innermost" else frames
     for f in cands:
         ok = True
@@ -245,35 +274,106 @@ def _frame_matches(frames: list[dict[str, Any]], spec: Any) -> bool:
     return False
 
 
+def _validate_ops_dict(spec: dict[str, Any], path: str) -> None:
+    if not spec:
+        raise RuleError(f"{path}: operator object must not be empty")
+    bad = set(spec) - OPS
+    if bad:
+        raise RuleError(f"{path}: unknown operator(s) {sorted(bad)}")
+    if "regex" in spec:
+        _rx(str(spec["regex"]), str(spec.get("flags", "")))
+    for op in ("in", "not_in"):
+        if op in spec and not isinstance(spec[op], (list, tuple, set)):
+            raise RuleError(f"{path}.{op}: must be a list")
+
+
 def validate_condition(cond: Any, path: str = "when") -> None:
     """Raise RuleError with a path if the condition is malformed."""
     if not isinstance(cond, dict) or not cond:
         raise RuleError(f"{path}: condition must be a non-empty object")
     for comb in ("all", "any"):
         if comb in cond:
+            extra = sorted(set(cond) - {comb})
+            if extra:
+                raise RuleError(f"{path}: combinator {comb!r} cannot have sibling key(s) {extra}")
             if not isinstance(cond[comb], list) or not cond[comb]:
                 raise RuleError(f"{path}.{comb}: must be a non-empty list")
             for i, c in enumerate(cond[comb]):
                 validate_condition(c, f"{path}.{comb}[{i}]")
             return
     if "not" in cond:
+        extra = sorted(set(cond) - {"not"})
+        if extra:
+            raise RuleError(f"{path}: combinator 'not' cannot have sibling key(s) {extra}")
         validate_condition(cond["not"], f"{path}.not")
         return
     unknown = set(cond) - LEAVES - OPS
     if unknown:
         raise RuleError(f"{path}: unknown predicate(s) {sorted(unknown)}")
-    if set(cond) & OPS and "field" not in cond:
-        raise RuleError(f"{path}: operators {sorted(set(cond) & OPS)} require a 'field'")
+    ops_present = {k: v for k, v in cond.items() if k in OPS}
+    if ops_present and "field" not in cond:
+        raise RuleError(f"{path}: operators {sorted(ops_present)} require a 'field'")
+    if ops_present:
+        _validate_ops_dict(ops_present, path)
     for key in ("message", "template"):
-        spec = cond.get(key)
+        if key not in cond:
+            continue
+        spec = cond[key]
         if isinstance(spec, str):
             _rx(spec)
-        elif isinstance(spec, dict) and "regex" in spec:
-            _rx(str(spec["regex"]), str(spec.get("flags", "")))
-    if "regex" in cond:
-        _rx(str(cond["regex"]), str(cond.get("flags", "")))
-    if "class" in cond and isinstance(cond["class"], str) and cond["class"] not in CLASS_BY_ID:
-        raise RuleError(f"{path}.class: unknown remediation class {cond['class']!r}")
+        elif isinstance(spec, list):
+            for i, item in enumerate(spec):
+                if isinstance(item, str):
+                    _rx(item)
+                elif isinstance(item, dict):
+                    _validate_ops_dict(item, f"{path}.{key}[{i}]")
+                else:
+                    raise RuleError(f"{path}.{key}[{i}]: bad text spec {item!r}")
+        elif isinstance(spec, dict):
+            _validate_ops_dict(spec, f"{path}.{key}")
+        else:
+            raise RuleError(f"{path}.{key}: bad text spec {spec!r}")
+    for key in ("type", "cause_type"):
+        if key not in cond:
+            continue
+        spec = cond[key]
+        if isinstance(spec, dict):
+            _validate_ops_dict(spec, f"{path}.{key}")
+        elif isinstance(spec, list):
+            for i, item in enumerate(spec):
+                if isinstance(item, dict):
+                    _validate_ops_dict(item, f"{path}.{key}[{i}]")
+                elif not isinstance(item, str):
+                    raise RuleError(f"{path}.{key}[{i}]: bad type spec {item!r}")
+        elif not isinstance(spec, str):
+            raise RuleError(f"{path}.{key}: bad type spec {spec!r}")
+    if "source" in cond and isinstance(cond["source"], dict):
+        _validate_ops_dict(cond["source"], f"{path}.source")
+    if "frame" in cond:
+        fspec = cond["frame"]
+        if not isinstance(fspec, dict) or not fspec:
+            raise RuleError(f"{path}.frame: must be a non-empty object")
+        bad_f = set(fspec) - _FRAME_KEYS
+        if bad_f:
+            raise RuleError(f"{path}.frame: unknown key(s) {sorted(bad_f)}")
+        if "position" in fspec and fspec["position"] not in ("any", "innermost"):
+            raise RuleError(f"{path}.frame.position: must be 'any' or 'innermost'")
+        for fk in ("module", "function", "file"):
+            if fk in fspec:
+                _rx(str(fspec[fk]))
+    if "class" in cond:
+        cspec = cond["class"]
+        if isinstance(cspec, str):
+            if cspec not in CLASS_BY_ID:
+                raise RuleError(f"{path}.class: unknown remediation class {cspec!r}")
+        elif isinstance(cspec, list):
+            for item in cspec:
+                if not isinstance(item, str) or item not in CLASS_BY_ID:
+                    raise RuleError(f"{path}.class: unknown remediation class {item!r}")
+        elif isinstance(cspec, dict):
+            _validate_ops_dict(cspec, f"{path}.class")
+        else:
+            raise RuleError(f"{path}.class: bad class spec {cspec!r}")
 
 
 # --------------------------------------------------------------------------------------
@@ -312,12 +412,20 @@ class Rule:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Rule":
+        if not isinstance(d, dict):
+            raise RuleError(f"rule must be an object, got {type(d).__name__}")
         if "when" not in d:
             raise RuleError(f"rule {d.get('id')!r} has no 'when' condition")
+        raw_tags = d.get("tags", [])
+        if not isinstance(raw_tags, list):
+            raise RuleError(f"rule {d.get('id')!r}: 'tags' must be a list")
+        raw_meta = d.get("meta", {})
+        if not isinstance(raw_meta, dict):
+            raise RuleError(f"rule {d.get('id')!r}: 'meta' must be an object")
         r = cls(id=str(d.get("id", "")), when=d["when"], severity=str(d.get("severity", "medium")).lower(),
-                description=str(d.get("description", "")), tags=list(d.get("tags", [])),
+                description=str(d.get("description", "")), tags=[str(t) for t in raw_tags],
                 remediation=d.get("remediation"), enabled=bool(d.get("enabled", True)),
-                meta=dict(d.get("meta", {})))
+                meta=dict(raw_meta))
         r.validate()
         return r
 
@@ -347,13 +455,20 @@ class RuleSet:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | list[Any]) -> "RuleSet":
-        items = d.get("rules", []) if isinstance(d, dict) else d
+        if isinstance(d, dict):
+            items = d.get("rules", [])
+        elif isinstance(d, list):
+            items = d
+        else:
+            raise RuleError(f"rule set must be an object or list, got {type(d).__name__}")
+        if not isinstance(items, list):
+            raise RuleError(f"'rules' must be a list, got {type(items).__name__}")
         return cls(Rule.from_dict(r) for r in items)
 
     @classmethod
     def load(cls, path: str | Path) -> "RuleSet":
         try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
             raise RuleError(f"{path}: invalid JSON: {exc}") from exc
         return cls.from_dict(data)
@@ -402,7 +517,7 @@ def rule_from_cluster(cluster: Cluster) -> Rule:
     severity = fc.severity if fc else "medium"
     if cluster.count >= 50:
         severity = _bump(severity, 1)
-    tags = sorted({*(fc.tags if fc else ()), "generated", *(s.split(":")[0] for s in cluster.sources[:3])})
+    tags = sorted({*(fc.tags if fc else ()), "generated", *(t for s in cluster.sources[:3] if (t := s.split(":")[0]))})
     rule = Rule(
         id=f"EE-{cluster.fingerprint[:10]}",
         when={"all": conds},
@@ -468,6 +583,9 @@ def run_cases(ruleset: RuleSet, cases: list[dict[str, Any]]) -> list[CaseResult]
     """Run rule test cases: ``expect`` ids (subset unless ``exact``), ``expect_none``, ``expect_severity``."""
     out = []
     for i, case in enumerate(cases):
+        if not isinstance(case, dict):
+            out.append(CaseResult(f"case-{i + 1}", False, [], f"case must be an object, got {type(case).__name__}"))
+            continue
         name = str(case.get("name", f"case-{i + 1}"))
         try:
             ev = _case_event(case)

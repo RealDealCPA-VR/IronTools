@@ -154,3 +154,57 @@ def test_generated_test_propagates_unexpected_errors(tmp_path: Path) -> None:
 def test_generate_requires_examples(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         generate_test(Cluster("abc", "X", "", "", 1), tmp_path)
+
+
+def test_testgen_blocks_code_injection_and_handles_special_floats(tmp_path: Path) -> None:
+    import math
+
+    evil = annotate(ErrorEvent(
+        ExceptionInfo('Evil"""\nINJECTED_EXC = 1\n"""', "bad", [
+            Frame("/a/b.py\n    INJECTED_FRAME = 1 #", 1, "fn\n    INJECTED_FN = 1", "x()\n    INJECTED_LINE = 1"),
+        ]),
+        context={"tool": "mytool\n    INJECTED_TOOL = 1 #", "nan_v": float("nan"), "inf_v": float("inf"), "ninf_v": float("-inf")},
+    ))
+    c = Cluster("fp-1/../evil", evil.exc_type, evil.template, evil.stack_signature, 1, examples=[evil])
+    gen = generate_test(c, tmp_path / "t")
+    assert gen.path.parent == tmp_path / "t"
+    src = gen.path.read_text(encoding="utf-8")
+    ns: dict = {}
+    exec(compile(src, str(gen.path), "exec"), ns)
+    for key in ("INJECTED_EXC", "INJECTED_FRAME", "INJECTED_FN", "INJECTED_LINE", "INJECTED_TOOL"):
+        assert key not in ns
+    assert math.isnan(ns["CAPTURED_CONTEXT"]["nan_v"])
+    assert math.isinf(ns["CAPTURED_CONTEXT"]["inf_v"]) and ns["CAPTURED_CONTEXT"]["inf_v"] > 0
+    assert math.isinf(ns["CAPTURED_CONTEXT"]["ninf_v"]) and ns["CAPTURED_CONTEXT"]["ninf_v"] < 0
+    proc = run_pytest(gen.path.parent)
+    assert proc.returncode == 0 and "1 xfailed" in proc.stdout
+
+
+def test_resolve_module_src_layout_and_traversal_guard(tmp_path: Path) -> None:
+    pkg = tmp_path / "src" / "mypkg"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    (pkg / "mod.py").write_text("def f():\n    pass\n", encoding="utf-8")
+    mod, root = resolve_module("/container/app/mypkg/mod.py", tmp_path)
+    assert mod == "mypkg.mod" and root == (tmp_path / "src").resolve()
+
+    outside = tmp_path / "outside.py"
+    outside.write_text("def f():\n    pass\n", encoding="utf-8")
+    assert resolve_module("../outside.py", pkg) is None
+
+
+def test_literal_call_args_elif_and_target_validation(tmp_path: Path) -> None:
+    assert literal_call_args("elif f(1, k='a'):", "f") == ([1], {"k": "a"})
+    for bad in ("foo=:", "=m:f", "foo=m:bad()", "foo=:f"):
+        with pytest.raises(ValueError):
+            parse_tool_map([bad])
+
+    ev_none = annotate(ErrorEvent(
+        ExceptionInfo("ValueError", "x"),
+        context={"repro": {"callable": "mod:f", "args": None, "kwargs": None}},
+    ))
+    r = derive_reproduction(ev_none, tmp_path)
+    assert r is not None and r.args == [] and r.kwargs == {}
+
+    ev_bad = annotate(ErrorEvent(ExceptionInfo("ValueError", "x"), context={"repro": {"callable": "mod:bad()"}}))
+    assert derive_reproduction(ev_bad, tmp_path) is None

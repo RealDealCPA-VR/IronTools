@@ -214,3 +214,58 @@ def test_other_actions(tmp_path: Path) -> None:
     assert ACTIONS["check_access"]({"path": str(good)})["readable"] is True
     assert "present" in ACTIONS["env_present"]({"names": ["PATH"]})
     assert "source" in ACTIONS["memory_info"]({})
+
+
+def test_classify_case_insensitive_and_http_status_bool() -> None:
+    from exception_engine.remediation import http_status
+
+    assert classify(ev("OSError", "no space left on device")).id == "disk_full"
+    assert classify(ev("OSError", "connection refused")).id == "connection_error"
+    assert classify(ev("OSError", "permission denied")).id == "permission_denied"
+    assert classify(ev("Error", "unauthorized request")).id == "auth_expired"
+    assert classify(ev("Error", "service unavailable")).id == "http_5xx"
+    assert http_status(ev("Error", "ok", status=True)) is None
+
+
+def test_extract_variables_from_chain_and_tool_url() -> None:
+    chained = annotate(ErrorEvent(
+        ExceptionInfo("InvalidInvoice", "partner invoice /data/a.json is not valid JSON"),
+        chain=[ExceptionInfo("JSONDecodeError", "Expecting value: line 4 column 9 (char 52)")],
+    ))
+    v = extract_variables(chained)
+    assert v["path"] == "/data/a.json" and (v["line"], v["column"], v["char"]) == (4, 9, 52)
+
+    tool_ev = ev("TimeoutError", "Read timed out", tool="http_get", args={"url": "https://api.example.com:8443/v1"})
+    vt = extract_variables(tool_ev)
+    assert vt["url"] == "https://api.example.com:8443/v1" and vt["host"] == "api.example.com" and vt["port"] == 8443
+
+
+def test_build_runbook_windows_path_quotes_and_unknown_class() -> None:
+    win_ev = ev("FileNotFoundError", r"[Errno 2] No such file or directory: 'C:\Users\bob\in.txt'")
+    rb = build_runbook(win_ev)
+    fix = next(s for s in rb.steps if s.code and "ROOT" in s.code)
+    compile(fix.code, "<win-fix>", "exec")
+
+    key_ev = ev("KeyError", "it's")
+    rb_k = build_runbook(key_ev)
+    for s in rb_k.steps:
+        if s.code:
+            compile(s.code, "<key-fix>", "exec")
+
+    with pytest.raises(ValueError, match="unknown remediation class"):
+        build_runbook(ev("ValueError", "x"), class_id="diskfull_typo")
+    assert build_runbook(ev("ValueError", "x"), class_id="generic").id == "generic"
+
+    # Pipe and newline in variable values must not break markdown table
+    rb.variables["weird"] = "a|b\nc"
+    md = rb.to_markdown()
+    assert r"| `weird` | `a\|b c` |" in md
+
+
+def test_actions_utf32_bom_and_utf8_command(tmp_path: Path) -> None:
+    u32 = tmp_path / "u32.txt"
+    u32.write_bytes(b"\xff\xfe\x00\x00a\x00\x00\x00")
+    assert ACTIONS["detect_encoding"]({"path": str(u32)})["bom"] == "utf-32-le"
+
+    out = ACTIONS["command"]({"argv": [sys.executable, "-c", "import sys; sys.stdout.buffer.write('ok — ✓\\n'.encode('utf-8'))"]})
+    assert out["exit_code"] == 0 and "ok" in out["stdout"]

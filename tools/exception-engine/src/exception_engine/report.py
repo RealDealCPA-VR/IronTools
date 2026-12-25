@@ -47,6 +47,8 @@ def rule_coverage(rules: RuleSet, clusters: list[Cluster]) -> dict[str, Any]:
 
 def render_report(store: Store, rules: RuleSet | None = None, top: int = 10, title: str = "Incident report",
                   now: float | None = None, bucket_seconds: int = 86400) -> str:
+    if top < 0:
+        raise ValueError("top must be >= 0")
     stats = store.stats()
     clusters = store.clusters(sort="count", examples=3)
     generated = now if now is not None else datetime.now(tz=timezone.utc).timestamp()
@@ -114,7 +116,7 @@ def render_report(store: Store, rules: RuleSet | None = None, top: int = 10, tit
                 lines.append("- Caused by: " + " → ".join(f"`{x.short_type}`" for x in ex.chain))
             if ex.context.get("tool"):
                 lines.append(f"- Failing tool: `{ex.context['tool']}`")
-            rb = build_runbook(c)
+            rb = build_runbook(c, class_id=c.remediation if c.remediation in CLASS_BY_ID else None)
             first = next((s for s in rb.steps if s.kind == "diagnose"), None)
             lines.append(f"- Runbook: **{rb.title}** (`{rb.id}`)" + (f"; first step: {first.title}" if first else ""))
         lines.append("")
@@ -142,7 +144,7 @@ def render_report(store: Store, rules: RuleSet | None = None, top: int = 10, tit
     if tests:
         latest: dict[str, dict[str, Any]] = {}
         for t in tests:
-            latest[t["fingerprint"]] = t
+            latest[t["fingerprint"] or "unknown"] = t
         repro = sum(1 for t in latest.values() if (t["detail"] or {}).get("reproducible"))
         lines.append(f"{len(latest)} groups have generated tests ({repro} real reproductions, "
                      f"{len(latest) - repro} xfail scaffolds).")

@@ -44,6 +44,8 @@ _SUBSTITUTIONS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 _WS = re.compile(r"\s+")
+_PLACEHOLDERS = frozenset(p for p, _ in _SUBSTITUTIONS)
+_PLACEHOLDER_RE = re.compile("(" + "|".join(re.escape(p) for p in sorted(_PLACEHOLDERS)) + ")")
 
 
 def template_message(message: str, max_len: int = 500) -> str:
@@ -56,11 +58,22 @@ def template_message(message: str, max_len: int = 500) -> str:
     for placeholder, pattern in _SUBSTITUTIONS:
         text = pattern.sub(placeholder, text)
     # Python 3.11 adds "Did you mean" suggestions that are already stable; keep them.
+    if len(text) <= max_len:
+        return text
+    # Avoid slicing a placeholder in half (which would break template_to_regex).
+    for m in _PLACEHOLDER_RE.finditer(text):
+        if m.start() < max_len < m.end():
+            return text[: m.end()]
     return text[:max_len]
 
 
 _SITE_RE = re.compile(r"[\\/](?:site|dist)-packages[\\/]")
-_LIB_RE = re.compile(r"[\\/]lib[\\/]python\d+(?:\.\d+)?[\\/]", re.IGNORECASE)
+_LIB_RE = re.compile(
+    r"[\\/]lib[\\/]python\d+(?:\.\d+)?[\\/]"
+    r"|[\\/]python(?:\d+(?:\.\d+)*|[\\/]\d+(?:\.\d+)*(?:[\\/](?:x64|x86|arm64))?)[\\/]lib[\\/]",
+    re.IGNORECASE,
+)
+_DRIVE_RE = re.compile(r"^[A-Za-z]:$")
 
 
 def normalize_path(filename: str, keep: int = 2) -> str:
@@ -77,7 +90,9 @@ def normalize_path(filename: str, keep: int = 2) -> str:
     m = _LIB_RE.search(filename)
     if m:
         return "<stdlib>/" + filename[m.end():].replace("\\", "/")
-    parts = [p for p in re.split(r"[\\/]+", filename) if p]
+    parts = [p for p in re.split(r"[\\/]+", filename) if p and not _DRIVE_RE.match(p)]
+    if not parts:
+        return "<unknown>"
     return "/".join(parts[-keep:])
 
 
@@ -127,10 +142,10 @@ def annotate(event: ErrorEvent, depth: int = DEFAULT_SIGNATURE_DEPTH) -> ErrorEv
 
 def template_to_regex(template: str) -> str:
     """Turn a message template back into a regex that matches the original messages."""
-    pieces = re.split(r"(<TS>|<UUID>|<EMAIL>|<URL>|<IP>|<PATH>|<HEX>|<NUM>)", template)
+    pieces = _PLACEHOLDER_RE.split(template)
     out = []
     for p in pieces:
-        if p.startswith("<") and p.endswith(">") and p[1:-1].isupper():
+        if p in _PLACEHOLDERS:
             out.append(r".+?")
         else:
             out.append(re.escape(p).replace(r"\ ", r"\s+"))
@@ -138,4 +153,4 @@ def template_to_regex(template: str) -> str:
     rx = "".join(out)
     rx = re.sub(r"(?:\.\+\?){2,}", ".+?", rx)
     truncated = len(template) >= 500
-    return "^" + rx + ("" if truncated else "$")
+    return r"^\s*" + rx + ("" if truncated else r"\s*$")

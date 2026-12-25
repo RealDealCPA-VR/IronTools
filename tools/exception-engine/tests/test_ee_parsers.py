@@ -222,3 +222,131 @@ def test_parse_timestamp_variants() -> None:
 def test_truncated_traceback_does_not_crash() -> None:
     ev = parse_string('Traceback (most recent call last):\n  File "/a.py", line 1, in f\n')[0]
     assert ev.exc_type == "UnknownError"
+
+
+def test_parse_timestamp_edge_cases() -> None:
+    assert parse_timestamp("nan") is None
+    assert parse_timestamp(float("nan")) is None
+    assert parse_timestamp(float("inf")) is None
+    assert parse_timestamp(float("-inf")) is None
+    assert parse_timestamp(True) is None
+    # Python 3.10 compat: 1-digit and 9-digit fractional seconds, lowercase z, +HHMM
+    base = parse_timestamp("2026-01-01T00:00:00Z")
+    assert parse_timestamp("2026-01-01T00:00:00.5z") == pytest.approx(base + 0.5)
+    assert parse_timestamp("2026-01-01T00:00:00.123456789Z") == pytest.approx(base + 0.123456)
+    assert parse_timestamp("2026-01-01T01:00:00+0100") == base
+    assert parse_timestamp(1_700_000_000_000_000) == pytest.approx(1_700_000_000.0)
+    assert parse_timestamp(1_700_000_000_000_000_000) == pytest.approx(1_700_000_000.0)
+
+
+def test_bom_single_irontrace_and_crash_truncated_jsonl(tmp_path: Path) -> None:
+    single = '{"v":1,"run_id":"r1","seq":0,"ts":1.0,"type":"error","data":{"kind":"Boom","message":"x"}}'
+    assert detect_format(single) == "irontrace"
+    assert detect_format("\ufeff" + single) == "irontrace"
+    evs = parse_string("\ufeff" + single)
+    assert len(evs) == 1 and evs[0].exc_type == "Boom"
+
+    bom_json = tmp_path / "bom.json"
+    bom_json.write_bytes(b'\xef\xbb\xbf{"type": "KeyError", "message": "\'k\'"}')
+    assert [e.exc_type for e in parse_file(bom_json)] == ["KeyError"]
+
+    # Crash-truncated IronTrace file: broken trailing line must not drop earlier valid events
+    truncated = (
+        '{"v":1,"run_id":"r1","seq":0,"ts":1.0,"type":"run_start","data":{"goal":"g","agent":"a","inputs":{}}}\n'
+        '{"v":1,"run_id":"r1","seq":1,"ts":1.5,"type":"tool_call","data":{"tool":"fetch","args":{"u":"x"},"call_id":"c1"}}\n'
+        '{"v":1,"run_id":"r1","seq":2,"ts":2.0,"type":"tool_result","data":{"call_id":"c1","ok":false,"output":null,"error":"TimeoutError: slow","latency_ms":500}}\n'
+        '{"v":1,"run_id":"r1","seq":3,"ts":2.1,"type":"error","data":{"kind":"Par'
+    )
+    assert detect_format(truncated) == "irontrace"
+    out = parse_string(truncated)
+    assert len(out) == 1 and out[0].exc_type == "TimeoutError" and out[0].context["tool"] == "fetch"
+
+    # Plain text starting with '{' must not be misdetected as JSON
+    assert detect_format("{not valid json\nERROR: boom") == "text"
+    assert parse_string("", fmt="json") == []
+    assert parse_string("   \n", fmt="irontrace") == []
+
+
+def test_log_bracketed_logger_inline_exc_and_logfmt_after_traceback() -> None:
+    # Bracketed logger without trailing punctuation
+    evs = parse_text("\ufeff2026-12-01 10:00:00,123 ERROR [billing.worker] invoice failed")
+    assert len(evs) == 1 and evs[0].context["logger"] == "billing.worker" and evs[0].message == "invoice failed"
+
+    # Log line with exception type directly after level (no logger)
+    evs = parse_text("2026-12-01 10:00:00 ERROR ValueError: bad number")
+    assert len(evs) == 1 and evs[0].exc_type == "ValueError" and evs[0].message == "bad number"
+    assert "logger" not in evs[0].context
+
+    # Traceback immediately followed by logfmt error line must emit both events
+    tb_then_logfmt = (
+        "Traceback (most recent call last):\n"
+        '  File "/a.py", line 1, in f\n'
+        "    foo(a) + bar(b)\n"
+        "    ~~~~~~   ^^^^^^\n"
+        "ValueError: bad\n"
+        'ts=2026-01-01T10:00:05Z level=error msg="second"\n'
+    )
+    evs = parse_text(tb_then_logfmt)
+    assert [(e.exc_type, e.message) for e in evs] == [("ValueError", "bad"), ("LogError", "second")]
+    assert evs[0].frames[0].line == "foo(a) + bar(b)"
+
+    # Truncated traceback immediately followed by log line must not swallow the log line
+    trunc_then_log = (
+        "Traceback (most recent call last):\n"
+        '  File "/a.py", line 1, in f\n'
+        "    x()\n"
+        "2026-12-01 10:00:00 ERROR svc: next error\n"
+    )
+    evs = parse_text(trunc_then_log)
+    assert [(e.exc_type, e.message) for e in evs] == [("UnknownError", "truncated traceback"), ("LogError", "next error")]
+
+    # Non-level 'level=42' inside prose is not a logfmt line
+    assert parse_text("2026-01-01 10:00:00 INFO svc: level=42 ok\n") == []
+
+
+def test_irontrace_multirun_and_malformed_data() -> None:
+    evs = [
+        {"v": 1, "run_id": "r1", "seq": 0, "ts": 1.0, "type": "tool_call",
+         "data": {"tool": "tool_a", "args": {"x": 1}, "call_id": "c1"}},
+        {"v": 1, "run_id": "r2", "seq": 0, "ts": 2.0, "type": "tool_call",
+         "data": {"tool": "tool_b", "args": {"x": 2}, "call_id": "c1"}},
+        {"v": 1, "run_id": "r1", "seq": 1, "ts": 3.0, "type": "tool_result",
+         "data": {"call_id": "c1", "ok": False, "output": None, "error": "ValueError: bad"}},
+        {"v": 1, "run_id": "r3", "seq": 0, "ts": 4.0, "type": "error", "data": "malformed-not-dict"},
+    ]
+    out = parse_irontrace(evs)
+    assert out[0].context["tool"] == "tool_a" and out[0].context["args"] == {"x": 1}
+    assert len(out) == 2
+
+    # Ensure example agent_run.jsonl conforms to IronTrace v1 tool_result schema (explicit output)
+    for line in (EXAMPLES / "agent_run.jsonl").read_text(encoding="utf-8").splitlines():
+        obj = json.loads(line)
+        if obj["type"] == "tool_result":
+            assert "output" in obj["data"]
+
+
+def test_json_report_list_traceback_and_models_defensive() -> None:
+    from exception_engine.models import ErrorEvent, ExceptionInfo, Frame
+
+    rep = {
+        "type": "Error",
+        "traceback": [
+            "Traceback (most recent call last):\n",
+            '  File "/a/b.py", line 4, in f\n',
+            "    1 / 0\n",
+            "ZeroDivisionError: division by zero\n",
+        ],
+    }
+    evs = parse_string(json.dumps(rep), fmt="json")
+    assert len(evs) == 1 and evs[0].exc_type == "ZeroDivisionError" and evs[0].frames[0].function == "f"
+
+    f = Frame.from_dict({"filename": None, "line": True, "function": None})
+    assert f.filename == "<unknown>" and f.lineno is None and f.function == "<module>"
+
+    ei = ExceptionInfo.from_dict({"exc_type": None, "message": None, "frames": None})
+    assert ei.exc_type == "Exception" and ei.message == "" and ei.frames == []
+
+    ev = ErrorEvent.from_dict({"exc_type": None, "message": None, "ts": True, "frames": None, "chain": None, "context": "bad"})
+    assert ev.exc_type == "Exception" and ev.ts is None and ev.frames == [] and ev.context == {}
+    ev_nan = ErrorEvent.from_dict({"exc_type": "ValueError", "message": "x", "ts": float("nan")})
+    assert ev_nan.ts is None

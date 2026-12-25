@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import ast
+import math
 import os
-import pprint
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -14,6 +14,13 @@ from .models import Cluster, ErrorEvent, Frame
 from .normalize import is_library_frame
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")
+
+
+def _valid_target(target: str) -> bool:
+    mod, sep, attr = target.partition(":")
+    if not sep or not mod or not attr:
+        return False
+    return all(_IDENT.match(p) for p in mod.split(".")) and all(_IDENT.match(p) for p in attr.split("."))
 
 
 @dataclass
@@ -47,16 +54,23 @@ def resolve_module(filename: str, project_root: Path) -> tuple[str, Path] | None
     Returns ``(dotted_module, import_root)`` where ``import_root`` is the directory that must be
     on ``sys.path`` (the first ancestor that is not a package).
     """
-    parts = [p for p in re.split(r"[\\/]+", filename) if p and not re.match(r"^[A-Za-z]:$", p)]
+    parts = [p for p in re.split(r"[\\/]+", filename) if p and p != "." and not re.match(r"^[A-Za-z]:$", p)]
     if not parts or not parts[-1].endswith(".py"):
         return None
     root = project_root.resolve()
+    search_bases = [root]
+    if (root / "src").is_dir():
+        search_bases.append((root / "src").resolve())
     found: Path | None = None
-    for k in range(len(parts), 0, -1):
-        cand = root.joinpath(*parts[-k:])
-        if cand.is_file():
-            found = cand
-            break
+    if ".." not in parts:
+        for base in search_bases:
+            for k in range(len(parts), 0, -1):
+                cand = base.joinpath(*parts[-k:])
+                if cand.is_file():
+                    found = cand.resolve()
+                    break
+            if found is not None:
+                break
     if found is None:
         direct = Path(filename)
         if direct.is_file():
@@ -88,7 +102,10 @@ def literal_call_args(line: str, func: str) -> tuple[list[Any], dict[str, Any]] 
     if src.startswith(("return ", "yield ", "await ")):
         candidates.append(src.split(" ", 1)[1])
     if src.endswith(":"):
-        candidates.append(src[:-1] + ": pass")
+        if src.startswith("elif "):
+            candidates.append("if " + src[5:-1] + ": pass")
+        else:
+            candidates.append(src[:-1] + ": pass")
     for cand in candidates:
         try:
             tree = ast.parse(cand)
@@ -123,15 +140,18 @@ def derive_reproduction(event: ErrorEvent, project_root: Path | None = None,
     """Find a way to re-trigger the failure: explicit repro block, tool map, or frame literals."""
     root = project_root or Path.cwd()
     repro = event.context.get("repro")
-    if isinstance(repro, dict) and isinstance(repro.get("callable"), str) and ":" in repro["callable"]:
-        args = repro.get("args", [])
-        kwargs = repro.get("kwargs", {})
+    if isinstance(repro, dict) and isinstance(repro.get("callable"), str) and _valid_target(repro["callable"]):
+        args = [] if repro.get("args") is None else repro.get("args")
+        kwargs = {} if repro.get("kwargs") is None else repro.get("kwargs")
         if isinstance(args, list) and isinstance(kwargs, dict):
-            iroot = repro.get("import_root") or (str(root.resolve()) if project_root else None)
+            raw_root = repro.get("import_root")
+            iroot = raw_root if isinstance(raw_root, (str, Path)) and str(raw_root) else (
+                str(root.resolve()) if project_root else None
+            )
             return Reproduction(repro["callable"], list(args), dict(kwargs), "repro-block",
                                 str(Path(iroot).resolve()) if iroot else None)
     tool = event.context.get("tool")
-    if tool_map and tool and tool in tool_map:
+    if tool_map and isinstance(tool, str) and tool in tool_map and _valid_target(tool_map[tool]):
         args = event.context.get("args", {})
         iroot = str(root.resolve()) if project_root else None
         if isinstance(args, dict):
@@ -174,8 +194,42 @@ def _fmt_ts(ts: float | None) -> str:
     return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
 
 
-def _lit(value: Any) -> str:
-    return pprint.pformat(value, width=88, sort_dicts=True)
+def _lit(value: Any, _depth: int = 0) -> str:
+    """Render a value as valid, self-contained Python literal syntax (handles nan/inf safely)."""
+    if _depth > 20:
+        return repr(str(value))
+    if value is None or isinstance(value, (bool, int, str, bytes)):
+        return repr(value)
+    if isinstance(value, float):
+        if math.isnan(value):
+            return "float('nan')"
+        if math.isinf(value):
+            return "float('inf')" if value > 0 else "float('-inf')"
+        return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_lit(x, _depth + 1) for x in value) + "]"
+    if isinstance(value, tuple):
+        if len(value) == 1:
+            return f"({_lit(value[0], _depth + 1)},)"
+        return "(" + ", ".join(_lit(x, _depth + 1) for x in value) + ")"
+    if isinstance(value, set):
+        if not value:
+            return "set()"
+        return "{" + ", ".join(_lit(x, _depth + 1) for x in sorted(value, key=repr)) + "}"
+    if isinstance(value, dict):
+        items = sorted(value.items(), key=lambda kv: repr(kv[0]))
+        return "{" + ", ".join(f"{_lit(k, _depth + 1)}: {_lit(v, _depth + 1)}" for k, v in items) + "}"
+    return repr(str(value))
+
+
+def _safe_oneline(text: Any, limit: int = 200) -> str:
+    """Single-line sanitized text safe inside Python comments and triple-quoted docstrings."""
+    s = " ".join(str(text).replace("\r", " ").replace("\n", " ").split())
+    return s.replace("\\", "\\\\").replace('"""', "'''")[:limit]
+
+
+def _safe_fp(fingerprint: str) -> str:
+    return re.sub(r"[^0-9a-zA-Z_]", "_", fingerprint) or "cluster"
 
 
 def _root_expr(import_root: str | None, out_dir: Path) -> str:
@@ -194,22 +248,24 @@ def _header(cluster: Cluster, event: ErrorEvent, strategy: str) -> str:
     lines = [
         "Regression test generated by Exception Engine.",
         "",
-        f"Cluster:      {cluster.fingerprint}",
-        f"Failure:      {event.exc_type}: {msg[:160]}",
-        f"Template:     {cluster.template[:160]}",
+        f"Cluster:      {_safe_oneline(cluster.fingerprint, 64)}",
+        f"Failure:      {_safe_oneline(event.exc_type, 80)}: {_safe_oneline(msg, 160)}",
+        f"Template:     {_safe_oneline(cluster.template, 160)}",
         f"Occurrences:  {cluster.count} (first seen {_fmt_ts(cluster.first_seen)}, last seen {_fmt_ts(cluster.last_seen)})",
-        f"Reproduction: {strategy}",
+        f"Reproduction: {_safe_oneline(strategy, 160)}",
     ]
     if event.frames:
         f = event.frames[-1]
-        lines.append(f"Raised at:    {f.filename}:{f.lineno} in {f.function}")
-    text = "\n".join(lines).replace("\\", "\\\\").replace('"""', "'''")
+        lines.append(f"Raised at:    {_safe_oneline(f.filename, 160)}:{f.lineno} in {_safe_oneline(f.function, 80)}")
+    text = "\n".join(lines).replace('"""', "'''")
     return '"""' + text + '\n"""'
 
 
 def render_reproduction_test(cluster: Cluster, event: ErrorEvent, repro: Reproduction, out_dir: Path) -> str:
     short = event.exception.short_type
-    name = f"test_regression_{cluster.fingerprint}_{re.sub(r'[^0-9a-zA-Z_]', '_', short).lower()}"
+    safe_short = _safe_oneline(short, 80)
+    safe_fp = _safe_fp(cluster.fingerprint)
+    name = f"test_regression_{safe_fp}_{re.sub(r'[^0-9a-zA-Z_]', '_', short).lower()}"
     return f'''{_header(cluster, event, repro.strategy)}
 from __future__ import annotations
 
@@ -246,7 +302,7 @@ def _is_recorded_failure(exc: BaseException) -> bool:
 
 
 def {name}():
-    """Calling the target with the recorded inputs must no longer raise {short}."""
+    """Calling the target with the recorded inputs must no longer raise {safe_short}."""
     func = _load(TARGET)
     try:
         result = func(*ARGS, **KWARGS)
@@ -261,20 +317,27 @@ def {name}():
 
 def render_scaffold_test(cluster: Cluster, event: ErrorEvent, out_dir: Path, reason: str) -> str:
     short = event.exception.short_type
-    name = f"test_regression_{cluster.fingerprint}_{re.sub(r'[^0-9a-zA-Z_]', '_', short).lower()}"
+    safe_short = _safe_oneline(short, 80)
+    safe_fp = _safe_fp(cluster.fingerprint)
+    name = f"test_regression_{safe_fp}_{re.sub(r'[^0-9a-zA-Z_]', '_', short).lower()}"
     frames = [(f.filename, f.lineno, f.function, f.line) for f in event.frames]
     ctx = {k: v for k, v in event.context.items() if k not in ("raw",)}
     hint_lines = []
     inner = next((f for f in reversed(event.frames) if not is_library_frame(f)), None)
     if inner is not None:
-        hint_lines.append(f"    # Innermost project frame: {inner.function}() in {inner.filename}:{inner.lineno}")
+        hint_lines.append(
+            f"    # Innermost project frame: {_safe_oneline(inner.function, 80)}()"
+            f" in {_safe_oneline(inner.filename, 160)}:{inner.lineno}"
+        )
         if inner.line:
-            hint_lines.append(f"    #   {inner.line}")
+            hint_lines.append(f"    #   {_safe_oneline(inner.line, 160)}")
     if event.context.get("tool"):
-        hint_lines.append(f"    # Failing tool call: {event.context.get('tool')}(**CAPTURED_CONTEXT['args'])")
+        hint_lines.append(
+            f"    # Failing tool call: {_safe_oneline(event.context.get('tool'), 80)}(**CAPTURED_CONTEXT['args'])"
+        )
     hint_lines.append("    # 1. Import the code under test.")
     hint_lines.append("    # 2. Recreate the inputs from CAPTURED_CONTEXT / CAPTURED_FRAMES.")
-    hint_lines.append(f"    # 3. Assert the operation no longer raises {short}; then drop the xfail marker.")
+    hint_lines.append(f"    # 3. Assert the operation no longer raises {safe_short}; then drop the xfail marker.")
     hints = "\n".join(hint_lines)
     return f'''{_header(cluster, event, "scaffold (" + reason + ")")}
 from __future__ import annotations
@@ -292,7 +355,7 @@ RAW = {event.raw[:4000]!r}
 
 @pytest.mark.xfail(reason={"no automatic reproduction: " + reason!r}, strict=False)
 def {name}():
-    """Scaffold: fill in a reproduction for {short}, then remove the xfail marker."""
+    """Scaffold: fill in a reproduction for {safe_short}, then remove the xfail marker."""
 {hints}
     raise NotImplementedError("reproduce cluster " + FINGERPRINT + ": " + EXPECTED_FAILURE)
 '''
@@ -325,7 +388,7 @@ def generate_test(cluster: Cluster, out_dir: str | Path, project_root: str | Pat
             reason = "no frames or recorded inputs"
         src = render_scaffold_test(cluster, chosen, out, reason)
         reproducible, strategy, target = False, "scaffold", None
-    path = out / f"test_regression_{cluster.fingerprint}.py"
+    path = out / f"test_regression_{_safe_fp(cluster.fingerprint)}.py"
     compile(src, str(path), "exec")  # generated tests must always be valid Python
     path.write_text(src, encoding="utf-8")
     return GeneratedTest(cluster.fingerprint, path, reproducible, strategy, target)
@@ -336,7 +399,9 @@ def parse_tool_map(items: list[str] | None) -> dict[str, str]:
     out: dict[str, str] = {}
     for item in items or []:
         tool, sep, target = item.partition("=")
-        if not sep or ":" not in target:
+        tool = tool.strip()
+        target = target.strip()
+        if not sep or not tool or not _valid_target(target):
             raise ValueError(f"bad --tool-map entry {item!r}; expected tool=module:function")
-        out[tool.strip()] = target.strip()
+        out[tool] = target
     return out

@@ -80,7 +80,7 @@ def test_cli_end_to_end(tmp_path: Path) -> None:
     rules = tmp_path / "rules.json"
     r = cli("gen-rules", "--out", str(rules), "--with-class-rules", db=db, cwd=tmp_path)
     assert r.returncode == 0 and "self-test 17/17 passed" in r.stdout
-    assert len(json.loads(rules.read_text())["rules"]) == 30
+    assert len(json.loads(rules.read_text(encoding="utf-8"))["rules"]) == 30
 
     r = cli("match", "--rules", str(rules), "--json", db=db, cwd=tmp_path)
     res = json.loads(r.stdout)
@@ -132,3 +132,56 @@ def test_module_entry_point_version() -> None:
     env = {**os.environ, "PYTHONPATH": str(TOOL / "src")}
     r = subprocess.run([sys.executable, "-m", "exception_engine", "--version"], capture_output=True, text=True, env=env)
     assert r.returncode == 0 and "0.1.0" in r.stdout
+
+
+def test_cli_hardened_errors_and_remediate_class(tmp_path: Path) -> None:
+    db = tmp_path / "h.db"
+    # remediate without args must return exit 2 (usage error), not 1
+    r = cli("remediate", db=db, cwd=tmp_path)
+    assert r.returncode == 2 and "error:" in r.stderr
+
+    # remediate --class works directly without fingerprint or --type
+    r = cli("remediate", "--class", "disk_full", db=db, cwd=tmp_path)
+    assert r.returncode == 0 and "# Runbook: Disk full" in r.stdout
+
+    # remediate with unknown --class returns exit 2
+    r = cli("remediate", "--class", "diskfull_typo", db=db, cwd=tmp_path)
+    assert r.returncode == 2 and "unknown remediation class" in r.stderr
+
+    # match --rules on a directory returns clean exit 2 (no traceback)
+    r = cli("match", "--rules", str(tmp_path), db=db, cwd=tmp_path)
+    assert r.returncode == 2 and "Traceback" not in r.stderr and "error:" in r.stderr
+
+    # --db pointing to a directory or corrupt file returns clean exit 2 (no traceback)
+    r = cli("clusters", db=tmp_path, cwd=tmp_path)
+    assert r.returncode == 2 and "Traceback" not in r.stderr and "error:" in r.stderr
+
+    bad_db = tmp_path / "corrupt.db"
+    bad_db.write_text("not sqlite", encoding="utf-8")
+    r = cli("clusters", db=bad_db, cwd=tmp_path)
+    assert r.returncode == 2 and "Traceback" not in r.stderr and "error:" in r.stderr
+
+    # Negative numeric flags return exit 2
+    assert cli("clusters", "--limit", "-1", db=db, cwd=tmp_path).returncode == 2
+    assert cli("report", "--top", "-1", db=db, cwd=tmp_path).returncode == 2
+
+    # test-rules handles UTF-8 BOM cases file and rejects non-list cases
+    custom = str(EXAMPLES / "rules" / "custom_rules.json")
+    bom_cases = tmp_path / "cases_bom.json"
+    bom_cases.write_bytes(b"\xef\xbb\xbf" + (EXAMPLES / "rules" / "cases.json").read_bytes())
+    assert cli("test-rules", "--rules", custom, "--cases", str(bom_cases), db=db, cwd=tmp_path).returncode == 0
+    bad_cases = tmp_path / "bad_cases.json"
+    bad_cases.write_text('{"cases": "not-a-list"}', encoding="utf-8")
+    assert cli("test-rules", "--rules", custom, "--cases", str(bad_cases), db=db, cwd=tmp_path).returncode == 2
+
+
+def test_report_handles_null_test_fingerprint_and_negative_top(tmp_path: Path) -> None:
+    import pytest
+
+    with Store(tmp_path / "rpt.db") as store:
+        store.add(parse_file(EXAMPLES / "app.log"))
+        store.record_artifact("test", None, "t.py", {"reproducible": False, "strategy": "scaffold"})
+        md = render_report(store, now=0)
+        assert "1 groups have generated tests" in md
+        with pytest.raises(ValueError):
+            render_report(store, top=-1)
