@@ -36,10 +36,19 @@ def mask(value: str) -> str:
     return f"****({len(value)} chars)" if value else value
 
 
+def mask_url(value: str) -> str:
+    """Mask embedded credentials in a URL (``scheme://user:pass@`` or ``scheme://secret_token@``)."""
+    masked = URL_CRED_RE.sub(r"\1:****@", value)
+    m = re.match(r"^([a-zA-Z][a-zA-Z0-9+.\-]*://)([^:/@\s]+)@", masked)
+    if m and SECRET_VALUE_RE.match(m.group(2)):
+        masked = f"{m.group(1)}****@{masked[m.end():]}"
+    return masked
+
+
 def mask_env(name: str, value: str) -> str:
     if is_secret(name, value):
         return mask(value)
-    return URL_CRED_RE.sub(r"\1:****@", value)
+    return mask_url(value)
 
 
 def select_env(environ: Mapping[str, str], allow: Iterable[str] = DEFAULT_ENV_ALLOW, mask_secrets: bool = True) -> dict[str, str]:

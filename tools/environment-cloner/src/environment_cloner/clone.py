@@ -102,7 +102,7 @@ def venv_bin(env_dir: Path) -> Path:
 def install_requirements(python: Path, requirements: Path, timeout: float = 1800, extra_args: Iterable[str] = ()) -> subprocess.CompletedProcess:
     """``python -m pip install -r requirements`` (network access is up to the caller)."""
     return subprocess.run([str(python), "-m", "pip", "install", "-r", str(requirements), *extra_args],
-                          capture_output=True, text=True, timeout=timeout)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
 
 def create_clone(

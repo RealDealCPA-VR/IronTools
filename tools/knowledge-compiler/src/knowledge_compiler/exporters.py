@@ -134,7 +134,7 @@ def to_python(bundle: Bundle, module_doc: str = "") -> str:
         "",
     ]
     names = []
-    used_fns: set[str] = set()
+    used_fns: set[str] = {"_json", "_BUNDLE", "_bundle", "_invoke", "TOOLS", "Any", "Optional"}
     for t in bundle.tools:
         base_fn = _ident(t.name)
         fn = base_fn

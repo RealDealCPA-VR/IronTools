@@ -15,7 +15,7 @@ from typing import Any
 
 from .fileset import scan_tree, tree_bytes
 from .gitignore import DEFAULT_EXCLUDES, IgnoreMatcher
-from .masking import DEFAULT_ENV_ALLOW, select_env
+from .masking import DEFAULT_ENV_ALLOW, mask_url, select_env
 
 SCHEMA = "irontools.environment-cloner/manifest"
 VERSION = 1
@@ -83,7 +83,7 @@ def python_info(python: str | None = None) -> dict[str, Any]:
     }
 
 
-def git_info(root: Path) -> dict[str, Any]:
+def git_info(root: Path, *, mask_secrets: bool = True) -> dict[str, Any]:
     r = _run(["git", "-C", str(root), "rev-parse", "--show-toplevel"])
     if r is None or r.returncode != 0:
         return {"is_repo": False}
@@ -98,7 +98,8 @@ def git_info(root: Path) -> dict[str, Any]:
     out["dirty"] = bool(changes)
     out["changed_files"] = [ln[3:] for ln in changes][:200]
     r = _run(["git", "-C", str(root), "remote", "get-url", "origin"])
-    out["remote"] = r.stdout.strip() if r is not None and r.returncode == 0 else None
+    remote = r.stdout.strip() if r is not None and r.returncode == 0 else None
+    out["remote"] = mask_url(remote) if (remote and mask_secrets) else remote
     return out
 
 
@@ -147,7 +148,7 @@ def capture_manifest(
         "python": {k: v for k, v in py.items() if k != "distributions"},
         "distributions": py.get("distributions", []),
         "env": select_env(environ if environ is not None else os.environ, env_allow, mask_secrets),
-        "git": git_info(root),
+        "git": git_info(root, mask_secrets=mask_secrets),
         "excludes": {"gitignore": use_gitignore, "defaults": list(defaults), "extra": list(extra_excludes)},
         "files": [e.to_dict() for e in files],
         "totals": {"files": len(files), "bytes": tree_bytes(files)},

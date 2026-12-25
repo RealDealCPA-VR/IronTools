@@ -112,3 +112,8 @@ def test_cli_edge_cases_stdin_only_pack_json_tokens_exclude(workdir):
     assert bad_lvl.returncode == 2 and "unknown compression level" in bad_lvl.stderr
     bad_b = run("eval", str(EX / "tasks.json"), "--budget", "0", check=False)
     assert bad_b.returncode == 2 and "budget" in bad_b.stderr
+    # missing tiktoken exits 2 with a clean error message (not a traceback)
+    import importlib.util
+    if importlib.util.find_spec("tiktoken") is None:
+        bad_tik = run("tokens", "--estimator", "tiktoken", str(EX / "project" / "billing" / "tax.py"), check=False)
+        assert bad_tik.returncode == 2 and "tiktoken" in bad_tik.stderr and "Traceback" not in bad_tik.stderr

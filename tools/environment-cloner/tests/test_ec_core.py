@@ -518,11 +518,16 @@ def test_hardening_edge_cases(project, workspace):
         run_in_clone(workspace, parent.id, [PY, "-V"], timeout=0)
     with pytest.raises(RunError):
         run_in_clone(workspace, parent.id, [PY, "-V"], subdir="does-not-exist")
-    # validate_patch catches bad base64
+    # validate_patch catches bad base64 and unsafe empty/dot/NUL/trailing-slash paths
     bad_b64 = {"schema": "irontools.environment-cloner/patch",
                "changes": [{"path": "x.txt", "op": "add", "content_b64": "!!!not-base64!!!"}]}
     with pytest.raises(PatchError):
         apply_patch(bad_b64, project)
+    for bad_path in ("", ".", "./", "./.", "a\x00b", "dir/"):
+        bad_p = {"schema": "irontools.environment-cloner/patch",
+                 "changes": [{"path": bad_path, "op": "delete"}]}
+        with pytest.raises(PatchError):
+            apply_patch(bad_p, project)
     # gc uses explicit `now` for blob grace period too
     old = create_clone(project, workspace, name="exp-now", ttl="1s")
     (workspace.tree_dir(old.id) / "only_here.txt").write_text("unique blob")

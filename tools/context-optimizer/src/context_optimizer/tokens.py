@@ -27,8 +27,8 @@ class HeuristicEstimator:
     name = "heuristic"
 
     def __init__(self, chars_per_token: float = 4.0):
-        if chars_per_token <= 0:
-            raise ValueError("chars_per_token must be positive")
+        if not math.isfinite(chars_per_token) or chars_per_token <= 0:
+            raise ValueError("chars_per_token must be a positive finite number")
         self.cpt = chars_per_token
 
     def count(self, text: str) -> int:
@@ -56,8 +56,8 @@ class CharEstimator:
     """The crude classic: ``ceil(len(text) / chars_per_token)``."""
 
     def __init__(self, chars_per_token: float = 4.0):
-        if chars_per_token <= 0:
-            raise ValueError("chars_per_token must be positive")
+        if not math.isfinite(chars_per_token) or chars_per_token <= 0:
+            raise ValueError("chars_per_token must be a positive finite number")
         self.cpt = chars_per_token
         self.name = f"chars/{chars_per_token:g}"
 
@@ -69,7 +69,13 @@ class TiktokenEstimator:
     """Exact counts with ``tiktoken`` (optional dependency, imported lazily)."""
 
     def __init__(self, encoding: str = "cl100k_base"):
-        import tiktoken  # noqa: PLC0415 - optional
+        try:
+            import tiktoken  # noqa: PLC0415 - optional
+        except ImportError as exc:
+            raise ImportError(
+                "tiktoken is not installed; install it with `pip install tiktoken` "
+                "or use --estimator heuristic"
+            ) from exc
 
         self._enc = tiktoken.get_encoding(encoding)
         self.name = f"tiktoken:{encoding}"

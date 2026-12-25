@@ -251,10 +251,18 @@ def validate_patch(doc: Any) -> None:
 
 
 def _safe_rel(path: str) -> str:
-    p = path.replace("\\", "/")
-    if p.startswith("/") or re.match(r"^[A-Za-z]:", p) or any(part == ".." for part in p.split("/")):
+    if not path or "\x00" in path:
         raise PatchError(f"unsafe path in patch: {path!r}")
-    return p
+    p = path.replace("\\", "/")
+    if p.startswith("/") or p.endswith("/") or re.match(r"^[A-Za-z]:", p):
+        raise PatchError(f"unsafe path in patch: {path!r}")
+    raw_parts = p.split("/")
+    if any(part == ".." for part in raw_parts):
+        raise PatchError(f"unsafe path in patch: {path!r}")
+    parts = [part for part in raw_parts if part and part != "."]
+    if not parts:
+        raise PatchError(f"unsafe path in patch: {path!r}")
+    return "/".join(parts)
 
 
 def _file_sha(path: Path) -> str | None:

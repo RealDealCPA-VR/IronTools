@@ -289,3 +289,21 @@ def test_python_export_escapes_backslashes_and_deduplicates_params(tmp_path):
     assert not [w for w in caught if issubclass(w.category, SyntaxWarning)]
     mod = _import_generated(src, tmp_path / "gen_escape.py")
     assert mod.copy_win("a", "b") == ["echo", "a", "b"]
+
+
+def test_python_export_does_not_shadow_module_helpers(tmp_path):
+    from knowledge_compiler.model import Bundle, ToolSpec
+
+    tools = [
+        ToolSpec(name="_invoke", description="Reserved helper name", kind="cli",
+                 cli={"program": "echo", "subcommand": ["one"], "positionals": [], "options": {}}),
+        ToolSpec(name="TOOLS", description="Reserved export dict name", kind="cli",
+                 cli={"program": "echo", "subcommand": ["two"], "positionals": [], "options": {}}),
+        ToolSpec(name="normal_tool", description="Regular tool", kind="cli",
+                 cli={"program": "echo", "subcommand": ["three"], "positionals": [], "options": {}}),
+    ]
+    src = to_python(Bundle(tools=tools))
+    mod = _import_generated(src, tmp_path / "gen_reserved.py")
+    assert mod.TOOLS["_invoke"]() == ["echo", "one"]
+    assert mod.TOOLS["TOOLS"]() == ["echo", "two"]
+    assert mod.normal_tool() == ["echo", "three"]

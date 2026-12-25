@@ -156,3 +156,31 @@ def test_dockerfile_never_leaks_unmasked_secrets_or_duplicate_copy():
     assert dc["containerEnv"] == {"DJANGO_SETTINGS_MODULE": "shop.settings"}
     assert validate_manifest({**m, "version": True}) != []
     assert validate_manifest({**m, "version": 0}) != []
+
+
+def test_git_remote_credentials_masked(project, monkeypatch):
+    import subprocess
+    from environment_cloner import manifest as manifest_mod
+
+    def fake_run(argv, cwd=None, timeout=15.0):
+        cmd = argv[3:]
+        if cmd == ["rev-parse", "--show-toplevel"]:
+            return subprocess.CompletedProcess(argv, 0, str(project) + "\n", "")
+        if cmd == ["rev-parse", "HEAD"]:
+            return subprocess.CompletedProcess(argv, 0, "abc123\n", "")
+        if cmd == ["rev-parse", "--abbrev-ref", "HEAD"]:
+            return subprocess.CompletedProcess(argv, 0, "main\n", "")
+        if cmd[:1] == ["status"]:
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if cmd == ["remote", "get-url", "origin"]:
+            return subprocess.CompletedProcess(argv, 0, "https://alice:ghp_SuperSecretToken123456@github.com/org/repo.git\n", "")
+        return subprocess.CompletedProcess(argv, 1, "", "")
+
+    monkeypatch.setattr(manifest_mod, "_run", fake_run)
+    m_masked = capture_manifest(project, include_files=False, environ={}, mask_secrets=True)
+    assert m_masked["git"]["remote"] == "https://alice:****@github.com/org/repo.git"
+    assert "SuperSecretToken" not in m_masked["git"]["remote"]
+    m_raw = capture_manifest(project, include_files=False, environ={}, mask_secrets=False)
+    assert "SuperSecretToken" in m_raw["git"]["remote"]
+    from environment_cloner.masking import mask_url
+    assert mask_url("https://ghp_SuperSecretToken123456@github.com/org/repo.git") == "https://****@github.com/org/repo.git"

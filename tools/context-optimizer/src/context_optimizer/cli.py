@@ -259,7 +259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 pass
     try:
         return int(args.func(args) or 0)
-    except (CliError, OSError, ValueError, KeyError) as e:
+    except (CliError, ImportError, OSError, ValueError, KeyError) as e:
         msg = e.args[0] if isinstance(e, KeyError) and e.args else e
         print(f"error: {msg}", file=sys.stderr)
         return 2

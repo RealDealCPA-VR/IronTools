@@ -71,11 +71,10 @@ def test_estimator_validation_and_fractional_chars():
     assert CharEstimator(0.5).count("ab") == 4
     assert get_estimator("chars:3.5").count("abcdefg") == 2
     assert get_estimator("chars").count("abcd") == 1
-    for bad in ("chars_bogus", "chars:", "chars:0", "chars:-2", "chars:abc", "tiktoken:"):
+    for bad in ("chars_bogus", "chars:", "chars:0", "chars:-2", "chars:abc", "chars:nan", "chars:inf", "chars:-inf", "tiktoken:"):
         with pytest.raises(ValueError):
             get_estimator(bad)
     for cls in (HeuristicEstimator, CharEstimator):
-        with pytest.raises(ValueError):
-            cls(0)
-        with pytest.raises(ValueError):
-            cls(-1.5)
+        for bad_val in (0, -1.5, float("nan"), float("inf"), float("-inf")):
+            with pytest.raises(ValueError):
+                cls(bad_val)
