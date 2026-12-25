@@ -26,8 +26,9 @@ Objective Verifier checks the world itself:
 - **Claim cross-check** compares what an agent said (a claim text or an IronTrace `run_end`) with
   the verdict. Concrete claims such as "I created X with 12 rows" are compiled into checks too.
   Mismatches in either direction are flagged.
-- Outputs are **markdown** for humans, **JSON** for tools and **JUnit XML** for CI, and
-  **exit codes** gate pipelines.
+- Outputs are **text**, **markdown** (`md`), **JSON**, **SARIF 2.1.0** (`sarif`),
+  **JUnit XML** (`junit`), and **GitHub Job Summary** (`github-summary`) on both `verify`
+  and `check-trace`, and **exit codes** gate pipelines.
 
 ## Architecture
 
@@ -39,7 +40,7 @@ flowchart LR
     S --> E[engine.py<br/>tree evaluation · weights · critical · verdict · confidence]
     E <--> K[checks.py<br/>20 check types → evidence]
     JD[Judge protocol] -.unparsed clauses.-> K
-    E --> R[report.py<br/>markdown · JSON · JUnit]
+    E --> R[report.py<br/>text · md · JSON · SARIF<br/>JUnit · GH Summary]
     T[IronTrace run / claim text] --> X[crosscheck.py<br/>claimed vs verified]
     E --> X
 ```
@@ -56,8 +57,10 @@ X=tools/objective-verifier/examples
 # a spec where everything holds -> ACHIEVED, exit 0
 $OV verify $X/specs/report_ready.json
 
-# a release gate that is only partly met -> PARTIAL, exit 2 (also write JUnit for CI)
+# a release gate that is only partly met -> PARTIAL, exit 2 (also write JUnit or SARIF for CI)
 $OV verify $X/specs/release_gate.json --junit .irontools-tmp/junit.xml
+$OV verify $X/specs/release_gate.json --format sarif --out .irontools-tmp/verify.sarif
+$OV verify $X/specs/release_gate.json --format github-summary --out .irontools-tmp/summary.md
 
 # plain English -> checks (see confidence and the unparsed list), then verify
 $OV compile --file $X/objectives/report.txt --db data/app.db
@@ -68,6 +71,7 @@ $OV explain $X/specs/report_ready.json
 
 # the agent says it succeeded; does the evidence agree?
 $OV check-trace $X/traces/agent_overclaims.jsonl --root $X/workspace   # exit 1: false claims
+$OV check-trace $X/traces/agent_overclaims.jsonl --root $X/workspace --format sarif --out .irontools-tmp/trace.sarif
 $OV check-trace $X/traces/agent_honest.jsonl --root $X/workspace       # exit 0: consistent
 
 # python predicates only run when you opt in
@@ -209,20 +213,25 @@ reliability of 0.6, and the judge's own confidence lowers the verdict confidence
 
 | Command | Description |
 |---|---|
-| `verify [SPEC] [--text T] [--root D] [--db F] [--trace F] [--format md/json/junit] [--json] [--out F] [--junit F] [--allow-python] [--use-judge] [--judge-answers F] [--accept-partial] [--timeout S]` | Run the checks and report the verdict |
+| `verify [SPEC] [--text T] [--root D] [--db F] [--trace F] [--format text\|json\|md\|sarif\|junit\|github-summary] [--json] [--out F] [--junit F] [--allow-python] [--use-judge] [--judge-answers F] [--accept-partial] [--timeout S]` | Run the checks and report the verdict (default `--format md`; `--out F` writes the formatted report to a file) |
 | `compile [TEXT] [--file F] [--title T] [--db F] [--trace F] [--root D] [--out spec.json] [--use-judge] [--strict] [--json]` | Compile NL into a spec, showing clause confidence and the unparsed list |
 | `explain [SPEC] [--text T]` | Human-readable plan, nothing executed |
-| `check-trace [TRACE] [--claim T] [--spec F / --objective T] [--root D] [--json] [--out F]` | Cross-check claims against evidence |
+| `check-trace [TRACE] [--claim T] [--spec F / --objective T] [--root D] [--format text\|json\|md\|sarif\|junit\|github-summary] [--json] [--out F] [--allow-python] [--judge-answers F]` | Cross-check claims against evidence (default `--format md`; supports `--out F`) |
 
 ## Python API
 
 ```python
-from objective_verifier import verify, compile_objective, cross_check, render_markdown, StubJudge
+from objective_verifier import (
+    verify, compile_objective, cross_check, render, render_markdown,
+    render_crosscheck_format, StubJudge,
+)
 
 result = verify("specs/report_ready.json")                # or a dict / Objective
 print(result.verdict, result.confidence, result.score)
 for check in result.failed():
     print(check.id, check.expected, check.observed, check.evidence)
+
+sarif_json = render(result, "sarif")                      # text|json|md|sarif|junit|github-summary
 
 compiled = compile_objective("out/a.csv exists with at least 3 rows; port 8080 is listening", root="workspace")
 print(compiled.confidence, compiled.unparsed)
@@ -231,6 +240,7 @@ print(render_markdown(verify(compiled.objective)))
 xc = cross_check(trace="traces/run.jsonl", objective="specs/report_ready.json")
 if xc.discrepancy:
     print(xc.status, xc.flags)
+    print(render_crosscheck_format(xc, "github-summary", trace_uri="traces/run.jsonl"))
 ```
 
 ## Interoperability

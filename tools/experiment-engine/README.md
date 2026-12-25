@@ -28,8 +28,11 @@ properly:
   winner is declared only when it is *significantly* better, otherwise the result is a
   "statistical tie". Pareto front and a plain-English justification are included.
 - **Tournaments** — successive halving drops the worst candidates after cheap early rounds.
-- **Reproducibility** — environment fingerprint, seed, input hashes and every trial in one
-  results JSON; `compare` tells you whether a re-run shows a real regression.
+- **Reproducibility & CI gates** — environment fingerprint, seed, input hashes and every
+  trial in one results JSON; `gate` enforces correctness/winner policies in CI, `compare`
+  detects real regressions across re-runs, and `run`, `compare`, `gate`, and `report` emit
+  `text`, `json`, `md`, `sarif` (2.1.0), `junit`, and `github-summary` (plus self-contained
+  `html` on `report`).
 
 ## Architecture
 
@@ -42,7 +45,7 @@ flowchart LR
     W --> CHK[checking<br/>compare modes · checker fn<br/>custom metrics]
     ENG --> SEL[selection<br/>gate · lexicographic/weighted<br/>Mann-Whitney · Cliff's δ · Pareto]
     SEL --> RES[(results.json<br/>fingerprint · hashes · trials)]
-    RES --> REP[report<br/>Markdown · HTML box plots]
+    RES --> REP[report / gate<br/>text · md · HTML · JSON<br/>SARIF · JUnit · GH Summary]
     RES --> CMP[compare<br/>re-run regressions]
 ```
 
@@ -65,11 +68,13 @@ python -m experiment_engine run ../examples/sorting/experiment.json --tournament
 # In-process functions vs external commands (stdin and file input) — works on Windows too
 python -m experiment_engine run ../examples/external_command/experiment.json --out ../runs/wordfreq.json
 
-# Leaderboard, reports, and a re-run comparison
+# Leaderboard, reports, CI gates, and a re-run comparison
 python -m experiment_engine leaderboard ../runs/sorting.json
 python -m experiment_engine report ../runs/invoice.json --format html --out ../runs/invoice2.html
+python -m experiment_engine report ../runs/invoice.json --format sarif --out ../runs/invoice.sarif
+python -m experiment_engine gate ../runs/sorting.json --require-winner --format github-summary
 python -m experiment_engine run ../examples/sorting/experiment.json --out ../runs/sorting2.json -q
-python -m experiment_engine compare ../runs/sorting.json ../runs/sorting2.json
+python -m experiment_engine compare ../runs/sorting.json ../runs/sorting2.json --format junit --out ../runs/compare.xml
 ```
 
 Typical output (sorting):
@@ -122,15 +127,18 @@ TOML works too (Python 3.11+): the same keys, `[[candidates]]` tables.
 | Command | Purpose | Key options |
 |---|---|---|
 | `validate EXP` | check a definition (imports candidates, builds cases) | `--shallow`, `--json` |
-| `run EXP` | run, save results, print leaderboard + justification | `--out`, `--report x.html\|x.md`, `--trials`, `--warmup`, `--seed`, `--workers`, `--timeout`, `--mode`, `--tournament`, `--keep-workdirs`, `--dry-run`, `--quiet`, `--json` |
-| `report RESULTS` | Markdown or self-contained HTML (SVG box plots) | `--format md\|html`, `--out` |
+| `run EXP` | run, save results, print leaderboard + justification | `--out`, `--report x.html\|x.md\|x.sarif\|x.xml`, `--format text\|json\|md\|sarif\|junit\|github-summary`, `--trials`, `--warmup`, `--seed`, `--workers`, `--timeout`, `--mode`, `--tournament`, `--keep-workdirs`, `--dry-run`, `--quiet`, `--json` |
+| `report RESULTS` | render Markdown, HTML (SVG box plots), or CI-native report | `--format text\|json\|md\|html\|sarif\|junit\|github-summary`, `--json`, `--out` |
+| `gate RESULTS` | CI gate on correctness, input integrity, and winner status (exit `0` pass, `1` fail, `2` load error) | `--require-winner`, `--fail-on-gated`, `--candidate NAME`, `--format text\|json\|md\|sarif\|junit\|github-summary`, `--json`, `--out` |
 | `leaderboard RESULTS` | ranked table | `--json` |
-| `compare OLD NEW` | re-run comparison: regressions/improvements, env changes, input mismatches | `--alpha`, `--min-effect`, `--min-change`, `--fail-on-regression` (exit 3), `--json` |
+| `compare OLD NEW` | re-run comparison: regressions/improvements, env changes, input mismatches | `--alpha`, `--min-effect`, `--min-change`, `--fail-on-regression` (exit 3), `--format text\|json\|md\|sarif\|junit\|github-summary`, `--out`, `--json` |
 
 ## Python API
 
 ```python
-from experiment_engine import load_experiment, Engine, render_html, compare_results
+from experiment_engine import (
+    load_experiment, Engine, render, render_html, render_gate, render_compare, compare_results,
+)
 
 exp = load_experiment("examples/sorting/experiment.json")
 exp.trials = 9
@@ -141,6 +149,8 @@ decision = results["decision"]
 print(decision["status"], decision["winner"], decision["tied"])
 print(decision["justification"])
 open("sorting.html", "w", encoding="utf-8").write(render_html(results))
+sarif = render(results, "sarif")                   # text|json|md|html|sarif|junit|github-summary
+gate_md = render_gate(results, "github-summary", passed=(decision["status"] == "winner"), reasons=[])
 ```
 
 Lower-level pieces are importable on their own: `stats.mann_whitney_u`,

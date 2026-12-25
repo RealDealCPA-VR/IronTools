@@ -138,8 +138,9 @@ or a bare `path`.
 
 **Inputs**: `.py`, JS/TS and other code; `.md`/`.rst`/`.txt` docs; chat history as JSON (`[{role,
 content}]` or `{"messages": [...]}`, content may be a list of text parts) or JSONL; tool outputs as
-JSON objects/lists with `tool` + `output`; `.log` files; IronTrace `.jsonl` runs (detected by their
-envelope).
+JSON objects/lists with `tool` + `output`; `.log` files; IronTrace `.jsonl` / `.ndjson` runs
+(detected by sniffing the file head; large >1 MB IronTrace files stream directly without hitting
+the 1 MB cap applied to regular files).
 
 ## Python API
 
@@ -172,10 +173,33 @@ smallest = minimal_sufficient(pool, judge, start=sel.chunks)   # 1-minimal suffi
 Plug in exact token counts with `ContextOptimizer(estimator=get_estimator("tiktoken"))`, or any
 object with `name` and `count(text) -> int`.
 
+### Streaming & bounded IronTrace JSONL ingestion
+
+Regular files larger than `MAX_BYTES` (1 MB) are skipped, but IronTrace `.jsonl` / `.ndjson`
+files bypass the 1 MB limit automatically by sniffing only the first 4 KB and streaming events
+with bounded memory (`MAX_TRACE_BYTES = 50_000_000`, `MAX_TRACE_EVENTS = 10_000`):
+
+```python
+from context_optimizer import iter_jsonl_file, load_trace_events, load_file
+
+# Stream any JSONL file line-by-line (UTF-8 BOM safe, tolerates crash-truncated trailing lines)
+for record in iter_jsonl_file("large_trace.jsonl", max_bytes=50_000_000):
+    ...
+
+# Bounded retention for >1 MB IronTrace files: keeps run_start, priority error / failed
+# tool_result events, and the most recent tail events up to max_events in original order
+events = load_trace_events("large_trace.jsonl", max_events=10_000, max_bytes=50_000_000)
+
+# Or load directly as a Context Optimizer Source with custom bounds
+src = load_file("large_trace.jsonl", max_trace_events=5_000, max_trace_bytes=20_000_000)
+```
+
 ## Interoperability with other IronTools
 
 - **IronTrace** runs from the Agent Flight Recorder are first-class sources: spans become chunks,
-  failed tool results and `error` events count as evidence for problem reports.
+  failed tool results and `error` events count as evidence for problem reports, and traces over
+  1 MB stream with bounded memory (`iter_jsonl_file` / `load_trace_events`) while retaining
+  `run_start`, error/failed-tool evidence, and recent tail events.
 - **Code Indexer**: `code-indexer search --json` / `callees --json` point at the files and symbols
   worth adding to the pool; the optimizer then decides what fits.
 - **Knowledge Compiler** bundles and docs can be packed alongside code; the manifest format is

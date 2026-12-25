@@ -75,12 +75,17 @@ saved: 90/108 calls, 3,202 tokens, $0.0037 of $0.0474, 28.4 s LLM latency
 `verify` on the three held-out runs: 36 calls. Distilled code answers 30 of them with 100% agreement. The other 6
 (summaries and replies) go to the LLM.
 
-Use the generated module in your agent:
+Use the generated module in your agent with either a custom callable or the built-in
+stdlib live HTTP fallback provider (`http_llm_provider`):
 
 ```python
 from distilled_workflow import DistilledLLM, route
+from workflow_distiller import http_llm_provider
 
-llm = DistilledLLM(call_my_llm)          # any callable: call_my_llm(prompt, **kwargs) -> str
+# Built-in stdlib HTTP fallback (openai://, anthropic://, gemini://, ollama://)
+llm = DistilledLLM(fallback=http_llm_provider("openai://gpt-4o-mini"))
+# ...or pass any custom callable: DistilledLLM(call_my_llm) / DistilledLLM(fallback=call_my_llm)
+
 answer = llm(prompt)                     # distilled when a verified function applies, else the LLM
 route(prompt)                            # -> Routed(site=..., response=None means "ask the LLM")
 llm.stats                                # {'distilled': 30, 'fallback': 6, 'by_site': {...}}
@@ -183,6 +188,40 @@ print(report.agreement, report.coverage, report.ok)
 
 `analyze_examples(list[LLMExample])` skips trace files entirely. `templates.induce(prompts)` and
 `templates.cluster(examples)` are also usable on their own.
+
+### Live HTTP LLM fallback (`http_llm_provider`)
+
+`from workflow_distiller import http_llm_provider, HttpLLMProvider, ProviderError` provides an
+optional stdlib-only (`urllib.request`) callable that plugs directly into
+`DistilledLLM(fallback=...)`:
+
+| Spec | Default endpoint | Environment variables |
+|---|---|---|
+| `openai://<model>` | `https://api.openai.com/v1` | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
+| `anthropic://<model>` | `https://api.anthropic.com` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` |
+| `gemini://<model>` | `https://generativelanguage.googleapis.com` | `GEMINI_API_KEY`, `GEMINI_BASE_URL` |
+| `ollama://<model>` | `http://localhost:11434` | `OLLAMA_HOST` |
+
+```python
+from distilled_workflow import DistilledLLM
+from workflow_distiller import http_llm_provider
+
+provider = http_llm_provider(
+    "anthropic://claude-3-5-sonnet-20241022",
+    timeout=60.0,
+    temperature=0.0,
+    max_tokens=1024,
+)
+llm = DistilledLLM(fallback=provider)
+reply = llm("Summarise the customer's issue in one sentence.")
+print(provider.last_latency_ms, provider.last_usage)
+```
+
+You can override the endpoint via `base_url=...` or `@<url>` in the spec (e.g.
+`ollama://llama3.1:8b@http://localhost:11434`). Calls block HTTP 3xx redirects, send Gemini
+keys via the `x-goog-api-key` header (never query strings), scrub credentials from errors,
+and raise `ProviderError` cleanly on missing keys or HTTP failures. The generated
+`distilled_workflow.py` module itself stays standalone and never imports `workflow_distiller`.
 
 ## Examples
 

@@ -116,6 +116,7 @@ flowchart TD
 | `codegen.py` | package generation |
 | `gate.py` | subprocess test runner |
 | `library.py` | publishing, versions, program diff |
+| `providers.py` | stdlib live HTTP LLM providers (`http_llm_provider`, `HttpLLMProvider`, `ProviderError`) |
 | `quality.py` | scoring |
 
 ## Quickstart
@@ -184,8 +185,41 @@ skill.run({"src": "/etc/hosts", "dest_dir": "/backups/today"},
           tools={"read_file": ..., "checksum": ..., "write_file": ..., "notify": ...})
 ```
 
-LLM steps call `tools["llm"](prompt=...)`. Pass your model client there, or send the
-skill to the **Workflow Distiller** to replace those calls with code.
+LLM steps call `tools["llm"](prompt=...)`. Pass your model client there, use the built-in
+stdlib live HTTP provider (`http_llm_provider`), or send the skill to the **Workflow
+Distiller** to replace deterministic LLM calls with code.
+
+### Live HTTP LLM steps (`http_llm_provider`)
+
+`from skill_compiler import http_llm_provider, HttpLLMProvider, ProviderError` provides an
+optional stdlib-only (`urllib.request`) callable that accepts both `provider(prompt="...")`
+(how compiled skills invoke `tools["llm"]`) and positional `provider("...")`:
+
+| Spec | Default endpoint | Environment variables |
+|---|---|---|
+| `openai://<model>` | `https://api.openai.com/v1` | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
+| `anthropic://<model>` | `https://api.anthropic.com` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` |
+| `gemini://<model>` | `https://generativelanguage.googleapis.com` | `GEMINI_API_KEY`, `GEMINI_BASE_URL` |
+| `ollama://<model>` | `http://localhost:11434` | `OLLAMA_HOST` |
+
+```python
+from skill_compiler import http_llm_provider
+
+result = skill.run(
+    {"dir": "./invoices"},
+    tools={
+        "list_files": list_files,
+        "read_file": read_file,
+        "write_report": write_report,
+        "llm": http_llm_provider("openai://gpt-4o-mini", timeout=60.0, temperature=0.0),
+    },
+)
+```
+
+Override the endpoint with `base_url=...` or `@<url>` in the spec (e.g.
+`ollama://llama3.1:8b@http://localhost:11434`). Calls block HTTP 3xx redirects, send Gemini
+keys via the `x-goog-api-key` header, scrub credentials from error messages, expose
+`last_latency_ms` / `last_usage`, and raise `ProviderError` on missing keys or HTTP failures.
 
 ## How it fits with other IronTools
 

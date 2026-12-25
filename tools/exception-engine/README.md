@@ -20,7 +20,8 @@ turns each group into four lasting outputs:
    next time it appears. A CI job can fail on it;
 3. a **runbook**: ordered diagnose → fix → verify steps from a built-in knowledge base of 13
    common failure classes, with retry/backoff policies and a safe executor;
-4. a **markdown incident report** covering clusters, trends, rule coverage and test status.
+4. **CI-native & human incident reports** (`text`, `json`, `md`, `sarif`, `junit`, and
+   `github-summary`) covering clusters, trends, rule coverage, and rule test results.
 
 Everything runs offline on the Python standard library.
 
@@ -38,18 +39,18 @@ flowchart LR
     S --> G[testgen → pytest files]
     S --> R[rules → JSON DSL, match, harness]
     S --> K[remediation → runbooks, safe executor]
-    S & G & R & K --> M[report → markdown]
+    S & G & R & K --> M[report → text · md · JSON<br/>SARIF · JUnit · GH Summary]
 ```
 
 | Module | Role |
 |---|---|
-| `parsers.py` | traceback (incl. chained `direct cause` / `during handling` and 3.11+ caret lines), log lines (`ERROR`/`FATAL`/`CRITICAL`, logging/basicConfig/logfmt), JSON reports (flexible keys, Sentry-like frames), IronTrace (`error` events, failed `tool_result`s joined to their `tool_call` args) |
+| `parsers.py` | traceback (incl. chained `direct cause` / `during handling` and 3.11+ caret lines), log lines (`ERROR`/`FATAL`/`CRITICAL`, logging/basicConfig/logfmt), JSON reports (flexible keys, Sentry-like frames), IronTrace (`error` events, failed `tool_result`s joined to their `tool_call` args), streaming JSONL (`iter_jsonl_file`, `iter_parse_file`) |
 | `normalize.py` | message templating (`<TS> <UUID> <EMAIL> <URL> <IP> <PATH> <HEX> <NUM>`), machine-independent stack signature (top 5 frames, no line numbers), 16-hex fingerprint |
-| `store.py` | idempotent ingest, clusters with counts and first/last seen, day buckets, trends, related clusters |
+| `store.py` | WAL-mode SQLite store, idempotent ingest, clusters with counts/first/last seen and `offset` pagination, day buckets, trends, related clusters |
 | `testgen.py` | reproduction derivation and pytest generation (each file is compiled before it is written) |
 | `rules.py` | rule DSL, evaluation, generation from clusters, test harness |
 | `remediation.py` | classifier, variable extraction, knowledge base, markdown/JSON export, safe executor |
-| `report.py` | incident report |
+| `report.py` | incident report, cluster list, and rule-test formatters (`text`, `json`, `md`, `sarif`, `junit`, `github-summary`) |
 
 ## Quickstart
 
@@ -60,9 +61,10 @@ export PYTHONPATH=tools/exception-engine/src      # PowerShell: $env:PYTHONPATH=
 EE="python -m exception_engine --db .irontools-tmp/ee.db"
 X=tools/exception-engine/examples
 
-# 1. ingest a log, a JSON error report and an IronTrace agent run
+# 1. ingest a log, a JSON error report and an IronTrace agent run (JSONL streams line-by-line)
 $EE ingest $X/app.log $X/partner_errors.json $X/agent_run.jsonl
-$EE clusters
+$EE clusters --limit 10 --offset 0
+$EE clusters --format sarif --out .irontools-tmp/clusters.sarif
 $EE show 19fb0cb8          # any unique fingerprint prefix
 
 # 2. regression tests (3 real reproductions, 14 xfail scaffolds)
@@ -73,12 +75,13 @@ python -m pytest .irontools-tmp/regressions -q   # 3 failed (the bug is still th
 # 3. rules: generate, self-test, evaluate, gate CI
 $EE gen-rules --out .irontools-tmp/rules.json --with-class-rules
 $EE match --rules $X/rules/custom_rules.json --fail-on critical    # exit 1: disk full matched
-$EE test-rules --rules $X/rules/custom_rules.json --cases $X/rules/cases.json
+$EE test-rules --rules $X/rules/custom_rules.json --cases $X/rules/cases.json --format junit --out .irontools-tmp/rules.xml
 
-# 4. runbooks (dry run by default) and the report
+# 4. runbooks (dry run by default) and incident reports (md, text, json, sarif, junit, github-summary)
 $EE remediate 2b35575e --execute
 $EE remediate --type ModuleNotFoundError --message "No module named 'yaml'" --execute --no-dry-run
 $EE report --rules .irontools-tmp/rules.json --out .irontools-tmp/incident.md
+$EE report --rules .irontools-tmp/rules.json --format github-summary --out .irontools-tmp/summary.md
 ```
 
 ### Before/after demo
@@ -108,15 +111,15 @@ accept `--json`.
 
 | Command | Description |
 |---|---|
-| `ingest PATH... [--format auto/text/traceback/log/json/irontrace] [--source S]` | Parse files or directories; re-ingesting is idempotent |
-| `clusters [--sort count/last_seen/first_seen/type] [--limit N] [--min-count N]` | Failure groups with count, last seen, trend and class |
+| `ingest PATH... [--format auto/text/traceback/log/json/irontrace] [--source S]` | Parse files or directories (streams JSONL/IronTrace line-by-line); re-ingesting is idempotent |
+| `clusters [--sort count/last_seen/first_seen/type] [--limit N] [--offset N] [--min-count N] [--format text\|json\|md\|sarif\|junit\|github-summary] [--out F]` | Failure groups with count, last seen, trend, class, pagination, and CI outputs |
 | `show FP [--examples N]` | Cluster detail: examples, chain, frames, failing tool args, trend sparkline, related clusters |
 | `gen-tests [FP...] --out DIR [--project-root DIR] [--tool-map tool=mod:func]...` | One `test_regression_<fp>.py` per cluster |
 | `gen-rules --out FILE [--min-count N] [--with-class-rules] [--merge FILE]` | Generate rules and self-test them against their clusters (exit 1 if a rule misses its own cluster) |
 | `match --rules FILE [PATH...] [--first] [--fail-on SEVERITY]` | Evaluate rules on files, or on stored clusters if no paths are given; exit 1 if a match is at or above `--fail-on` |
-| `test-rules --rules FILE --cases FILE` | Rule test harness (exit 1 on failure) |
+| `test-rules --rules FILE --cases FILE [--format text\|json\|md\|sarif\|junit\|github-summary] [--out F]` | Rule test harness with CI outputs (exit 1 on failure) |
 | `remediate [FP] [--type T --message M] [--class C] [--format md/json] [--out F] [--execute] [--no-dry-run] [--allow-network] [--allow-commands]` | Runbook, optional safe execution |
-| `report [--out F] [--rules FILE] [--top N] [--title T]` | Markdown incident report |
+| `report [--format text\|json\|md\|sarif\|junit\|github-summary] [--out F] [--rules FILE] [--top N] [--title T]` | Incident report (default `--format md`) |
 
 Exit codes: `0` ok, `1` gating failure (`match --fail-on`, `test-rules`, `gen-rules` self-test), `2` usage/input error.
 
@@ -173,18 +176,22 @@ never through a shell. Human-facing shell commands in runbooks are never execute
 ## Python API
 
 ```python
-from exception_engine import Store, parse_file, generate_test, generate_rules, build_runbook, execute_runbook, render_report
+from exception_engine import (
+    Store, iter_parse_file, iter_jsonl_file, parse_file, generate_test, generate_rules,
+    build_runbook, execute_runbook, render_clusters, render_report, render_report_format, render_rule_tests,
+)
 
 with Store("failures.db") as store:
-    store.add(parse_file("app.log"))
-    for cluster in store.clusters(examples=5):
+    store.add(iter_parse_file("agent_run.jsonl"))              # streams JSONL / IronTrace line-by-line
+    for cluster in store.clusters(limit=20, offset=0, examples=5):
         print(cluster.fingerprint, cluster.count, cluster.template)
         generate_test(cluster, "tests/regressions", project_root=".")
         runbook = build_runbook(cluster)
         print(runbook.to_markdown())
-        print(execute_runbook(runbook))           # dry run
+        print(execute_runbook(runbook))                        # dry run
     generate_rules(store.clusters(examples=5)).save("rules.json")
     print(render_report(store))
+    sarif = render_report_format(store, "sarif")               # text|json|md|sarif|junit|github-summary
 ```
 
 ## Interoperability
@@ -204,6 +211,14 @@ with Store("failures.db") as store:
   Line numbers and absolute paths are left out, so a fingerprint survives deploys and machine
   changes. Quoted identifiers such as KeyError keys are kept, because they tell different
   failures apart.
+- **SQLite WAL mode & pagination**: `Store` runs with `PRAGMA journal_mode=WAL`,
+  `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=15000`, and composite indexes
+  (`(fingerprint, ts)`, `(count DESC, last_seen DESC)`). `clusters`, `list_clusters`, and
+  `occurrences` support `limit` and `offset` pagination (`--offset` on `clusters`).
+- **Streaming JSONL ingestion**: `ingest` calls `iter_parse_file()`, which inspects only
+  the head of each file and streams JSONL error logs and IronTrace traces line-by-line via
+  `iter_jsonl_file()` (handling UTF-8 BOMs and truncated trailing lines in O(1) memory per
+  line).
 - **Idempotent ingest**: each occurrence has a key (fingerprint, timestamp, location, message,
   source), so re-reading the same log never double counts.
 - **Related clusters**: same type and signature but a different template. `show` lists them to

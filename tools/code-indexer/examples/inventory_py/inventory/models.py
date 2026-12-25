@@ -31,5 +31,5 @@ class StockLevel:
         # low stock triggers a reorder
         return self.quantity < threshold
 
-    def attach(self, store: "InventoryStore") -> None:
+    def attach(self, store: "InventoryStore") -> None:  # noqa: F821
         store.add_item(self.item, self.quantity)

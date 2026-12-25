@@ -16,8 +16,10 @@ worth its latency on multi-step reasoning and code. The profiler measures that e
 - runs **eight built-in benchmark suites** (math, structured extraction, classification,
   execution-checked code, summarization, instruction following, reasoning, tool-call
   formatting — 15–20 items each) plus your own JSONL suites,
-- against **Ollama**, any **OpenAI-compatible** server (llama.cpp, LM Studio, vLLM) or
-  deterministic **mock** models,
+- against built-in stdlib HTTP live providers — **OpenAI** (`openai://`), **Anthropic**
+  (`anthropic://`), **Gemini** (`gemini://`), **Ollama** (`ollama://` / `ollama:`), and any
+  **OpenAI-compatible** local server (llama.cpp, LM Studio, vLLM) — as well as deterministic
+  **mock** models,
 - scores every answer with a programmatic scorer (exact, normalized, regex, numeric
   tolerance, JSON schema + fields, contains-all/any, format constraints, code execution,
   custom),
@@ -35,7 +37,7 @@ interrupted run resumes exactly where it stopped.
 ```mermaid
 flowchart LR
     S[suites<br/>built-in + JSONL] --> R[runner<br/>concurrency · retries · timeouts<br/>warmup · resume]
-    P[providers<br/>Ollama · OpenAI-compat · Mock] --> R
+    P[providers<br/>Ollama · OpenAI · Anthropic<br/>Gemini · Mock] --> R
     R --> SC[scorers<br/>+ sandboxed code exec]
     SC --> ST[(results.jsonl<br/>results.db)]
     ST --> M[metrics + stats<br/>accuracy CI · p50/p95 · tok/s · cost]
@@ -69,13 +71,23 @@ python -m model_profiler report ../runs/demo --format html --out ../runs/demo/re
     --cost ../examples/costs.json
 ```
 
-Against real local models:
+Against real local or cloud models (stdlib HTTP only, zero SDK dependencies):
 
 ```bash
-python -m model_profiler models --provider ollama                       # lists ollama:<tag>
-python -m model_profiler run -m ollama:llama3.1:8b -m ollama:qwen2.5:7b --suite math,code,tool_call \
+# Local Ollama (uses $OLLAMA_HOST or http://localhost:11434)
+python -m model_profiler models --provider ollama
+python -m model_profiler run -m ollama://llama3.1:8b -m ollama://qwen2.5:7b --suite math,code,tool_call \
     --concurrency 2 --timeout 120 --out ../runs/local
+
+# Local OpenAI-compatible server (LM Studio, llama.cpp, vLLM)
 python -m model_profiler run -m "openai:qwen2.5-7b-instruct@http://localhost:1234" --out ../runs/lmstudio
+
+# Live cloud APIs (reads OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY)
+python -m model_profiler run \
+    -m openai://gpt-4o-mini \
+    -m anthropic://claude-3-5-sonnet-20241022 \
+    -m gemini://gemini-2.0-flash \
+    --suite math,reasoning --out ../runs/cloud
 ```
 
 Custom suites and mock profiles:
@@ -91,17 +103,30 @@ python -m model_profiler run -m mock:careful-2b -m mock:flaky-7b \
 
 | Command | Purpose | Key options |
 |---|---|---|
-| `models` | List models on a provider | `--provider ollama\|openai\|mock`, `--base-url`, `--api-key`, `--json` |
+| `models` | List models on a provider | `--provider ollama\|openai\|anthropic\|gemini\|mock`, `--base-url`, `--api-key`, `--timeout`, `--mock-profiles`, `--json` |
 | `suites` | List / show / export suites | `--suite`, `--show NAME`, `--export FILE`, `--custom FILE`, `--seed`, `--json` |
-| `run` | Benchmark models | `-m SPEC` (repeatable, comma-separated ok), `--suite`, `--custom`, `--limit`, `--concurrency`, `--retries`, `--backoff`, `--timeout`, `--warmup`, `--seed`, `--max-tokens`, `--no-exec`, `--exec-timeout`, `--out`, `--resume`, `--max-calls`, `--mock-profiles`, `--dry-run`, `--json` |
+| `run` | Benchmark models | `-m SPEC` (repeatable, comma-separated ok), `--suite`, `--custom`, `--limit`, `--concurrency`, `--retries`, `--backoff`, `--timeout`, `--warmup`, `--seed`, `--max-tokens`, `--no-exec`, `--exec-timeout`, `--out`, `--resume`, `--max-calls`, `--mock-profiles`, `--ollama-url`, `--openai-url`, `--anthropic-url`, `--gemini-url`, `--api-key`, `--dry-run`, `--json` |
 | `report` | Markdown / HTML / JSON report | `--format md\|html\|json`, `--out`, `--cost FILE`, `--weights`, `--min-accuracy` |
 | `route` | Routing table | `--weights quality=1,latency=0.2,cost=0`, `--min-accuracy`, `--cost`, `--out routes.json`, `--python route.py`, `--category C`, `--json` |
 | `compare` | Paired significance test | `RUN_DIR MODEL_A MODEL_B`, `--category`, `--metric passed\|score`, `--json` |
 
-**Model specs** are `provider:model[@base_url]`: `ollama:llama3.1:8b`,
-`openai:phi-4@http://localhost:8080` (aliases `lmstudio:`, `llamacpp:`, `vllm:`),
-`mock:atlas-8b`. The bearer token for OpenAI-compatible servers comes from `--api-key` or
-`$IRONTOOLS_API_KEY` / `$OPENAI_API_KEY` and is never written to `run.json`.
+**Built-in stdlib HTTP live providers & model specs.** Specs accept either `provider://model[@base_url]`
+or `provider:model[@base_url]`:
+
+| Spec | Provider class | Default endpoint | Environment variables |
+|---|---|---|---|
+| `openai://<model>` | `OpenAIProvider` | `https://api.openai.com/v1` | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
+| `openai:<model>[@url]` (aliases `lmstudio:`, `llamacpp:`, `llama.cpp:`, `vllm:`, `openai-compat:`) | `OpenAICompatProvider` | `http://localhost:8080` | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
+| `anthropic://<model>` | `AnthropicProvider` | `https://api.anthropic.com` | `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL` |
+| `gemini://<model>` | `GeminiProvider` | `https://generativelanguage.googleapis.com` | `GEMINI_API_KEY`, `GEMINI_BASE_URL` |
+| `ollama://<model>` / `ollama:<model>` | `OllamaProvider` | `http://localhost:11434` | `OLLAMA_HOST` |
+| `mock:<model>` | `MockProvider` | deterministic offline simulator | — |
+
+CLI overrides (`--api-key`, `--ollama-url`, `--openai-url`, `--anthropic-url`, `--gemini-url`,
+or `$IRONTOOLS_API_KEY`) take precedence when provided. API keys are never written to
+`run.json`, Gemini sends its key via the `x-goog-api-key` header (never in the URL query
+string), HTTP 3xx redirects are blocked, localhost requests bypass proxies, and secrets are
+scrubbed from error messages.
 
 **Run directory**: `run.json` (config, environment, status), `results.jsonl` (one record per
 model × item, flushed as it arrives), `results.db` (SQLite `results` table for ad-hoc SQL).
@@ -139,9 +164,11 @@ table.route("tool_call")                                    # -> "mock:swift-3b"
 table.save_python("route_table.py")                         # standalone route(category) helper
 ```
 
-Plug in any backend by implementing the `Provider` protocol
-(`generate(prompt, *, system, timeout, max_tokens, temperature, context) -> GenerationResult`)
-or wrap a function with `FunctionProvider`. Register extra scorers with
+Build a live stdlib HTTP provider directly with `make_provider("openai://gpt-4o-mini")`
+(or instantiate `OpenAIProvider`, `AnthropicProvider`, `GeminiProvider`, `OllamaProvider`,
+or `OpenAICompatProvider`), plug in any custom backend by implementing the `Provider`
+protocol (`generate(prompt, *, system, timeout, max_tokens, temperature, context) ->
+GenerationResult`), or wrap a function with `FunctionProvider`. Register extra scorers with
 `@register_scorer("name")`.
 
 ## Interoperability with other IronTools
