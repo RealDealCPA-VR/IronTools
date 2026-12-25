@@ -1,0 +1,6 @@
+# local artefacts that should never reach a clone
+build/
+dist/
+*.log
+.env
+!.env.example

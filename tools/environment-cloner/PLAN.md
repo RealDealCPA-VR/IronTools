@@ -121,7 +121,8 @@ irontools-environment-cloner diff ID [--against source|base|CP] [--stat]
 irontools-environment-cloner patch ID [-o x.patch] [--format unified|json]
 irontools-environment-cloner apply ID|PATCH [--to DIR] [--yes] [--force]
 irontools-environment-cloner list | inspect ID | destroy ID | gc [--dry-run] | du
-irontools-environment-cloner dockerfile manifest.json [-o DIR] [--devcontainer]
+irontools-environment-cloner dockerfile manifest.json|DIR [-o DIR] [--devcontainer] [--pin]
+irontools-environment-cloner check-ignore SRC PATH...   # explain the exclusion rules
 ```
 
 Global: `--workspace DIR` (or `IRONTOOLS_CLONER_HOME`), `--json`.
@@ -129,37 +130,37 @@ Global: `--workspace DIR` (or `IRONTOOLS_CLONER_HOME`), `--json`.
 ## Phases
 
 ### Phase 1 — core model
-- [ ] package skeleton, pyproject, `__main__`, conftest
-- [ ] gitignore engine (patterns, negation, anchoring, dir-only, `**`, char classes, nested files)
-- [ ] fileset scanning with sha256 and modes
-- [ ] content-addressed store and file lock
-- [ ] workspace + locked registry + metadata + TTL parsing
+- [x] package skeleton, pyproject, `__main__`, conftest
+- [x] gitignore engine (patterns, negation, anchoring, dir-only, `**`, char classes, nested files)
+- [x] fileset scanning with sha256 and modes
+- [x] content-addressed store and file lock
+- [x] workspace + locked registry + metadata + TTL parsing
 
 ### Phase 2 — engines
-- [ ] manifest capture (python, distributions, env allowlist + masking, git, OS, files)
-- [ ] drift report between manifests
-- [ ] clone with copy/hardlink strategies and fallback; baseline blobs; optional venv
-- [ ] run commands in clones with env overrides, timeout, logging
-- [ ] checkpoints (create/list/restore) with dedup
-- [ ] diff vs source / baseline / checkpoint with unified diffs
-- [ ] patch export (unified + JSON) and safe apply with conflict detection
-- [ ] unified diff applier
-- [ ] fork (N parallel)
-- [ ] lifecycle: list, inspect, destroy, gc (TTL + orphan blobs), disk usage
-- [ ] Dockerfile / .dockerignore / devcontainer.json generation
+- [x] manifest capture (python, distributions, env allowlist + masking, git, OS, files)
+- [x] drift report between manifests
+- [x] clone with copy/hardlink strategies and fallback; baseline blobs; optional venv
+- [x] run commands in clones with env overrides, timeout, logging
+- [x] checkpoints (create/list/restore) with dedup
+- [x] diff vs source / baseline / checkpoint with unified diffs
+- [x] patch export (unified + JSON) and safe apply with conflict detection
+- [x] unified diff applier
+- [x] fork (N parallel)
+- [x] lifecycle: list, inspect, destroy, gc (TTL + orphan blobs), disk usage
+- [x] Dockerfile / .dockerignore / devcontainer.json generation
 
 ### Phase 3 — CLI / outputs
-- [ ] all subcommands with `--json`
-- [ ] human-readable renderers (tables, diff stat)
+- [x] all subcommands with `--json`
+- [x] human-readable renderers (tables, diff stat)
 
 ### Phase 4 — tests / examples / docs
-- [ ] gitignore conformance tests
-- [ ] manifest/drift tests
-- [ ] clone/run/checkpoint/restore/diff/patch/apply/fork/lifecycle tests on temp dirs
-- [ ] concurrency test for registry lock
-- [ ] CLI end-to-end tests via subprocess
-- [ ] examples: sample project + walkthrough script + two manifests for drift
-- [ ] README
+- [x] gitignore conformance tests
+- [x] manifest/drift tests
+- [x] clone/run/checkpoint/restore/diff/patch/apply/fork/lifecycle tests on temp dirs
+- [x] concurrency test for registry lock
+- [x] CLI end-to-end tests via subprocess
+- [x] examples: sample project + walkthrough script + two manifests for drift
+- [x] README
 
 ## Test strategy
 
@@ -184,3 +185,5 @@ by registering clones from multiple threads and processes simultaneously.
 - OS-level isolation: run clones in containers using the generated Dockerfile.
 - Three-way merge on apply conflicts instead of refusing.
 - Remote/shared workspaces.
+- `--install` (pip install into the clone venv) is implemented but not exercised by the test
+  suite because it needs the network; tests only create venvs `--no-pip`.

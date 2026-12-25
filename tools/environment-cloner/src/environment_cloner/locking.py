@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import threading
 import time
 from pathlib import Path
 from types import TracebackType
@@ -14,10 +15,25 @@ class LockTimeout(TimeoutError):
     pass
 
 
+_THREAD_LOCKS: dict[str, threading.RLock] = {}
+_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+def _thread_lock_for(path: Path) -> threading.RLock:
+    key = os.path.normcase(os.path.abspath(path))
+    with _THREAD_LOCKS_GUARD:
+        lock = _THREAD_LOCKS.get(key)
+        if lock is None:
+            lock = _THREAD_LOCKS[key] = threading.RLock()
+        return lock
+
+
 class FileLock:
     """A simple advisory lock: holding the lock == owning ``<path>`` created with ``O_EXCL``.
 
-    * re-entrant within the same object (nested ``with`` blocks)
+    * threads of one process are serialised by a per-path ``RLock`` (so one ``FileLock`` object
+      can be shared between threads), processes by the lock file
+    * re-entrant within the owning thread (nested ``with`` blocks)
     * stale locks (older than *stale_after* seconds, or whose pid is gone on this host) are broken
     """
 
@@ -26,7 +42,8 @@ class FileLock:
         self.timeout = timeout
         self.poll = poll
         self.stale_after = stale_after
-        self._depth = 0
+        self._rlock = _thread_lock_for(self.path)
+        self._depth = 0  # only touched by the thread holding self._rlock
 
     def _try_create(self) -> bool:
         try:
@@ -55,24 +72,30 @@ class FileLock:
         return False
 
     def acquire(self) -> None:
+        deadline = time.monotonic() + self.timeout
+        if not self._rlock.acquire(timeout=max(self.timeout, 0.001)):
+            raise LockTimeout(f"could not acquire {self.path} within {self.timeout}s (held by another thread)")
         if self._depth:
             self._depth += 1
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        deadline = time.monotonic() + self.timeout
-        while True:
-            if self._try_create():
-                self._depth = 1
-                return
-            if self._is_stale():
-                try:
-                    self.path.unlink()
-                except OSError:
-                    pass
-                continue
-            if time.monotonic() >= deadline:
-                raise LockTimeout(f"could not acquire {self.path} within {self.timeout}s")
-            time.sleep(self.poll)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            while True:
+                if self._try_create():
+                    self._depth = 1
+                    return
+                if self._is_stale():
+                    try:
+                        self.path.unlink()
+                    except OSError:
+                        pass
+                    continue
+                if time.monotonic() >= deadline:
+                    raise LockTimeout(f"could not acquire {self.path} within {self.timeout}s")
+                time.sleep(self.poll)
+        except BaseException:
+            self._rlock.release()
+            raise
 
     def release(self) -> None:
         if not self._depth:
@@ -83,6 +106,7 @@ class FileLock:
                 self.path.unlink()
             except OSError:
                 pass
+        self._rlock.release()
 
     @property
     def held(self) -> bool:

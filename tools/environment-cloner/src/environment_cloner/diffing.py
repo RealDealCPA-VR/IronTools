@@ -490,7 +490,11 @@ def apply_unified(text: str, target: str | os.PathLike[str], dry_run: bool = Tru
             if not f.is_file():
                 errors.append({"path": rel, "reason": "file to patch does not exist"})
                 continue
-            old_text = f.read_text(encoding="utf-8")
+            try:
+                old_text = f.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                errors.append({"path": rel, "reason": "file is not UTF-8 text"})
+                continue
         eol = "\r\n" if "\r\n" in old_text else "\n"
         new_lines, err, no_nl = _apply_hunks(old_text.splitlines(), fp.hunks)
         if err:

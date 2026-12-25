@@ -1,0 +1,118 @@
+{
+  "schema": "irontools.environment-cloner/manifest",
+  "version": 1,
+  "created": 1767225600.0,
+  "source": "/Users/dev/src/inventory",
+  "os": {
+    "system": "Darwin",
+    "release": "24.1.0",
+    "machine": "arm64",
+    "platform": "darwin",
+    "hostname": "dev-laptop"
+  },
+  "python": {
+    "executable": "/Users/dev/src/inventory/.venv/bin/python",
+    "version": "3.12.4",
+    "implementation": "CPython",
+    "prefix": "/Users/dev/src/inventory/.venv",
+    "in_venv": true
+  },
+  "distributions": [
+    {
+      "name": "certifi",
+      "version": "2024.7.4"
+    },
+    {
+      "name": "charset-normalizer",
+      "version": "3.3.2"
+    },
+    {
+      "name": "idna",
+      "version": "3.7"
+    },
+    {
+      "name": "markdown-it-py",
+      "version": "3.0.0"
+    },
+    {
+      "name": "pip",
+      "version": "24.1"
+    },
+    {
+      "name": "requests",
+      "version": "2.32.3"
+    },
+    {
+      "name": "rich",
+      "version": "13.7.1"
+    },
+    {
+      "name": "urllib3",
+      "version": "2.2.2"
+    }
+  ],
+  "env": {
+    "LANG": "en_US.UTF-8",
+    "TZ": "Europe/Berlin",
+    "APP_ENV": "dev",
+    "APP_API_TOKEN": "****(32 chars)"
+  },
+  "git": {
+    "is_repo": true,
+    "head": "4f9c2d1e8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d",
+    "branch": "feature/reorder",
+    "dirty": true,
+    "remote": "git@example.com:acme/inventory.git"
+  },
+  "excludes": {
+    "gitignore": true,
+    "defaults": [
+      ".git/",
+      "__pycache__/",
+      ".venv/"
+    ],
+    "extra": []
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "size": 13,
+      "sha256": "fd78d7859228914fabee95a2983c01429264e0e55025fab5bad3501eae249496",
+      "mode": 420
+    },
+    {
+      "path": "README.md",
+      "size": 12,
+      "sha256": "be65f6a084db684822cfc2153e84a4f0aeba4a1362b4cdd415621befbefba86f",
+      "mode": 420
+    },
+    {
+      "path": "inventory/__init__.py",
+      "size": 25,
+      "sha256": "e91259034b1b7c3be2d75677b27354a10ef4ff93bc5758a772f29ca3875c72c7",
+      "mode": 420
+    },
+    {
+      "path": "inventory/stock.py",
+      "size": 40,
+      "sha256": "02cc7540d2814768ee487c6fd60443da14f62977ddddac2a29b2ec9e46171f20",
+      "mode": 420
+    },
+    {
+      "path": "requirements.txt",
+      "size": 24,
+      "sha256": "51e6a2c4c4db14c0e13e6a14ec78179a50d6a5a67da392a9afa7c223ef3f1c59",
+      "mode": 420
+    },
+    {
+      "path": "tests/stock_checks.py",
+      "size": 16,
+      "sha256": "e1d92481cfd5db7ec574fbd3ddef3734c629ec779e84eaa6ad92c125936320c7",
+      "mode": 420
+    }
+  ],
+  "totals": {
+    "files": 6,
+    "bytes": 130
+  }
+}

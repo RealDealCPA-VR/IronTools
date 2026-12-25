@@ -212,16 +212,15 @@ class Workspace:
         except (CloneNotFound, ValueError):
             pass
         ids = self.list_ids()
-        matches = [i for i in ids if i.startswith(ref)]
-        if len(matches) != 1:
-            named = []
-            for i in ids:
-                try:
-                    if self.load_meta(i).name == ref:
-                        named.append(i)
-                except CloneNotFound:
-                    continue
-            matches = matches if len(matches) > 1 else named
+        named = []
+        for i in ids:
+            try:
+                if self.load_meta(i).name == ref:
+                    named.append(i)
+            except CloneNotFound:
+                continue
+        # an exact, unique name wins over id prefixes ("demo" vs "demo-fork1-...")
+        matches = named if len(named) == 1 else [i for i in ids if i.startswith(ref)] or named
         if len(matches) == 1:
             return self.load_meta(matches[0])
         if not matches:
