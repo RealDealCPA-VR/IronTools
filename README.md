@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-4cc9f0?style=for-the-badge&logo=python&logoColor=white&labelColor=0b0f17" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/runtime%20deps-zero-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="zero runtime dependencies"/>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/RealDealCPA-VR/IronTools/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0b0f17" alt="CI status"/></a>
-  <img src="https://img.shields.io/badge/tests-1%2C599%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="1,599 tests passing"/>
+  <img src="https://img.shields.io/badge/tests-1%2C830%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="1,830 tests passing"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b388ff?style=for-the-badge&labelColor=0b0f17" alt="MIT license"/></a>
 </p>
 
@@ -382,22 +382,22 @@ folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool R
 
 | | Tool | Source lines | Test lines | Tests | |
 |---|---|--:|--:|--:|---|
-| 01 | [skill-compiler](tools/skill-compiler) | 2,914 | 654 | **50** | `███` |
-| 02 | [exception-engine](tools/exception-engine) | 3,577 | 1,088 | **101** | `███████` |
-| 03 | [workflow-distiller](tools/workflow-distiller) | 2,611 | 830 | **82** | `██████` |
-| 04 | [state-inspector](tools/state-inspector) | 5,582 | 1,932 | **229** | `████████████████` |
-| 05 | [knowledge-compiler](tools/knowledge-compiler) | 5,202 | 1,284 | **123** | `█████████` |
-| 06 | [flight-recorder](tools/flight-recorder) | 3,458 | 777 | **70** | `█████` |
-| 07 | [code-indexer](tools/code-indexer) | 4,034 | 942 | **68** | `█████` |
-| 08 | [scenario-generator](tools/scenario-generator) | 4,399 | 865 | **96** | `███████` |
-| 09 | [objective-verifier](tools/objective-verifier) | 2,822 | 885 | **131** | `█████████` |
-| 10 | [model-profiler](tools/model-profiler) | 3,179 | 1,061 | **108** | `████████` |
-| 11 | [context-optimizer](tools/context-optimizer) | 3,198 | 783 | **65** | `█████` |
-| 12 | [environment-cloner](tools/environment-cloner) | 3,146 | 1,087 | **104** | `███████` |
-| 13 | [gui-mapper](tools/gui-mapper) | 3,645 | 1,278 | **223** | `████████████████` |
-| 14 | [experiment-engine](tools/experiment-engine) | 2,602 | 852 | **72** | `█████` |
-| 15 | [decision-distiller](tools/decision-distiller) | 2,962 | 940 | **77** | `█████` |
-| | **Total** | **53,331** | **15,258** | **1,599** | 15 / 15 suites green |
+| 01 | [skill-compiler](tools/skill-compiler) | 3,111 | 863 | **66** | `████` |
+| 02 | [exception-engine](tools/exception-engine) | 3,963 | 1,527 | **133** | `████████` |
+| 03 | [workflow-distiller](tools/workflow-distiller) | 2,898 | 1,185 | **104** | `██████` |
+| 04 | [state-inspector](tools/state-inspector) | 5,963 | 2,336 | **279** | `████████████████` |
+| 05 | [knowledge-compiler](tools/knowledge-compiler) | 5,322 | 1,400 | **130** | `███████` |
+| 06 | [flight-recorder](tools/flight-recorder) | 3,626 | 1,079 | **88** | `█████` |
+| 07 | [code-indexer](tools/code-indexer) | 4,346 | 1,301 | **83** | `█████` |
+| 08 | [scenario-generator](tools/scenario-generator) | 4,523 | 1,027 | **101** | `██████` |
+| 09 | [objective-verifier](tools/objective-verifier) | 3,162 | 1,145 | **137** | `████████` |
+| 10 | [model-profiler](tools/model-profiler) | 3,277 | 1,199 | **111** | `██████` |
+| 11 | [context-optimizer](tools/context-optimizer) | 3,371 | 911 | **74** | `████` |
+| 12 | [environment-cloner](tools/environment-cloner) | 3,298 | 1,224 | **110** | `██████` |
+| 13 | [gui-mapper](tools/gui-mapper) | 3,882 | 1,547 | **251** | `██████████████` |
+| 14 | [experiment-engine](tools/experiment-engine) | 2,791 | 1,018 | **76** | `████` |
+| 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
+| | **Total** | **56,750** | **19,008** | **1,830** | 15 / 15 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
