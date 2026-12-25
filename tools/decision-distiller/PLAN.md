@@ -59,7 +59,8 @@ flowchart LR
 | `drift.py` | PSI per feature (quantile bins for numerics, categories for categoricals) |
 | `audit.py` | inconsistent identical cases, explicit-policy parsing, policy violations in history and rule conflicts in the tree |
 | `datasets.py` | seeded synthetic business datasets with hidden policies, noise and rationales |
-| `cli.py` | `train`, `predict`, `explain`, `evaluate`, `export`, `rules`, `drift`, `audit`, `threshold`, `generate` |
+| `irontrace.py` | predictions as an IronTrace run (`decision` events) — added during build |
+| `cli.py` | `train`, `predict`, `explain`, `evaluate`, `export`, `rules`, `drift`, `audit`, `threshold`, `mine`, `generate` |
 
 ## Data formats
 
@@ -78,43 +79,44 @@ irontools-decision-distiller generate expense|gl_coding|credit_limit|payment_hol
 irontools-decision-distiller train DATA --label COL [--rationale COL] [--weight COL] [--criterion gini|entropy]
                                    [--max-depth N] [--min-leaf N] [--class-weight balanced] [--prune cv|none|ALPHA]
                                    [--target-accuracy 0.95] --out model.json
-irontools-decision-distiller predict MODEL DATA [--threshold T] [--out FILE] [--json]
+irontools-decision-distiller predict MODEL DATA [--threshold T] [--out FILE] [--trace RUN.jsonl] [--json]
 irontools-decision-distiller explain MODEL --record '{"amount": 7200, ...}'
 irontools-decision-distiller evaluate DATA --label COL [--folds K] [--json]
 irontools-decision-distiller export MODEL --format python|json|rules|mermaid|policy [--out FILE]
 irontools-decision-distiller rules MODEL
 irontools-decision-distiller drift MODEL NEW_DATA [--json]
 irontools-decision-distiller audit DATA --label COL [--policy FILE] [--model MODEL] [--json]
-irontools-decision-distiller threshold MODEL DATA [--target-accuracy 0.95] [--json]
+irontools-decision-distiller threshold MODEL [DATA] [--target-accuracy 0.95] [--apply] [--json]
+irontools-decision-distiller mine DATA --label COL --rationale COL [--model MODEL] [--json]
 ```
 
 ## Phases
 
 ### Phase 1 — core model
-- [ ] CSV/JSONL loading, type inference (numeric incl. `$1,200`/`12%`, boolean, date, categorical), missing values
-- [ ] date-derived features (day of week, month, day, month-end, quarter-end, days to month end)
-- [ ] `Schema` encode/decode, serialisable
+- [x] CSV/JSONL loading, type inference (numeric incl. `$1,200`/`12%`, boolean, date, categorical), missing values
+- [x] date-derived features (day of week, month, day, month-end, quarter-end, days to month end)
+- [x] `Schema` encode/decode, serialisable
 
 ### Phase 2 — engines
-- [ ] CART: gini/entropy, numeric thresholds, categorical subset splits (optimal ordering for binary, exhaustive/greedy for multiclass), min samples split/leaf, max depth, class weights, sample weights, missing routing
-- [ ] cost-complexity pruning sequence and CV alpha selection (stratified k-fold)
-- [ ] confidence: Wilson lower bound, Laplace smoothing, ESCALATE_TO_HUMAN policy, coverage-accuracy curve, recommended threshold
-- [ ] evaluation: stratified CV, confusion matrix, per-class P/R/F1, impurity + permutation importance
-- [ ] exports: standalone Python (pure if/else incl. raw-value parsing), JSON, rules list, mermaid, Markdown policy
-- [ ] rationale mining (log-odds with informative prior) and missing-feature suggestions
-- [ ] drift (PSI per feature), inconsistency audit, policy parsing + violations + tree rule conflicts
-- [ ] four synthetic business datasets (expense approval, GL coding, credit limit, AP payment hold)
+- [x] CART: gini/entropy, numeric thresholds, categorical subset splits (optimal ordering for binary, exhaustive/greedy for multiclass), min samples split/leaf, max depth, class weights, sample weights, missing routing
+- [x] cost-complexity pruning sequence and CV alpha selection (stratified k-fold)
+- [x] confidence: Wilson lower bound, Laplace smoothing, ESCALATE_TO_HUMAN policy, coverage-accuracy curve, recommended threshold
+- [x] evaluation: stratified CV, confusion matrix, per-class P/R/F1, impurity + permutation importance
+- [x] exports: standalone Python (pure if/else incl. raw-value parsing), JSON, rules list, mermaid, Markdown policy
+- [x] rationale mining (log-odds with informative prior) and missing-feature suggestions
+- [x] drift (PSI per feature), inconsistency audit, policy parsing + violations + tree rule conflicts
+- [x] four synthetic business datasets (expense approval, GL coding, credit limit, AP payment hold)
 
 ### Phase 3 — CLI and outputs
-- [ ] all CLI commands with `--json` where useful
-- [ ] model JSON save/load round trip
+- [x] all CLI commands with `--json` where useful (plus `mine` and `predict --trace` IronTrace output)
+- [x] model JSON save/load round trip
 
 ### Phase 4 — tests, examples, docs
-- [ ] unit tests for every module (incl. hand-computed gini/Wilson/PSI/log-odds values)
-- [ ] exported Python module is executed in tests and must agree with the model on every row
-- [ ] end-to-end CLI tests via `python -m decision_distiller`
-- [ ] examples: generated datasets, explicit policy file, walkthrough script
-- [ ] README
+- [x] unit tests for every module (incl. hand-computed gini/Wilson/PSI/log-odds values)
+- [x] exported Python module is executed in tests and must agree with the model on every row
+- [x] end-to-end CLI tests via `python -m decision_distiller`
+- [x] examples: generated datasets, explicit policy file, walkthrough script
+- [x] README
 
 ## Test strategy
 
@@ -131,12 +133,12 @@ irontools-decision-distiller threshold MODEL DATA [--target-accuracy 0.95] [--js
 | Risk | Mitigation |
 |---|---|
 | Overfitting tiny histories | min-leaf defaults, CV-pruned alpha, Wilson lower bound punishes small leaves |
-| Unseen categories at prediction time | routed like missing values (to the heavier child) and confidence reduced via the leaf's n |
+| Unseen categories at prediction time | routed like missing values (to the child chosen for missing values during training: the purer side, ties to the heavier) and flagged in the explanation |
 | Date formats vary | ISO dates/datetimes plus `MM/DD/YYYY` and `DD.MM.YYYY`; otherwise the column stays categorical |
 | Exported code drifting from the model | the export is generated from the same tree and verified row-by-row in tests |
 
 ## Future work
 
-- Surrogate splits for missing values (currently: heavier-child routing).
+- Surrogate splits for missing values (currently: missing rows go to the purer child).
 - Cost-sensitive learning from an explicit misclassification cost matrix.
 - Monotonic constraints (e.g. approval probability must not increase with amount).

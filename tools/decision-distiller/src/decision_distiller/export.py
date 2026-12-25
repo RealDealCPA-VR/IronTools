@@ -228,7 +228,7 @@ def to_policy_markdown(model: DecisionModel, *, title: str | None = None) -> str
               ""]
     if th.get("target_accuracy") is not None:
         met = th.get("target_met")
-        lines.append(f"Target automated accuracy was {th['target_accuracy']:.0%}: "
+        lines.append(f"Target automated accuracy was {th['target_accuracy']:.1%}: "
                      + ("met." if met else "not reachable on this history; the threshold automates only the most reliable slice." if met is False else "n/a."))
         lines.append("")
     lines += ["## Rules", "", "Each rule is a path through the tree. *conf* is the Wilson lower bound of the share of "

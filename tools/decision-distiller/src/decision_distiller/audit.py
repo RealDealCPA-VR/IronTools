@@ -175,13 +175,40 @@ class InconsistencyGroup:
         return asdict(self)
 
 
-def find_inconsistencies(ds: Dataset, features: Sequence[str] | None = None, *,
+def _bin_edges(values: Sequence[float], bins: int) -> list[float]:
+    s = sorted(values)
+    return sorted({s[min(len(s) - 1, int(len(s) * k / bins))] for k in range(1, bins)}) if s else []
+
+
+def find_inconsistencies(ds: Dataset, features: Sequence[str] | None = None, *, bin_numeric: int | None = None,
                          max_ids: int = 10) -> dict[str, Any]:
-    """Groups of rows with identical feature values but different decisions."""
-    feats = list(features) if features else [f.name for f in ds.schema.features]
+    """Groups of rows with identical feature values but different decisions.
+
+    *features* restricts the comparison to some features; *bin_numeric* compares numeric
+    features by quantile bin instead of exact value ("similar" rather than identical cases).
+    """
+    known = [f.name for f in ds.schema.features]
+    feats = list(features) if features else known
+    unknown = [f for f in feats if f not in known]
+    if unknown:
+        raise ValueError(f"unknown feature(s) {', '.join(unknown)}; available: {', '.join(known)}")
+    kinds = {f.name: f.kind for f in ds.schema.features}
+    edges: dict[str, list[float]] = {}
+    if bin_numeric:
+        for f in feats:
+            if kinds[f] == "numeric":
+                edges[f] = _bin_edges([x[f] for x in ds.X if x.get(f) is not None], bin_numeric)
+
+    def keyval(f: str, v: Any) -> Any:
+        if v is None:
+            return None
+        if f in edges:
+            return f"bin{sum(1 for e in edges[f] if v > e)}"
+        return _norm(v)
+
     groups: dict[tuple, list[int]] = {}
     for i, x in enumerate(ds.X):
-        key = tuple(_norm(x.get(f)) if x.get(f) is not None else None for f in feats)
+        key = tuple(keyval(f, x.get(f)) for f in feats)
         groups.setdefault(key, []).append(i)
     out = []
     affected = 0
@@ -201,7 +228,7 @@ def find_inconsistencies(ds: Dataset, features: Sequence[str] | None = None, *,
                                       1 - decs[maj] / len(idx)))
     out.sort(key=lambda g: (-sum(g.decisions.values()), -g.minority_share))
     duplicated = sum(len(v) for v in groups.values() if len(v) > 1)
-    return {"features": feats, "rows": len(ds), "rows_in_duplicate_groups": duplicated,
+    return {"features": feats, "bin_numeric": bin_numeric, "rows": len(ds), "rows_in_duplicate_groups": duplicated,
             "inconsistent_groups": len(out), "rows_affected": affected,
             "inconsistency_rate": affected / len(ds) if len(ds) else 0.0,
             "groups": [g.to_dict() for g in out]}
@@ -283,11 +310,15 @@ def check_policy(rules: Sequence[PolicyRule], ds: Dataset, model: DecisionModel 
         elif rc.history_agreement is not None and rc.history_agreement < 0.9:
             top = max(rc.disagree_history, key=lambda k: rc.disagree_history[k]) if rc.disagree_history else "?"
             findings.append({"severity": "warning" if rc.history_agreement >= 0.6 else "error", "rule": rc.name,
+                             "cases": rc.matched,
                              "message": f"history agrees in only {rc.history_agreement:.0%} of {rc.matched} matching "
                                         f"cases; most often decided '{top}' instead",
                              "examples": rc.examples})
     for (a, b), n in sorted(overlaps.items(), key=lambda kv: -kv[1]):
         findings.append({"severity": "warning", "rule": f"{a} / {b}",
+                         "cases": n,
                          "message": f"rules prescribe different decisions and both match {n} historical case(s)"})
+    rank = {"error": 0, "warning": 1, "info": 2}
+    findings.sort(key=lambda f: (rank[f["severity"]], -f.get("cases", 0)))
     return {"rules": [rc.to_dict() for rc in checks], "conflicts_between_rules":
             [{"rules": [a, b], "cases": n} for (a, b), n in overlaps.items()], "findings": findings}

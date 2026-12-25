@@ -1,0 +1,1201 @@
+report_id,submitted,employee_level,department,category,amount,has_receipt,vendor_status,days_since_trip,international,decision,rationale
+EXP-10000,2025-03-01,staff,engineering,entertainment,$245.37,yes,new,11,true,require_approval,staff entertainment requires approval
+EXP-10001,2025-01-20,staff,engineering,travel,$777.43,yes,preferred,30,false,approve,"ok, receipt attached"
+EXP-10002,2025-04-18,manager,engineering,training,$594.82,yes,approved,38,false,approve,policy compliant
+EXP-10003,2025-09-30,staff,engineering,training,$663.54,yes,preferred,36,true,approve,within policy
+EXP-10004,2025-02-19,staff,marketing,training,$785.26,yes,approved,49,false,approve,"ok, receipt attached"
+EXP-10005,2025-08-13,staff,finance,travel,$596.78,yes,preferred,15,false,approve,within policy
+EXP-10006,2025-01-15,staff,marketing,software,$315.68,yes,approved,15,false,approve,"ok, receipt attached"
+EXP-10007,2026-05-09,staff,finance,equipment,"$2,421.81",yes,approved,34,false,approve,standard expense within limits
+EXP-10008,2026-04-24,director,operations,entertainment,$194.44,yes,approved,4,false,approve,standard expense within limits
+EXP-10009,2025-03-22,manager,operations,meals,$176.47,yes,approved,2,false,approve,"ok, receipt attached"
+EXP-10010,2026-01-04,staff,sales,software,$517.35,yes,preferred,13,false,approve,policy compliant
+EXP-10011,2026-01-18,manager,marketing,entertainment,$69.98,yes,new,12,false,approve,within policy
+EXP-10012,2026-06-18,staff,finance,software,"$2,211.88",yes,new,32,false,approve,standard expense within limits
+EXP-10013,2025-08-31,vp,engineering,training,"$2,769.29",yes,preferred,3,true,approve,policy compliant
+EXP-10014,2026-04-29,staff,engineering,meals,$79.28,yes,preferred,23,false,approve,within policy
+EXP-10015,2025-12-12,director,engineering,travel,$170.59,yes,approved,9,false,approve,policy compliant
+EXP-10016,2025-10-20,staff,marketing,equipment,"$1,124.52",yes,preferred,2,false,approve,within policy
+EXP-10017,2025-06-18,vp,sales,equipment,$213.03,yes,new,63,false,approve,within policy
+EXP-10018,2025-11-16,staff,engineering,equipment,"$11,442.70",yes,new,97,false,reject,submitted after the 90 day deadline
+EXP-10019,2025-02-23,vp,sales,training,"$1,187.93",yes,preferred,26,true,approve,standard expense within limits
+EXP-10020,2025-10-06,staff,engineering,equipment,$472.36,yes,preferred,14,false,approve,"ok, receipt attached"
+EXP-10021,2025-10-31,manager,finance,travel,"$3,630.29",no,preferred,1,false,reject,missing receipt for amount over $75
+EXP-10022,2026-03-17,director,operations,software,"$1,325.09",yes,approved,14,false,approve,"ok, receipt attached"
+EXP-10023,2026-06-23,director,marketing,meals,$67.84,yes,preferred,17,true,approve,standard expense within limits
+EXP-10024,2025-03-13,staff,engineering,software,$286.44,yes,preferred,89,false,approve,"ok, receipt attached"
+EXP-10025,2025-02-09,staff,engineering,training,"$2,955.84",yes,approved,2,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10026,2025-04-20,staff,engineering,meals,$81.98,yes,preferred,9,false,approve,"ok, receipt attached"
+EXP-10027,2026-03-05,staff,finance,software,$217.01,yes,new,76,false,approve,within policy
+EXP-10028,2025-01-24,director,engineering,training,$253.68,yes,approved,36,true,approve,standard expense within limits
+EXP-10029,2026-02-10,director,marketing,equipment,$446.32,yes,new,15,false,approve,"ok, receipt attached"
+EXP-10030,2025-01-03,manager,sales,entertainment,$650.56,yes,preferred,29,false,approve,standard expense within limits
+EXP-10031,2026-04-18,staff,operations,training,"$1,049.13",yes,approved,12,false,approve,standard expense within limits
+EXP-10032,2025-03-08,director,engineering,travel,$160.91,yes,preferred,1,false,approve,standard expense within limits
+EXP-10033,2025-05-30,vp,finance,equipment,"$1,524.10",no,preferred,39,false,reject,receipt required above 75 dollars
+EXP-10034,2025-10-19,staff,sales,entertainment,$263.63,yes,preferred,17,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10035,2025-01-13,staff,operations,travel,"$3,022.79",yes,preferred,57,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10036,2026-03-10,staff,engineering,travel,"$7,277.48",yes,new,11,false,require_approval,large spend with a new vendor needs finance review
+EXP-10037,2025-01-24,director,engineering,training,$253.68,yes,approved,36,true,reject,"same receipt submitted twice, duplicate"
+EXP-10038,2025-10-09,staff,operations,meals,$53.74,yes,preferred,17,false,approve,"ok, receipt attached"
+EXP-10039,2026-03-10,director,finance,entertainment,$937.07,yes,preferred,54,false,approve,policy compliant
+EXP-10040,2026-01-18,staff,engineering,software,"$4,536.75",yes,approved,17,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10041,2026-05-30,staff,finance,entertainment,$95.93,no,approved,2,false,reject,receipt required above 75 dollars
+EXP-10042,2025-09-08,staff,sales,equipment,"$1,528.19",yes,approved,51,false,approve,standard expense within limits
+EXP-10043,2025-10-15,vp,engineering,equipment,"$1,289.35",yes,approved,41,false,approve,policy compliant
+EXP-10044,2026-06-06,manager,marketing,travel,$902.57,no,approved,18,false,reject,receipt required above 75 dollars
+EXP-10045,2025-03-21,staff,finance,travel,$734.71,yes,preferred,28,false,approve,"ok, receipt attached"
+EXP-10046,2025-09-26,director,engineering,meals,$112.96,yes,approved,2,false,approve,policy compliant
+EXP-10047,2025-04-07,staff,operations,training,$678.40,yes,new,6,false,approve,"ok, receipt attached"
+EXP-10048,2026-01-18,staff,engineering,software,"$4,536.75",yes,approved,17,false,reject,"same receipt submitted twice, duplicate"
+EXP-10049,2025-04-02,manager,finance,equipment,$936.32,yes,preferred,2,false,approve,standard expense within limits
+EXP-10050,2026-06-13,director,sales,meals,$48.50,yes,new,59,false,approve,"ok, receipt attached"
+EXP-10051,2026-03-29,staff,engineering,meals,$51.04,yes,new,144,false,reject,late submission beyond 90 days
+EXP-10052,2025-10-06,staff,finance,software,"$1,738.08",yes,approved,28,false,approve,"ok, receipt attached"
+EXP-10053,2025-11-24,staff,sales,meals,$76.79,yes,preferred,50,false,approve,policy compliant
+EXP-10054,2025-01-29,staff,marketing,entertainment,"$1,207.43",yes,approved,4,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10055,2025-09-02,staff,operations,entertainment,$150.97,yes,new,30,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10056,2025-11-16,staff,engineering,equipment,"$11,442.70",yes,new,97,false,reject,"too late, deadline is 90 days"
+EXP-10057,2026-04-15,manager,marketing,training,"$2,674.72",yes,approved,21,true,approve,policy compliant
+EXP-10058,2026-05-07,staff,engineering,equipment,$550.40,yes,preferred,9,true,approve,"ok, receipt attached"
+EXP-10059,2025-03-22,director,finance,equipment,"$2,385.20",yes,approved,3,false,approve,"ok, receipt attached"
+EXP-10060,2025-08-31,vp,engineering,training,"$2,769.29",yes,preferred,3,true,reject,"same receipt submitted twice, duplicate"
+EXP-10061,2026-05-29,director,finance,training,"$1,346.27",yes,new,23,false,approve,"ok, receipt attached"
+EXP-10062,2025-02-18,vp,marketing,software,"$2,238.71",yes,preferred,105,false,reject,"too late, deadline is 90 days"
+EXP-10063,2025-08-02,staff,marketing,entertainment,$191.21,yes,preferred,53,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10064,2026-05-31,director,operations,travel,$566.23,no,preferred,10,false,reject,no receipt attached
+EXP-10065,2026-02-03,staff,marketing,software,$501.94,yes,approved,24,false,approve,within policy
+EXP-10066,2025-05-05,staff,sales,entertainment,$208.51,yes,approved,4,true,require_approval,staff entertainment requires approval
+EXP-10067,2026-05-11,staff,operations,entertainment,$74.48,yes,preferred,27,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10068,2025-12-08,staff,operations,training,$666.98,yes,new,12,true,approve,policy compliant
+EXP-10069,2025-08-30,staff,finance,equipment,"$1,199.34",no,approved,63,true,reject,missing receipt for amount over $75
+EXP-10070,2026-03-15,manager,engineering,travel,$742.32,yes,preferred,15,false,approve,within policy
+EXP-10071,2026-06-23,director,marketing,meals,$67.84,yes,preferred,17,true,reject,possible duplicate submission
+EXP-10072,2026-01-22,director,finance,equipment,"$1,558.88",yes,approved,10,true,approve,policy compliant
+EXP-10073,2026-03-09,vp,finance,entertainment,$363.53,yes,preferred,7,false,approve,policy compliant
+EXP-10074,2025-09-07,staff,sales,training,$558.81,yes,preferred,5,false,approve,policy compliant
+EXP-10075,2025-05-24,director,operations,software,$853.01,no,new,10,false,reject,receipt required above 75 dollars
+EXP-10076,2025-12-09,director,finance,meals,$29.35,yes,preferred,0,false,approve,standard expense within limits
+EXP-10077,2025-10-21,manager,marketing,software,$553.97,no,preferred,6,true,reject,missing receipt for amount over $75
+EXP-10078,2025-10-14,staff,operations,equipment,"$2,176.46",no,approved,3,false,reject,missing receipt for amount over $75
+EXP-10079,2026-05-30,staff,operations,training,"$6,482.81",yes,approved,48,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10080,2025-08-10,manager,engineering,equipment,$643.65,yes,preferred,11,false,approve,standard expense within limits
+EXP-10081,2025-09-06,director,finance,training,"$2,606.83",yes,preferred,58,false,approve,within policy
+EXP-10082,2025-12-23,staff,finance,travel,"$4,452.23",yes,new,7,false,require_approval,above staff spending limit of 2500
+EXP-10083,2026-03-24,staff,sales,travel,$136.44,yes,preferred,9,false,approve,within policy
+EXP-10084,2025-12-13,director,engineering,entertainment,$340.58,yes,approved,10,false,reject,manager discretion
+EXP-10085,2025-08-16,staff,engineering,equipment,"$1,747.21",yes,approved,0,false,require_approval,approved by exception
+EXP-10086,2025-12-12,staff,sales,software,$483.31,yes,preferred,4,false,approve,"ok, receipt attached"
+EXP-10087,2025-07-12,vp,finance,meals,$265.84,yes,approved,13,false,approve,standard expense within limits
+EXP-10088,2025-04-18,manager,finance,travel,"$1,552.82",yes,preferred,10,false,approve,standard expense within limits
+EXP-10089,2026-06-15,vp,finance,software,$878.92,yes,preferred,11,true,approve,"ok, receipt attached"
+EXP-10090,2025-01-09,staff,engineering,equipment,"$13,694.48",yes,preferred,58,false,require_approval,above staff spending limit of 2500
+EXP-10091,2026-06-09,staff,marketing,travel,$396.40,yes,preferred,5,false,approve,within policy
+EXP-10092,2025-05-03,staff,marketing,entertainment,$250.66,yes,preferred,28,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10093,2026-05-13,staff,operations,software,$623.75,yes,preferred,31,false,require_approval,judgment call
+EXP-10094,2025-08-09,manager,operations,entertainment,$111.72,yes,approved,6,false,approve,standard expense within limits
+EXP-10095,2025-08-10,staff,finance,travel,$830.49,yes,new,23,false,approve,"ok, receipt attached"
+EXP-10096,2026-05-19,manager,sales,equipment,"$15,831.82",yes,approved,15,false,approve,within policy
+EXP-10097,2025-12-22,staff,sales,travel,$236.21,yes,preferred,148,false,reject,late submission beyond 90 days
+EXP-10098,2025-07-15,manager,operations,entertainment,$241.98,yes,new,9,true,approve,within policy
+EXP-10099,2025-07-27,staff,finance,travel,"$8,772.77",yes,approved,42,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10100,2025-10-20,staff,operations,meals,$107.71,yes,preferred,18,false,approve,policy compliant
+EXP-10101,2025-05-31,staff,marketing,meals,$70.30,yes,new,19,false,approve,"ok, receipt attached"
+EXP-10102,2025-04-16,director,finance,entertainment,$237.13,yes,preferred,19,false,approve,within policy
+EXP-10103,2026-02-01,director,sales,entertainment,$110.01,yes,new,3,false,approve,within policy
+EXP-10104,2025-02-08,vp,engineering,training,"$1,047.21",yes,preferred,19,false,approve,standard expense within limits
+EXP-10105,2025-04-14,manager,operations,entertainment,$201.61,yes,preferred,83,false,approve,"ok, receipt attached"
+EXP-10106,2026-05-19,staff,finance,entertainment,$209.14,yes,preferred,7,false,require_approval,staff entertainment requires approval
+EXP-10107,2025-06-08,staff,finance,travel,$739.12,yes,preferred,13,true,approve,"ok, receipt attached"
+EXP-10108,2026-05-14,staff,marketing,travel,$896.22,yes,new,6,false,approve,"ok, receipt attached"
+EXP-10109,2025-08-13,director,sales,training,"$5,938.55",yes,preferred,46,false,approve,"ok, receipt attached"
+EXP-10110,2026-05-23,director,sales,equipment,"$1,549.07",yes,approved,5,false,approve,"ok, receipt attached"
+EXP-10111,2025-06-30,staff,engineering,entertainment,$232.70,yes,new,24,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10112,2025-06-03,director,finance,entertainment,$262.70,yes,preferred,6,false,approve,"ok, receipt attached"
+EXP-10113,2025-05-09,director,operations,travel,"$1,389.64",yes,preferred,7,false,approve,policy compliant
+EXP-10114,2026-01-04,staff,engineering,entertainment,$684.50,yes,preferred,32,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10115,2025-08-23,manager,finance,equipment,"$2,195.24",yes,preferred,26,false,approve,within policy
+EXP-10116,2025-02-14,vp,engineering,entertainment,$178.48,yes,preferred,18,false,approve,"ok, receipt attached"
+EXP-10117,2025-01-09,staff,engineering,travel,"$1,704.51",yes,new,8,true,require_approval,approved by exception
+EXP-10118,2025-01-31,manager,engineering,training,"$1,556.43",yes,approved,4,false,approve,standard expense within limits
+EXP-10119,2026-03-28,staff,finance,travel,"$1,284.78",yes,preferred,15,false,approve,policy compliant
+EXP-10120,2026-02-27,director,finance,equipment,$525.92,yes,preferred,14,false,approve,policy compliant
+EXP-10121,2025-08-06,vp,sales,training,"$1,010.69",no,approved,13,false,reject,receipt required above 75 dollars
+EXP-10122,2025-01-18,staff,engineering,equipment,"$2,768.90",no,approved,72,true,reject,receipt required above 75 dollars
+EXP-10123,2026-04-26,staff,engineering,software,$412.61,yes,preferred,19,false,approve,policy compliant
+EXP-10124,2026-06-06,staff,engineering,travel,$597.33,yes,new,1,false,approve,standard expense within limits
+EXP-10125,2026-03-05,staff,finance,entertainment,$450.67,yes,preferred,0,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10126,2025-06-10,staff,finance,training,$723.08,yes,preferred,0,false,approve,policy compliant
+EXP-10127,2025-03-15,staff,marketing,entertainment,$838.38,yes,approved,2,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10128,2026-05-17,vp,marketing,software,$450.90,yes,approved,47,false,approve,policy compliant
+EXP-10129,2026-01-06,manager,operations,travel,$167.35,yes,preferred,32,false,approve,"ok, receipt attached"
+EXP-10130,2025-10-19,director,sales,meals,$55.00,yes,preferred,49,false,approve,standard expense within limits
+EXP-10131,2026-01-12,staff,marketing,software,"$1,509.70",no,approved,28,false,reject,no receipt attached
+EXP-10132,2025-01-16,director,sales,entertainment,$384.41,no,preferred,68,false,require_approval,manager discretion
+EXP-10133,2025-01-17,staff,engineering,software,"$2,356.56",no,preferred,34,true,require_approval,approved by exception
+EXP-10134,2026-01-04,vp,engineering,software,"$4,850.70",no,approved,54,true,reject,receipt required above 75 dollars
+EXP-10135,2026-05-09,manager,marketing,travel,$721.62,yes,new,28,false,approve,policy compliant
+EXP-10136,2025-06-11,vp,operations,travel,$386.52,yes,preferred,1,true,approve,policy compliant
+EXP-10137,2025-12-25,director,marketing,training,"$1,320.28",yes,preferred,31,false,approve,policy compliant
+EXP-10138,2025-03-28,staff,marketing,meals,$295.20,yes,preferred,25,false,approve,policy compliant
+EXP-10139,2025-07-04,manager,engineering,travel,$894.02,yes,approved,15,false,approve,within policy
+EXP-10140,2025-08-28,manager,marketing,software,$287.37,yes,preferred,4,true,approve,within policy
+EXP-10141,2025-05-27,staff,engineering,equipment,$614.40,yes,preferred,10,false,approve,standard expense within limits
+EXP-10142,2025-10-15,staff,finance,software,"$1,053.42",yes,approved,14,false,approve,"ok, receipt attached"
+EXP-10143,2026-05-30,staff,engineering,travel,"$1,279.91",yes,preferred,40,false,approve,"ok, receipt attached"
+EXP-10144,2025-03-29,staff,engineering,travel,$726.47,yes,preferred,22,false,approve,policy compliant
+EXP-10145,2026-05-03,staff,sales,equipment,"$2,173.10",yes,approved,7,false,approve,within policy
+EXP-10146,2025-03-08,manager,finance,travel,"$7,262.52",no,preferred,30,false,reject,missing receipt for amount over $75
+EXP-10147,2026-06-20,manager,operations,travel,$383.22,yes,preferred,2,true,approve,within policy
+EXP-10148,2026-02-04,staff,engineering,meals,$48.71,yes,new,17,false,approve,within policy
+EXP-10149,2025-04-13,staff,engineering,entertainment,$111.82,yes,approved,53,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10150,2025-09-07,staff,sales,meals,$42.13,yes,approved,24,false,approve,within policy
+EXP-10151,2026-02-18,staff,operations,entertainment,$322.55,yes,approved,21,false,require_approval,staff entertainment requires approval
+EXP-10152,2026-02-23,staff,sales,training,"$4,168.33",yes,new,34,false,require_approval,above staff spending limit of 2500
+EXP-10153,2026-06-05,staff,sales,training,$790.74,no,approved,88,false,reject,receipt required above 75 dollars
+EXP-10154,2026-05-24,director,operations,equipment,"$1,702.24",yes,new,29,true,approve,policy compliant
+EXP-10155,2026-03-16,staff,operations,meals,$97.61,yes,approved,7,false,approve,within policy
+EXP-10156,2026-01-09,manager,marketing,software,$831.88,yes,preferred,10,false,approve,policy compliant
+EXP-10157,2025-08-12,staff,operations,equipment,"$9,502.71",yes,preferred,4,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10158,2025-08-13,staff,finance,travel,$596.78,yes,preferred,15,false,reject,possible duplicate submission
+EXP-10159,2025-03-25,staff,engineering,travel,$756.20,yes,preferred,17,true,approve,standard expense within limits
+EXP-10160,2025-09-09,staff,sales,equipment,"$3,350.40",yes,approved,53,false,require_approval,above staff spending limit of 2500
+EXP-10161,2025-11-20,staff,operations,entertainment,$456.12,yes,new,5,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10162,2025-08-17,manager,finance,training,$949.86,yes,new,60,false,approve,standard expense within limits
+EXP-10163,2025-09-09,staff,finance,entertainment,$77.78,yes,new,0,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10164,2025-09-27,staff,engineering,training,$173.03,yes,preferred,40,false,approve,within policy
+EXP-10165,2026-04-30,manager,operations,entertainment,$245.88,no,approved,62,false,reject,receipt required above 75 dollars
+EXP-10166,2025-03-08,staff,sales,training,$360.88,yes,preferred,7,false,approve,"ok, receipt attached"
+EXP-10167,2025-07-18,staff,operations,equipment,"$2,637.97",yes,new,24,false,require_approval,above staff spending limit of 2500
+EXP-10168,2025-06-01,staff,sales,software,$745.25,yes,preferred,6,false,approve,"ok, receipt attached"
+EXP-10169,2025-08-30,staff,engineering,software,"$4,053.19",yes,approved,10,false,require_approval,above staff spending limit of 2500
+EXP-10170,2025-08-30,staff,engineering,software,"$4,053.19",yes,approved,10,false,reject,"same receipt submitted twice, duplicate"
+EXP-10171,2025-04-09,staff,marketing,software,$262.21,yes,preferred,47,false,require_approval,approved by exception
+EXP-10172,2025-06-27,staff,marketing,entertainment,$297.02,no,new,23,false,reject,missing receipt for amount over $75
+EXP-10173,2025-02-11,director,sales,equipment,"$1,339.89",yes,approved,21,true,approve,standard expense within limits
+EXP-10174,2025-06-20,director,finance,training,$216.58,yes,approved,25,false,approve,"ok, receipt attached"
+EXP-10175,2026-01-31,director,marketing,training,$454.62,yes,approved,23,false,approve,within policy
+EXP-10176,2026-03-23,staff,operations,entertainment,$355.21,yes,preferred,24,false,require_approval,staff entertainment requires approval
+EXP-10177,2026-03-26,vp,operations,training,$515.93,yes,preferred,3,false,approve,policy compliant
+EXP-10178,2026-02-21,manager,sales,meals,$254.27,yes,preferred,8,false,approve,within policy
+EXP-10179,2025-11-01,manager,marketing,meals,$33.64,yes,preferred,24,false,approve,standard expense within limits
+EXP-10180,2026-05-21,staff,finance,training,"$1,708.74",yes,preferred,18,false,approve,policy compliant
+EXP-10181,2026-01-31,staff,sales,travel,$375.70,yes,approved,22,false,approve,"ok, receipt attached"
+EXP-10182,2025-11-21,vp,engineering,equipment,$263.32,no,preferred,4,false,reject,missing receipt for amount over $75
+EXP-10183,2025-05-23,director,sales,training,"$1,468.08",yes,approved,9,false,approve,"ok, receipt attached"
+EXP-10184,2025-04-02,vp,finance,equipment,"$1,873.68",yes,preferred,9,false,require_approval,approved by exception
+EXP-10185,2025-01-04,manager,marketing,training,"$1,412.14",yes,preferred,26,false,reject,manager discretion
+EXP-10186,2026-03-31,staff,finance,entertainment,$292.02,yes,approved,17,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10187,2026-01-08,staff,finance,training,$451.83,no,approved,40,false,reject,no receipt attached
+EXP-10188,2025-11-02,manager,sales,equipment,$440.50,yes,approved,10,false,approve,standard expense within limits
+EXP-10189,2025-05-27,staff,engineering,equipment,$614.40,yes,preferred,10,false,reject,"same receipt submitted twice, duplicate"
+EXP-10190,2025-06-12,director,sales,training,$611.44,yes,preferred,47,true,approve,standard expense within limits
+EXP-10191,2025-01-09,staff,marketing,equipment,$194.39,yes,preferred,42,false,approve,policy compliant
+EXP-10192,2025-06-05,manager,marketing,meals,$108.20,yes,preferred,19,true,approve,policy compliant
+EXP-10193,2025-08-07,vp,engineering,training,"$3,832.85",yes,preferred,1,true,approve,standard expense within limits
+EXP-10194,2025-06-29,manager,finance,entertainment,$103.90,yes,preferred,75,false,approve,standard expense within limits
+EXP-10195,2026-01-15,staff,marketing,entertainment,$303.77,yes,approved,11,false,reject,judgment call
+EXP-10196,2025-03-02,manager,engineering,software,$311.25,yes,preferred,5,false,approve,"ok, receipt attached"
+EXP-10197,2025-02-05,staff,operations,entertainment,"$1,166.40",yes,preferred,2,false,require_approval,staff entertainment requires approval
+EXP-10198,2025-09-28,vp,finance,entertainment,$181.56,no,preferred,4,true,reject,receipt required above 75 dollars
+EXP-10199,2025-01-27,vp,operations,meals,$22.45,yes,approved,2,false,approve,"ok, receipt attached"
+EXP-10200,2025-02-21,staff,operations,training,"$2,349.14",yes,preferred,52,true,approve,policy compliant
+EXP-10201,2025-05-14,staff,sales,travel,"$1,859.66",yes,approved,9,true,approve,standard expense within limits
+EXP-10202,2025-02-17,staff,marketing,meals,$78.25,yes,approved,22,false,approve,standard expense within limits
+EXP-10203,2025-03-21,staff,sales,entertainment,$172.64,no,new,3,false,require_approval,judgment call
+EXP-10204,2025-02-08,staff,operations,equipment,"$2,813.79",yes,preferred,0,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10205,2025-02-24,staff,finance,entertainment,"$1,331.03",yes,preferred,3,false,require_approval,staff entertainment requires approval
+EXP-10206,2025-06-21,staff,finance,software,"$1,075.05",yes,preferred,52,false,approve,"ok, receipt attached"
+EXP-10207,2026-03-25,staff,sales,equipment,"$1,423.53",yes,approved,0,true,approve,standard expense within limits
+EXP-10208,2026-04-05,vp,engineering,equipment,"$6,746.63",yes,preferred,15,false,approve,policy compliant
+EXP-10209,2025-03-16,manager,marketing,software,$191.66,yes,preferred,38,false,approve,standard expense within limits
+EXP-10210,2026-04-14,manager,sales,meals,$20.78,yes,preferred,13,false,approve,within policy
+EXP-10211,2025-05-07,manager,sales,training,$710.62,yes,preferred,11,true,approve,policy compliant
+EXP-10212,2025-08-31,director,operations,equipment,"$9,098.00",yes,preferred,8,false,approve,policy compliant
+EXP-10213,2025-12-24,staff,sales,travel,$816.26,yes,preferred,14,false,approve,policy compliant
+EXP-10214,2025-08-23,staff,engineering,software,"$1,313.93",yes,approved,4,false,approve,"ok, receipt attached"
+EXP-10215,2026-05-28,vp,marketing,equipment,$853.70,yes,new,3,false,approve,standard expense within limits
+EXP-10216,2025-06-12,director,finance,equipment,"$2,066.60",yes,approved,39,false,reject,manager discretion
+EXP-10217,2025-08-31,director,operations,equipment,"$9,098.00",yes,preferred,8,false,reject,duplicate of an earlier claim
+EXP-10218,2025-12-02,director,operations,software,"$1,122.92",no,preferred,17,false,reject,no receipt attached
+EXP-10219,2026-06-14,staff,sales,travel,$771.37,yes,preferred,31,false,approve,policy compliant
+EXP-10220,2026-04-25,manager,sales,software,"$1,523.49",yes,preferred,0,false,reject,approved by exception
+EXP-10221,2025-09-06,staff,finance,meals,$118.86,no,preferred,1,false,reject,receipt required above 75 dollars
+EXP-10222,2026-04-14,staff,sales,training,$588.96,no,approved,59,false,reject,receipt required above 75 dollars
+EXP-10223,2025-08-17,manager,finance,training,$949.86,yes,new,60,false,reject,duplicate of an earlier claim
+EXP-10224,2025-12-08,director,sales,travel,$940.77,yes,approved,51,false,approve,policy compliant
+EXP-10225,2025-04-04,manager,finance,entertainment,$583.69,yes,approved,9,false,approve,standard expense within limits
+EXP-10226,2025-07-07,manager,sales,meals,$93.01,yes,preferred,26,false,approve,within policy
+EXP-10227,2025-02-21,vp,marketing,entertainment,$691.03,yes,approved,52,false,approve,"ok, receipt attached"
+EXP-10228,2025-09-25,staff,marketing,equipment,"$3,469.12",yes,approved,37,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10229,2025-08-18,director,operations,training,"$1,721.13",yes,preferred,18,true,require_approval,judgment call
+EXP-10230,2025-04-22,staff,operations,training,$847.99,yes,preferred,20,false,approve,standard expense within limits
+EXP-10231,2025-11-07,staff,marketing,training,"$2,755.28",yes,new,25,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10232,2025-03-22,director,operations,entertainment,$309.97,yes,new,7,false,approve,policy compliant
+EXP-10233,2025-04-15,vp,sales,training,$224.64,yes,approved,15,false,approve,within policy
+EXP-10234,2026-05-03,director,marketing,meals,$48.52,yes,preferred,6,false,approve,policy compliant
+EXP-10235,2025-04-02,staff,operations,meals,$46.16,yes,preferred,13,false,require_approval,judgment call
+EXP-10236,2026-05-29,staff,operations,training,$331.76,yes,preferred,49,false,approve,standard expense within limits
+EXP-10237,2025-12-19,staff,engineering,entertainment,"$1,024.67",yes,new,65,false,require_approval,staff entertainment requires approval
+EXP-10238,2025-06-23,manager,sales,entertainment,$196.62,yes,approved,10,false,approve,within policy
+EXP-10239,2025-03-30,vp,engineering,meals,$184.19,yes,approved,12,false,approve,standard expense within limits
+EXP-10240,2025-11-03,director,finance,software,$990.03,yes,approved,14,false,approve,standard expense within limits
+EXP-10241,2026-06-12,staff,sales,meals,$63.93,yes,preferred,1,false,approve,policy compliant
+EXP-10242,2025-12-17,staff,finance,training,"$1,504.72",yes,approved,58,false,approve,within policy
+EXP-10243,2026-05-19,staff,operations,entertainment,"$1,403.44",yes,preferred,14,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10244,2026-01-10,director,finance,training,$188.40,yes,new,12,false,approve,standard expense within limits
+EXP-10245,2025-02-22,manager,finance,travel,"$1,833.29",yes,preferred,19,false,approve,standard expense within limits
+EXP-10246,2026-02-19,director,operations,travel,$476.42,yes,new,12,true,approve,within policy
+EXP-10247,2025-10-17,staff,engineering,travel,$357.42,yes,approved,20,false,approve,"ok, receipt attached"
+EXP-10248,2025-08-03,vp,operations,equipment,"$1,000.97",yes,approved,20,false,reject,judgment call
+EXP-10249,2025-01-12,director,marketing,equipment,"$5,185.68",yes,approved,10,false,approve,"ok, receipt attached"
+EXP-10250,2026-04-03,staff,engineering,equipment,"$3,706.33",yes,approved,0,false,require_approval,above staff spending limit of 2500
+EXP-10251,2025-03-08,staff,operations,training,"$1,465.62",yes,approved,25,false,approve,policy compliant
+EXP-10252,2025-12-23,staff,finance,travel,"$4,452.23",yes,new,7,false,reject,possible duplicate submission
+EXP-10253,2026-05-21,staff,sales,software,"$1,700.14",yes,preferred,1,true,approve,"ok, receipt attached"
+EXP-10254,2025-04-29,manager,engineering,equipment,"$1,550.79",yes,preferred,4,false,approve,within policy
+EXP-10255,2025-10-28,staff,sales,travel,"$2,641.74",yes,approved,2,false,require_approval,above staff spending limit of 2500
+EXP-10256,2025-01-12,staff,finance,travel,"$1,556.30",yes,new,12,false,approve,standard expense within limits
+EXP-10257,2025-07-05,manager,operations,equipment,"$1,100.95",yes,approved,19,false,approve,policy compliant
+EXP-10258,2025-06-13,staff,operations,entertainment,$789.26,yes,preferred,19,false,require_approval,staff entertainment requires approval
+EXP-10259,2025-04-22,vp,sales,software,$311.12,yes,preferred,6,false,approve,policy compliant
+EXP-10260,2025-05-19,director,finance,meals,$50.62,yes,preferred,24,false,approve,within policy
+EXP-10261,2025-04-08,staff,sales,meals,$45.53,yes,preferred,8,false,approve,within policy
+EXP-10262,2025-07-03,manager,marketing,training,"$1,159.35",yes,preferred,1,false,approve,standard expense within limits
+EXP-10263,2026-04-30,staff,engineering,equipment,$432.84,yes,preferred,17,true,approve,policy compliant
+EXP-10264,2026-03-07,director,sales,equipment,"$2,663.63",yes,preferred,59,false,approve,policy compliant
+EXP-10265,2025-08-03,staff,marketing,travel,"$1,683.86",yes,preferred,14,true,approve,policy compliant
+EXP-10266,2025-10-24,staff,sales,software,"$2,699.12",yes,new,18,false,require_approval,above staff spending limit of 2500
+EXP-10267,2026-05-31,manager,sales,training,$510.82,yes,new,39,false,approve,standard expense within limits
+EXP-10268,2026-03-05,staff,marketing,travel,"$1,140.29",yes,new,24,false,approve,standard expense within limits
+EXP-10269,2025-07-17,manager,engineering,travel,$210.05,yes,preferred,17,false,approve,standard expense within limits
+EXP-10270,2025-04-27,manager,sales,software,"$2,373.72",yes,preferred,1,false,approve,policy compliant
+EXP-10271,2025-06-24,staff,operations,training,$899.60,yes,new,4,false,approve,"ok, receipt attached"
+EXP-10272,2025-04-19,staff,engineering,entertainment,$505.49,yes,approved,26,false,require_approval,staff entertainment requires approval
+EXP-10273,2025-11-27,manager,operations,equipment,"$2,882.00",yes,new,18,false,approve,within policy
+EXP-10274,2025-05-23,manager,sales,meals,$73.42,no,preferred,128,false,reject,"too late, deadline is 90 days"
+EXP-10275,2025-10-09,vp,sales,training,$542.48,yes,preferred,23,true,approve,"ok, receipt attached"
+EXP-10276,2026-06-22,staff,operations,equipment,$381.11,yes,preferred,55,false,approve,policy compliant
+EXP-10277,2025-10-17,staff,engineering,travel,$357.42,yes,approved,20,false,reject,duplicate of an earlier claim
+EXP-10278,2025-08-04,manager,engineering,meals,$307.88,yes,preferred,41,false,approve,"ok, receipt attached"
+EXP-10279,2025-01-26,staff,finance,travel,$537.71,yes,preferred,28,false,approve,policy compliant
+EXP-10280,2026-02-20,staff,sales,training,"$2,469.44",yes,preferred,0,false,approve,policy compliant
+EXP-10281,2025-02-22,director,finance,meals,$21.11,yes,new,1,false,approve,standard expense within limits
+EXP-10282,2026-04-22,vp,finance,entertainment,$892.56,yes,approved,24,false,approve,"ok, receipt attached"
+EXP-10283,2025-08-09,vp,marketing,software,$569.01,yes,preferred,24,false,approve,within policy
+EXP-10284,2025-08-29,manager,engineering,entertainment,$146.89,yes,approved,13,true,approve,"ok, receipt attached"
+EXP-10285,2025-10-13,staff,operations,entertainment,$384.26,yes,new,28,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10286,2026-05-06,vp,finance,entertainment,$259.06,no,preferred,43,false,reject,missing receipt for amount over $75
+EXP-10287,2026-06-19,staff,finance,software,$379.48,yes,approved,0,true,approve,policy compliant
+EXP-10288,2025-01-16,manager,finance,equipment,$330.58,no,approved,16,true,reject,no receipt attached
+EXP-10289,2026-04-30,staff,finance,travel,"$1,001.64",yes,new,1,false,approve,"ok, receipt attached"
+EXP-10290,2025-08-17,director,sales,travel,"$1,298.63",yes,approved,98,false,reject,"too late, deadline is 90 days"
+EXP-10291,2026-05-13,staff,operations,software,$623.75,yes,preferred,31,false,reject,possible duplicate submission
+EXP-10292,2026-01-13,manager,operations,software,$207.82,yes,preferred,1,false,approve,standard expense within limits
+EXP-10293,2026-03-03,staff,sales,entertainment,"$1,150.47",yes,new,1,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10294,2025-09-12,manager,marketing,training,$247.93,yes,preferred,15,false,approve,standard expense within limits
+EXP-10295,2025-05-16,manager,marketing,entertainment,"$1,094.41",yes,approved,5,false,approve,"ok, receipt attached"
+EXP-10296,2025-08-14,manager,finance,meals,$23.09,yes,approved,36,false,approve,policy compliant
+EXP-10297,2026-03-22,staff,marketing,travel,$671.06,yes,preferred,21,false,approve,"ok, receipt attached"
+EXP-10298,2025-03-16,staff,marketing,equipment,"$1,857.80",yes,preferred,27,false,approve,policy compliant
+EXP-10299,2025-07-18,manager,engineering,travel,"$1,953.50",yes,preferred,8,false,approve,"ok, receipt attached"
+EXP-10300,2026-01-20,director,engineering,training,"$1,717.06",yes,approved,53,false,approve,standard expense within limits
+EXP-10301,2026-06-20,staff,operations,entertainment,$297.51,no,preferred,12,true,reject,missing receipt for amount over $75
+EXP-10302,2025-08-17,staff,finance,software,$142.19,yes,preferred,49,true,approve,standard expense within limits
+EXP-10303,2025-07-25,staff,marketing,equipment,$838.17,yes,preferred,20,false,approve,policy compliant
+EXP-10304,2026-04-24,staff,operations,training,"$1,067.91",yes,new,74,false,approve,within policy
+EXP-10305,2025-11-20,staff,sales,meals,$163.88,yes,approved,16,true,approve,policy compliant
+EXP-10306,2026-06-19,director,finance,entertainment,$557.77,yes,preferred,15,false,approve,within policy
+EXP-10307,2025-10-02,staff,finance,meals,$163.11,yes,preferred,14,false,approve,"ok, receipt attached"
+EXP-10308,2026-02-14,vp,marketing,entertainment,$436.48,yes,approved,7,true,approve,policy compliant
+EXP-10309,2025-05-06,vp,operations,entertainment,$146.81,yes,preferred,12,false,approve,policy compliant
+EXP-10310,2025-05-31,staff,finance,travel,"$1,412.33",no,new,22,false,reject,receipt required above 75 dollars
+EXP-10311,2025-06-13,staff,sales,meals,$77.21,yes,new,79,true,approve,policy compliant
+EXP-10312,2026-01-31,staff,finance,entertainment,"$1,699.77",yes,new,16,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10313,2026-02-09,staff,sales,travel,$750.33,yes,preferred,12,false,approve,standard expense within limits
+EXP-10314,2025-04-08,staff,sales,meals,$45.53,yes,preferred,8,false,reject,"same receipt submitted twice, duplicate"
+EXP-10315,2026-02-18,staff,engineering,training,$284.37,no,new,20,false,reject,receipt required above 75 dollars
+EXP-10316,2025-06-17,staff,sales,software,$516.46,yes,new,12,false,approve,policy compliant
+EXP-10317,2025-04-16,staff,operations,meals,$182.55,yes,approved,17,true,approve,standard expense within limits
+EXP-10318,2025-05-05,manager,marketing,travel,"$1,386.84",yes,new,10,true,approve,policy compliant
+EXP-10319,2025-05-13,staff,sales,travel,$791.13,yes,approved,22,false,approve,policy compliant
+EXP-10320,2026-05-24,staff,sales,travel,$156.98,yes,approved,3,true,approve,policy compliant
+EXP-10321,2025-08-29,vp,marketing,training,"$2,080.18",yes,preferred,15,false,approve,policy compliant
+EXP-10322,2026-04-21,staff,engineering,entertainment,$841.51,yes,preferred,12,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10323,2025-03-30,staff,engineering,equipment,"$1,676.25",yes,new,7,true,reject,manager discretion
+EXP-10324,2025-06-06,director,engineering,training,$476.06,yes,approved,25,false,approve,within policy
+EXP-10325,2025-09-28,manager,sales,equipment,$378.87,yes,preferred,2,false,approve,within policy
+EXP-10326,2025-03-09,staff,operations,entertainment,$85.24,yes,preferred,2,false,require_approval,staff entertainment requires approval
+EXP-10327,2026-06-12,staff,finance,training,$354.73,no,approved,61,false,approve,judgment call
+EXP-10328,2025-07-16,staff,engineering,equipment,"$1,451.06",yes,preferred,112,true,reject,late submission beyond 90 days
+EXP-10329,2025-06-30,director,sales,travel,"$3,129.68",no,preferred,4,true,reject,missing receipt for amount over $75
+EXP-10330,2025-07-20,staff,sales,equipment,"$1,569.41",yes,approved,5,false,approve,policy compliant
+EXP-10331,2025-10-13,vp,sales,software,"$2,375.45",yes,preferred,8,false,approve,within policy
+EXP-10332,2026-03-28,manager,engineering,training,$389.63,yes,approved,3,true,approve,"ok, receipt attached"
+EXP-10333,2025-06-25,staff,finance,equipment,"$1,522.26",yes,preferred,49,false,approve,standard expense within limits
+EXP-10334,2025-07-24,staff,sales,meals,$92.92,yes,preferred,9,false,approve,within policy
+EXP-10335,2025-07-18,director,finance,travel,$389.29,yes,preferred,39,false,approve,policy compliant
+EXP-10336,2025-10-26,vp,sales,equipment,$737.90,yes,approved,34,false,approve,within policy
+EXP-10337,2025-07-07,manager,engineering,equipment,$599.29,yes,approved,13,false,approve,"ok, receipt attached"
+EXP-10338,2025-12-25,manager,engineering,travel,"$1,868.17",no,preferred,12,false,reject,receipt required above 75 dollars
+EXP-10339,2025-07-03,manager,sales,software,$490.83,yes,preferred,1,true,approve,"ok, receipt attached"
+EXP-10340,2025-05-08,staff,marketing,software,$607.70,yes,approved,2,true,approve,within policy
+EXP-10341,2025-02-21,staff,operations,training,"$2,349.14",yes,preferred,52,true,reject,"same receipt submitted twice, duplicate"
+EXP-10342,2025-05-17,staff,operations,entertainment,$36.11,yes,approved,40,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10343,2025-05-06,director,sales,meals,$71.24,yes,approved,4,true,approve,"ok, receipt attached"
+EXP-10344,2025-09-01,staff,marketing,equipment,$907.16,yes,preferred,11,true,approve,within policy
+EXP-10345,2025-09-03,staff,marketing,travel,$303.31,yes,new,24,false,approve,"ok, receipt attached"
+EXP-10346,2025-02-08,staff,operations,equipment,"$2,813.79",yes,preferred,0,false,reject,"same receipt submitted twice, duplicate"
+EXP-10347,2026-01-01,director,engineering,software,$353.40,yes,new,7,false,approve,policy compliant
+EXP-10348,2025-09-23,director,sales,equipment,"$5,671.42",yes,preferred,73,false,approve,within policy
+EXP-10349,2026-01-01,staff,operations,entertainment,"$1,025.64",yes,approved,71,false,require_approval,staff entertainment requires approval
+EXP-10350,2026-05-02,staff,finance,travel,$839.84,yes,preferred,19,true,approve,standard expense within limits
+EXP-10351,2025-12-04,manager,sales,training,$787.53,yes,new,22,false,approve,policy compliant
+EXP-10352,2025-11-27,staff,sales,equipment,"$1,235.07",yes,preferred,14,false,approve,policy compliant
+EXP-10353,2026-02-13,staff,engineering,equipment,"$2,541.60",yes,approved,37,false,require_approval,above staff spending limit of 2500
+EXP-10354,2025-09-30,vp,operations,software,"$2,899.52",yes,new,10,false,require_approval,quarter-end software spend review
+EXP-10355,2026-03-03,staff,operations,training,"$2,329.91",no,approved,34,false,reject,missing receipt for amount over $75
+EXP-10356,2026-05-03,staff,sales,entertainment,$175.18,yes,approved,37,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10357,2025-02-16,staff,marketing,training,"$1,007.83",yes,preferred,11,false,approve,standard expense within limits
+EXP-10358,2026-02-22,director,sales,equipment,"$10,775.67",yes,approved,32,false,approve,within policy
+EXP-10359,2025-08-03,vp,operations,equipment,"$1,000.97",yes,approved,20,false,reject,possible duplicate submission
+EXP-10360,2025-12-14,manager,finance,meals,$31.22,yes,new,14,false,approve,policy compliant
+EXP-10361,2026-02-01,staff,marketing,equipment,"$2,144.35",yes,preferred,8,false,approve,standard expense within limits
+EXP-10362,2025-08-04,staff,finance,meals,$64.37,yes,approved,29,false,approve,standard expense within limits
+EXP-10363,2025-07-09,manager,sales,meals,$523.09,yes,new,43,false,approve,within policy
+EXP-10364,2025-10-18,staff,finance,entertainment,"$1,893.23",yes,preferred,31,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10365,2025-01-16,staff,sales,meals,$27.24,no,new,44,false,approve,within policy
+EXP-10366,2025-04-18,staff,marketing,equipment,"$3,721.36",yes,preferred,2,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10367,2025-07-03,staff,engineering,travel,$407.48,yes,preferred,48,false,approve,standard expense within limits
+EXP-10368,2026-05-05,staff,operations,meals,$24.90,yes,approved,72,false,approve,policy compliant
+EXP-10369,2025-06-16,staff,marketing,software,$694.88,yes,preferred,2,false,approve,policy compliant
+EXP-10370,2025-08-01,manager,finance,meals,$33.51,yes,preferred,14,false,approve,within policy
+EXP-10371,2026-01-29,vp,operations,meals,$331.82,yes,new,33,false,approve,"ok, receipt attached"
+EXP-10372,2025-09-17,manager,engineering,equipment,$426.06,yes,preferred,13,false,approve,within policy
+EXP-10373,2026-05-20,staff,engineering,travel,$518.72,no,preferred,30,false,reject,no receipt attached
+EXP-10374,2025-09-14,manager,operations,travel,"$1,398.05",no,preferred,5,false,reject,no receipt attached
+EXP-10375,2026-01-05,staff,engineering,meals,$316.94,no,approved,2,false,reject,receipt required above 75 dollars
+EXP-10376,2025-07-01,staff,engineering,meals,$19.07,yes,preferred,0,false,approve,policy compliant
+EXP-10377,2025-01-05,manager,engineering,equipment,"$1,583.71",yes,preferred,59,false,approve,standard expense within limits
+EXP-10378,2025-11-20,staff,engineering,training,"$1,519.32",yes,preferred,22,false,approve,"ok, receipt attached"
+EXP-10379,2025-11-19,staff,marketing,meals,$26.89,yes,new,43,true,approve,standard expense within limits
+EXP-10380,2025-07-27,manager,engineering,software,$245.52,yes,new,12,false,approve,standard expense within limits
+EXP-10381,2025-07-28,director,engineering,training,"$1,564.06",yes,preferred,2,false,approve,within policy
+EXP-10382,2025-05-25,staff,marketing,entertainment,$358.27,yes,preferred,59,false,require_approval,staff entertainment requires approval
+EXP-10383,2025-03-26,staff,operations,software,$259.86,yes,preferred,30,true,approve,within policy
+EXP-10384,2025-06-02,manager,sales,entertainment,"$4,371.10",yes,preferred,3,false,approve,"ok, receipt attached"
+EXP-10385,2026-02-22,manager,sales,entertainment,$291.19,yes,preferred,7,false,approve,within policy
+EXP-10386,2025-03-11,director,finance,equipment,$860.13,yes,new,24,false,approve,"ok, receipt attached"
+EXP-10387,2025-01-31,director,finance,meals,$334.26,yes,preferred,1,false,approve,within policy
+EXP-10388,2025-07-07,manager,finance,training,"$1,385.25",yes,preferred,66,true,approve,policy compliant
+EXP-10389,2025-11-11,staff,marketing,travel,"$1,393.87",yes,approved,14,false,approve,policy compliant
+EXP-10390,2025-10-01,manager,finance,meals,$101.61,yes,new,18,false,approve,within policy
+EXP-10391,2026-02-15,director,sales,training,$419.52,yes,approved,10,true,approve,policy compliant
+EXP-10392,2026-02-28,staff,finance,equipment,"$1,703.41",yes,preferred,20,false,approve,"ok, receipt attached"
+EXP-10393,2025-08-12,staff,operations,software,$398.91,yes,approved,58,true,approve,"ok, receipt attached"
+EXP-10394,2025-10-23,manager,marketing,training,$870.82,yes,approved,6,true,approve,standard expense within limits
+EXP-10395,2025-04-16,director,engineering,software,$756.75,yes,preferred,4,false,approve,policy compliant
+EXP-10396,2026-03-08,vp,finance,equipment,"$1,141.76",yes,new,9,false,approve,standard expense within limits
+EXP-10397,2025-07-07,vp,finance,equipment,"$1,037.13",yes,new,4,false,approve,"ok, receipt attached"
+EXP-10398,2025-12-03,staff,operations,travel,$954.40,yes,new,4,false,approve,"ok, receipt attached"
+EXP-10399,2025-10-11,staff,sales,training,$562.60,yes,preferred,15,false,approve,standard expense within limits
+EXP-10400,2025-06-29,manager,operations,meals,$170.35,yes,new,29,false,approve,standard expense within limits
+EXP-10401,2025-09-23,director,marketing,equipment,"$2,965.97",yes,preferred,25,false,approve,standard expense within limits
+EXP-10402,2025-04-03,staff,marketing,meals,$90.32,yes,preferred,33,false,approve,"ok, receipt attached"
+EXP-10403,2025-07-13,staff,finance,software,$408.33,yes,preferred,15,false,approve,policy compliant
+EXP-10404,2026-04-02,director,marketing,entertainment,$471.34,no,approved,24,false,reject,receipt required above 75 dollars
+EXP-10405,2025-11-17,staff,finance,equipment,$311.41,yes,preferred,18,false,approve,within policy
+EXP-10406,2026-03-13,vp,finance,equipment,"$3,558.41",yes,preferred,12,false,approve,within policy
+EXP-10407,2025-07-17,staff,engineering,meals,$206.17,yes,preferred,104,false,reject,late submission beyond 90 days
+EXP-10408,2026-03-09,manager,engineering,travel,$270.74,yes,approved,4,true,approve,"ok, receipt attached"
+EXP-10409,2025-12-30,manager,marketing,entertainment,$605.74,yes,preferred,49,false,approve,policy compliant
+EXP-10410,2025-12-27,vp,engineering,entertainment,$631.40,yes,approved,5,true,approve,standard expense within limits
+EXP-10411,2025-02-09,staff,finance,entertainment,$86.70,yes,approved,45,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10412,2025-07-13,vp,marketing,equipment,"$6,660.87",yes,preferred,15,false,approve,within policy
+EXP-10413,2026-06-09,staff,engineering,software,"$1,129.39",yes,preferred,38,false,approve,within policy
+EXP-10414,2026-04-17,director,sales,meals,$59.80,yes,preferred,39,false,approve,standard expense within limits
+EXP-10415,2025-07-30,director,operations,equipment,"$1,726.94",yes,approved,24,false,approve,standard expense within limits
+EXP-10416,2025-08-31,manager,sales,entertainment,$87.00,yes,preferred,25,true,approve,policy compliant
+EXP-10417,2025-05-30,manager,finance,equipment,"$2,058.95",yes,new,5,false,approve,standard expense within limits
+EXP-10418,2025-02-27,staff,marketing,equipment,"$1,911.59",yes,approved,100,false,require_approval,manager discretion
+EXP-10419,2025-01-24,director,operations,entertainment,$845.19,yes,preferred,11,false,approve,standard expense within limits
+EXP-10420,2025-03-24,vp,marketing,meals,$29.79,yes,new,72,false,approve,policy compliant
+EXP-10421,2025-11-03,staff,sales,travel,$977.67,yes,approved,32,false,require_approval,judgment call
+EXP-10422,2026-04-11,staff,engineering,equipment,$486.19,yes,preferred,70,false,approve,standard expense within limits
+EXP-10423,2026-06-02,staff,marketing,meals,$110.77,yes,preferred,23,false,approve,policy compliant
+EXP-10424,2026-02-11,staff,marketing,meals,$29.05,yes,preferred,38,false,approve,within policy
+EXP-10425,2025-11-21,staff,marketing,entertainment,$171.95,yes,preferred,25,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10426,2026-06-06,staff,sales,meals,$96.10,yes,preferred,1,false,approve,within policy
+EXP-10427,2025-11-24,staff,finance,software,$551.39,yes,preferred,17,false,approve,standard expense within limits
+EXP-10428,2025-09-29,staff,operations,entertainment,$502.35,no,preferred,25,false,reject,missing receipt for amount over $75
+EXP-10429,2025-07-21,manager,operations,software,$827.78,yes,approved,0,true,approve,within policy
+EXP-10430,2025-08-05,manager,engineering,equipment,$904.61,yes,preferred,54,false,approve,"ok, receipt attached"
+EXP-10431,2026-05-02,staff,engineering,travel,"$7,467.56",yes,preferred,2,false,require_approval,above staff spending limit of 2500
+EXP-10432,2025-05-10,manager,sales,travel,"$1,945.69",yes,preferred,16,false,approve,"ok, receipt attached"
+EXP-10433,2025-09-23,director,sales,software,$164.81,no,preferred,12,true,reject,missing receipt for amount over $75
+EXP-10434,2025-07-18,staff,marketing,equipment,$717.03,yes,new,20,true,approve,within policy
+EXP-10435,2025-09-18,staff,sales,travel,"$2,681.69",yes,preferred,0,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10436,2025-08-19,manager,operations,training,$596.40,yes,preferred,67,false,approve,policy compliant
+EXP-10437,2025-11-18,director,operations,entertainment,$159.40,no,new,10,true,reject,receipt required above 75 dollars
+EXP-10438,2025-03-15,manager,finance,meals,$32.25,yes,preferred,0,true,approve,within policy
+EXP-10439,2026-06-07,director,finance,software,"$1,090.94",yes,preferred,27,false,require_approval,approved by exception
+EXP-10440,2026-05-18,manager,operations,equipment,$391.24,yes,preferred,18,false,approve,within policy
+EXP-10441,2025-10-02,vp,marketing,equipment,$996.00,yes,preferred,21,false,approve,policy compliant
+EXP-10442,2025-04-12,manager,engineering,software,$634.03,yes,approved,59,false,approve,within policy
+EXP-10443,2026-05-28,staff,marketing,equipment,"$1,544.92",no,preferred,33,false,reject,receipt required above 75 dollars
+EXP-10444,2025-12-13,staff,finance,meals,$195.49,yes,new,17,false,approve,within policy
+EXP-10445,2025-01-29,staff,finance,entertainment,$585.03,yes,preferred,8,true,require_approval,staff entertainment requires approval
+EXP-10446,2026-02-07,staff,finance,entertainment,$695.12,no,approved,57,false,reject,missing receipt for amount over $75
+EXP-10447,2025-10-12,staff,finance,meals,$54.25,yes,preferred,4,false,approve,within policy
+EXP-10448,2025-12-07,staff,sales,travel,$366.85,no,approved,2,false,reject,receipt required above 75 dollars
+EXP-10449,2025-02-02,director,marketing,travel,"$3,135.14",yes,new,5,true,approve,"ok, receipt attached"
+EXP-10450,2025-01-26,manager,finance,software,"$1,299.17",yes,approved,27,false,approve,standard expense within limits
+EXP-10451,2025-10-03,manager,finance,entertainment,$73.74,yes,new,0,false,approve,"ok, receipt attached"
+EXP-10452,2026-05-01,staff,engineering,training,$629.59,yes,approved,5,false,approve,within policy
+EXP-10453,2025-09-29,staff,finance,travel,$180.94,yes,new,4,true,approve,policy compliant
+EXP-10454,2026-05-30,manager,finance,travel,$659.97,yes,approved,3,false,approve,within policy
+EXP-10455,2025-12-16,vp,engineering,equipment,"$1,059.70",yes,preferred,101,false,reject,"too late, deadline is 90 days"
+EXP-10456,2025-06-11,staff,engineering,travel,$830.48,yes,preferred,15,false,approve,policy compliant
+EXP-10457,2026-04-17,staff,engineering,travel,$487.67,yes,new,12,false,approve,standard expense within limits
+EXP-10458,2025-08-18,staff,finance,entertainment,$64.56,yes,approved,15,false,require_approval,staff entertainment requires approval
+EXP-10459,2025-04-17,staff,finance,training,"$2,296.71",yes,new,3,false,approve,within policy
+EXP-10460,2025-09-01,staff,operations,equipment,"$2,034.02",yes,preferred,3,false,approve,standard expense within limits
+EXP-10461,2025-10-30,manager,operations,meals,$75.03,yes,approved,44,false,approve,"ok, receipt attached"
+EXP-10462,2025-07-21,vp,sales,equipment,"$1,504.61",yes,approved,3,true,approve,"ok, receipt attached"
+EXP-10463,2025-06-14,manager,engineering,travel,"$3,444.38",yes,approved,27,false,approve,"ok, receipt attached"
+EXP-10464,2025-05-06,staff,engineering,training,"$2,948.60",yes,approved,11,false,require_approval,above staff spending limit of 2500
+EXP-10465,2025-09-29,staff,operations,meals,$23.85,yes,preferred,12,false,approve,"ok, receipt attached"
+EXP-10466,2025-09-27,staff,sales,training,"$2,923.13",yes,preferred,2,false,require_approval,above staff spending limit of 2500
+EXP-10467,2026-05-30,director,finance,software,"$2,017.74",yes,preferred,41,false,approve,"ok, receipt attached"
+EXP-10468,2026-06-06,vp,marketing,meals,$29.30,no,preferred,10,true,approve,"ok, receipt attached"
+EXP-10469,2025-03-10,staff,marketing,travel,$524.18,yes,approved,11,false,approve,"ok, receipt attached"
+EXP-10470,2025-01-12,manager,operations,training,$765.06,yes,approved,29,false,approve,"ok, receipt attached"
+EXP-10471,2025-05-23,staff,marketing,software,$619.54,yes,approved,28,false,approve,"ok, receipt attached"
+EXP-10472,2026-02-04,staff,engineering,meals,$48.71,yes,new,17,false,reject,possible duplicate submission
+EXP-10473,2025-01-31,staff,engineering,software,$698.32,yes,new,36,false,approve,policy compliant
+EXP-10474,2025-02-17,staff,operations,entertainment,$188.88,yes,approved,3,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10475,2025-07-25,staff,sales,meals,$17.44,yes,new,3,false,approve,policy compliant
+EXP-10476,2025-11-16,director,operations,entertainment,$142.56,yes,new,20,false,approve,standard expense within limits
+EXP-10477,2025-03-18,staff,engineering,equipment,"$1,632.25",yes,approved,19,false,approve,"ok, receipt attached"
+EXP-10478,2025-09-25,staff,marketing,equipment,"$3,200.77",yes,preferred,4,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10479,2025-10-17,staff,marketing,training,$637.94,yes,preferred,0,true,approve,"ok, receipt attached"
+EXP-10480,2025-02-18,manager,operations,software,$745.80,yes,preferred,53,true,approve,"ok, receipt attached"
+EXP-10481,2025-02-13,staff,finance,software,$275.89,yes,preferred,25,false,approve,policy compliant
+EXP-10482,2026-05-28,director,engineering,travel,$176.02,yes,preferred,9,false,approve,within policy
+EXP-10483,2026-06-22,manager,engineering,travel,$348.68,yes,new,3,false,approve,standard expense within limits
+EXP-10484,2025-01-04,manager,marketing,training,"$1,412.14",yes,preferred,26,false,reject,duplicate of an earlier claim
+EXP-10485,2026-01-15,staff,sales,training,"$2,951.28",yes,preferred,14,false,require_approval,above staff spending limit of 2500
+EXP-10486,2026-04-13,staff,engineering,meals,$9.37,yes,preferred,4,true,approve,policy compliant
+EXP-10487,2025-10-26,manager,marketing,equipment,$459.10,yes,new,59,false,approve,"ok, receipt attached"
+EXP-10488,2025-08-21,manager,marketing,meals,$125.84,yes,preferred,28,true,approve,"ok, receipt attached"
+EXP-10489,2026-06-03,staff,operations,travel,"$3,309.49",yes,new,0,true,require_approval,above staff spending limit of 2500
+EXP-10490,2026-04-08,staff,finance,meals,$74.92,yes,approved,16,false,approve,"ok, receipt attached"
+EXP-10491,2025-09-11,staff,engineering,entertainment,$54.82,yes,preferred,6,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10492,2025-05-19,vp,marketing,equipment,"$4,749.62",yes,preferred,28,false,approve,"ok, receipt attached"
+EXP-10493,2025-08-16,manager,engineering,entertainment,$190.29,yes,preferred,8,false,require_approval,approved by exception
+EXP-10494,2025-03-15,director,marketing,software,"$1,475.96",yes,preferred,25,false,approve,within policy
+EXP-10495,2025-10-19,staff,sales,entertainment,$263.63,yes,preferred,17,false,reject,possible duplicate submission
+EXP-10496,2026-04-18,vp,finance,meals,$38.49,yes,preferred,68,false,approve,policy compliant
+EXP-10497,2025-05-07,staff,marketing,travel,"$2,979.41",yes,preferred,35,false,require_approval,above staff spending limit of 2500
+EXP-10498,2025-07-31,staff,sales,meals,$9.20,yes,preferred,23,false,approve,within policy
+EXP-10499,2025-02-13,vp,finance,training,"$1,402.79",yes,approved,30,false,approve,standard expense within limits
+EXP-10500,2025-11-19,director,finance,entertainment,$241.10,yes,preferred,9,false,approve,"ok, receipt attached"
+EXP-10501,2026-02-04,staff,finance,training,"$1,552.31",yes,approved,13,false,approve,policy compliant
+EXP-10502,2026-06-03,staff,marketing,meals,$82.80,no,preferred,25,false,reject,receipt required above 75 dollars
+EXP-10503,2025-04-11,staff,finance,equipment,$838.93,yes,preferred,7,false,approve,policy compliant
+EXP-10504,2025-11-19,vp,finance,training,$258.45,yes,preferred,4,false,approve,"ok, receipt attached"
+EXP-10505,2026-03-11,manager,operations,equipment,"$3,018.43",yes,preferred,15,false,approve,standard expense within limits
+EXP-10506,2025-05-29,director,sales,training,"$3,668.95",no,preferred,12,false,reject,no receipt attached
+EXP-10507,2026-01-11,manager,engineering,software,$244.27,no,approved,49,false,reject,missing receipt for amount over $75
+EXP-10508,2025-04-26,staff,marketing,travel,"$1,400.99",yes,preferred,26,false,approve,policy compliant
+EXP-10509,2025-10-20,manager,operations,meals,$23.77,yes,new,7,false,approve,within policy
+EXP-10510,2025-04-30,director,marketing,software,$217.10,yes,preferred,13,false,approve,policy compliant
+EXP-10511,2025-05-19,staff,engineering,entertainment,$226.71,yes,preferred,23,false,require_approval,staff entertainment requires approval
+EXP-10512,2025-06-10,staff,finance,equipment,"$3,845.77",yes,preferred,43,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10513,2025-05-11,staff,sales,equipment,"$3,020.99",yes,approved,14,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10514,2025-05-11,director,engineering,entertainment,$320.68,yes,preferred,29,false,approve,"ok, receipt attached"
+EXP-10515,2026-05-19,director,engineering,travel,$393.39,yes,approved,50,false,approve,"ok, receipt attached"
+EXP-10516,2025-09-26,director,engineering,meals,$112.96,yes,approved,2,false,reject,duplicate of an earlier claim
+EXP-10517,2025-07-10,director,operations,equipment,"$1,900.06",yes,approved,5,true,approve,standard expense within limits
+EXP-10518,2025-10-05,staff,marketing,equipment,"$1,898.47",yes,preferred,5,false,approve,standard expense within limits
+EXP-10519,2026-01-03,director,marketing,entertainment,$108.36,yes,preferred,4,false,approve,policy compliant
+EXP-10520,2026-06-20,director,marketing,entertainment,$162.34,yes,preferred,4,false,approve,"ok, receipt attached"
+EXP-10521,2025-03-30,manager,operations,equipment,"$1,201.45",no,approved,6,false,reject,receipt required above 75 dollars
+EXP-10522,2025-01-13,manager,operations,travel,$311.21,yes,preferred,10,false,approve,standard expense within limits
+EXP-10523,2026-03-31,manager,marketing,equipment,"$4,195.03",yes,preferred,6,false,require_approval,approved by exception
+EXP-10524,2025-04-23,staff,finance,entertainment,$327.67,yes,preferred,34,false,require_approval,staff entertainment requires approval
+EXP-10525,2026-02-23,director,marketing,travel,"$1,549.73",yes,preferred,56,false,approve,"ok, receipt attached"
+EXP-10526,2025-05-24,staff,marketing,meals,$47.16,yes,approved,2,true,approve,"ok, receipt attached"
+EXP-10527,2025-09-15,manager,engineering,software,$296.87,yes,approved,2,false,approve,"ok, receipt attached"
+EXP-10528,2025-10-20,staff,marketing,equipment,"$1,230.18",yes,preferred,21,false,approve,standard expense within limits
+EXP-10529,2026-04-30,staff,finance,travel,"$1,001.64",yes,new,1,false,reject,duplicate of an earlier claim
+EXP-10530,2026-06-07,director,finance,software,"$1,090.94",yes,preferred,27,false,reject,duplicate of an earlier claim
+EXP-10531,2025-08-19,manager,sales,software,$175.03,yes,preferred,3,false,approve,"ok, receipt attached"
+EXP-10532,2025-09-09,manager,marketing,software,$361.62,yes,preferred,1,false,approve,within policy
+EXP-10533,2025-06-03,manager,operations,software,$250.87,yes,approved,19,false,approve,policy compliant
+EXP-10534,2026-05-20,staff,sales,travel,"$1,577.02",yes,preferred,20,false,approve,policy compliant
+EXP-10535,2025-08-12,staff,marketing,entertainment,$320.85,yes,approved,46,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10536,2026-01-10,staff,sales,travel,"$1,957.79",yes,approved,16,false,approve,policy compliant
+EXP-10537,2025-08-25,director,operations,training,$333.14,yes,approved,12,true,approve,"ok, receipt attached"
+EXP-10538,2025-12-19,staff,operations,meals,$98.25,yes,new,49,true,approve,within policy
+EXP-10539,2025-04-29,staff,operations,travel,"$1,737.01",yes,approved,3,true,approve,"ok, receipt attached"
+EXP-10540,2025-06-02,staff,finance,meals,$12.49,yes,approved,26,false,require_approval,approved by exception
+EXP-10541,2025-09-30,manager,operations,equipment,"$1,514.71",yes,approved,17,false,approve,"ok, receipt attached"
+EXP-10542,2026-06-23,staff,operations,meals,$13.97,yes,preferred,109,false,reject,"too late, deadline is 90 days"
+EXP-10543,2025-09-21,director,operations,entertainment,$196.43,yes,approved,8,true,approve,policy compliant
+EXP-10544,2025-07-05,manager,finance,meals,$24.40,yes,new,45,false,approve,"ok, receipt attached"
+EXP-10545,2026-04-29,staff,finance,training,$411.55,yes,preferred,20,false,approve,"ok, receipt attached"
+EXP-10546,2025-04-02,vp,operations,training,"$1,204.07",yes,approved,5,false,approve,"ok, receipt attached"
+EXP-10547,2025-10-23,director,finance,travel,$117.82,yes,approved,7,true,approve,"ok, receipt attached"
+EXP-10548,2026-01-08,staff,sales,travel,"$1,848.01",yes,approved,1,false,approve,standard expense within limits
+EXP-10549,2025-07-26,staff,sales,software,$465.44,yes,new,52,false,approve,"ok, receipt attached"
+EXP-10550,2026-02-09,manager,sales,meals,$21.55,yes,preferred,4,true,approve,policy compliant
+EXP-10551,2025-01-01,manager,marketing,equipment,"$1,730.63",yes,preferred,24,false,approve,standard expense within limits
+EXP-10552,2026-03-18,staff,marketing,travel,"$1,169.59",yes,preferred,26,false,approve,"ok, receipt attached"
+EXP-10553,2026-01-27,manager,marketing,travel,$933.42,yes,preferred,15,false,approve,standard expense within limits
+EXP-10554,2026-05-18,manager,sales,software,"$1,823.93",yes,new,178,false,reject,submitted after the 90 day deadline
+EXP-10555,2026-03-29,manager,operations,entertainment,$194.83,yes,new,15,false,approve,within policy
+EXP-10556,2025-10-24,staff,operations,training,"$2,681.43",yes,approved,15,true,require_approval,above staff spending limit of 2500
+EXP-10557,2025-02-18,manager,operations,software,$745.80,yes,preferred,53,true,reject,duplicate of an earlier claim
+EXP-10558,2025-12-01,staff,marketing,meals,$65.95,no,approved,26,false,approve,within policy
+EXP-10559,2025-08-29,staff,operations,travel,$917.27,yes,preferred,12,false,approve,"ok, receipt attached"
+EXP-10560,2025-05-30,staff,operations,entertainment,$290.11,yes,preferred,30,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10561,2026-03-09,manager,finance,entertainment,$77.86,yes,approved,2,false,require_approval,approved by exception
+EXP-10562,2026-01-03,staff,finance,travel,"$1,745.07",yes,approved,29,false,approve,policy compliant
+EXP-10563,2025-01-11,staff,sales,software,$394.01,yes,preferred,18,false,approve,standard expense within limits
+EXP-10564,2026-01-03,staff,marketing,training,$579.55,yes,approved,25,false,approve,policy compliant
+EXP-10565,2026-01-03,manager,finance,software,$671.18,yes,preferred,65,false,approve,"ok, receipt attached"
+EXP-10566,2026-05-01,staff,marketing,meals,$53.34,yes,preferred,85,false,approve,standard expense within limits
+EXP-10567,2025-06-22,manager,marketing,meals,$9.31,yes,approved,19,false,approve,"ok, receipt attached"
+EXP-10568,2025-10-12,staff,engineering,entertainment,$443.38,yes,preferred,32,false,reject,manager discretion
+EXP-10569,2026-03-14,staff,finance,software,$302.50,yes,approved,4,false,approve,within policy
+EXP-10570,2026-05-13,staff,marketing,travel,$134.16,yes,preferred,18,false,approve,policy compliant
+EXP-10571,2025-01-16,manager,engineering,training,$548.31,yes,new,10,false,approve,within policy
+EXP-10572,2026-05-23,manager,marketing,training,"$1,366.90",yes,preferred,29,false,approve,standard expense within limits
+EXP-10573,2026-06-03,manager,sales,meals,$888.53,no,preferred,7,true,reject,missing receipt for amount over $75
+EXP-10574,2026-05-03,manager,marketing,equipment,"$1,330.87",no,preferred,6,false,reject,receipt required above 75 dollars
+EXP-10575,2026-04-18,vp,operations,entertainment,$86.77,yes,preferred,26,true,approve,"ok, receipt attached"
+EXP-10576,2025-11-21,staff,sales,entertainment,$134.02,yes,preferred,23,false,require_approval,staff entertainment requires approval
+EXP-10577,2025-08-01,staff,operations,software,"$1,579.26",yes,preferred,16,false,approve,policy compliant
+EXP-10578,2025-02-14,staff,marketing,software,$515.13,yes,preferred,71,false,approve,standard expense within limits
+EXP-10579,2025-03-23,manager,finance,travel,$805.04,yes,new,66,false,approve,policy compliant
+EXP-10580,2026-03-28,staff,engineering,travel,"$1,352.41",yes,preferred,14,true,approve,within policy
+EXP-10581,2025-02-04,director,finance,software,$528.28,yes,preferred,78,false,approve,standard expense within limits
+EXP-10582,2025-04-05,staff,marketing,equipment,"$1,044.90",yes,preferred,0,true,approve,within policy
+EXP-10583,2025-12-09,staff,finance,entertainment,$545.84,yes,new,5,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10584,2025-11-15,staff,engineering,meals,$78.01,yes,preferred,22,false,approve,"ok, receipt attached"
+EXP-10585,2025-08-15,vp,engineering,entertainment,$165.12,yes,preferred,70,false,approve,policy compliant
+EXP-10586,2025-01-10,director,marketing,entertainment,$654.42,no,approved,79,true,reject,no receipt attached
+EXP-10587,2025-07-24,staff,sales,equipment,$648.49,no,approved,42,false,reject,no receipt attached
+EXP-10588,2026-04-04,staff,sales,equipment,"$1,079.24",no,preferred,52,false,reject,receipt required above 75 dollars
+EXP-10589,2025-08-26,vp,sales,meals,$33.74,yes,preferred,51,false,approve,standard expense within limits
+EXP-10590,2025-11-15,manager,operations,training,$730.72,yes,new,6,false,approve,within policy
+EXP-10591,2025-03-24,staff,engineering,software,"$1,060.89",yes,preferred,24,false,approve,policy compliant
+EXP-10592,2026-06-18,staff,marketing,entertainment,"$1,178.92",yes,approved,23,false,require_approval,staff entertainment requires approval
+EXP-10593,2025-08-29,director,operations,travel,"$2,188.80",yes,approved,29,false,approve,"ok, receipt attached"
+EXP-10594,2026-02-12,staff,operations,equipment,"$2,325.75",yes,new,43,false,approve,standard expense within limits
+EXP-10595,2026-01-11,manager,marketing,meals,$34.94,yes,preferred,7,false,approve,within policy
+EXP-10596,2026-02-13,director,sales,equipment,$567.46,yes,preferred,79,false,approve,standard expense within limits
+EXP-10597,2026-05-19,staff,engineering,entertainment,$549.12,yes,preferred,65,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10598,2025-09-07,staff,engineering,software,"$9,703.52",yes,preferred,49,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10599,2025-06-01,director,marketing,entertainment,$128.93,yes,preferred,8,true,approve,"ok, receipt attached"
+EXP-10600,2025-08-28,director,sales,travel,"$1,034.94",yes,approved,61,false,approve,"ok, receipt attached"
+EXP-10601,2026-05-11,director,finance,equipment,$594.21,yes,new,11,false,approve,standard expense within limits
+EXP-10602,2026-03-31,staff,sales,training,$989.09,yes,new,14,false,approve,"ok, receipt attached"
+EXP-10603,2026-03-18,staff,sales,travel,"$1,612.40",yes,preferred,11,false,approve,"ok, receipt attached"
+EXP-10604,2025-09-16,staff,finance,travel,$842.08,yes,approved,84,false,approve,within policy
+EXP-10605,2026-04-06,vp,sales,training,"$3,057.84",yes,approved,11,false,approve,standard expense within limits
+EXP-10606,2025-05-25,manager,marketing,entertainment,$966.54,yes,approved,29,true,approve,policy compliant
+EXP-10607,2026-04-12,staff,finance,meals,$57.70,yes,preferred,0,false,approve,within policy
+EXP-10608,2026-05-27,director,engineering,entertainment,$895.27,yes,approved,6,false,approve,"ok, receipt attached"
+EXP-10609,2025-07-18,director,sales,meals,$98.03,yes,preferred,10,false,approve,standard expense within limits
+EXP-10610,2026-01-27,staff,finance,meals,$63.01,yes,approved,3,false,approve,"ok, receipt attached"
+EXP-10611,2026-01-23,staff,operations,entertainment,$661.14,yes,approved,23,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10612,2026-04-04,manager,marketing,travel,$565.39,yes,preferred,18,false,approve,policy compliant
+EXP-10613,2026-05-18,manager,engineering,training,$657.01,yes,preferred,41,false,approve,policy compliant
+EXP-10614,2025-02-02,staff,engineering,travel,$880.23,yes,preferred,2,true,approve,"ok, receipt attached"
+EXP-10615,2025-01-17,manager,marketing,equipment,$653.01,yes,preferred,58,false,approve,within policy
+EXP-10616,2025-02-21,manager,operations,training,$169.71,yes,approved,12,false,approve,within policy
+EXP-10617,2026-04-14,manager,operations,training,$729.42,yes,preferred,1,false,approve,within policy
+EXP-10618,2025-07-15,director,engineering,entertainment,$932.10,yes,preferred,11,false,approve,within policy
+EXP-10619,2025-07-01,manager,marketing,equipment,$928.26,yes,preferred,15,false,approve,policy compliant
+EXP-10620,2025-11-27,vp,marketing,equipment,"$1,283.15",yes,new,4,true,approve,standard expense within limits
+EXP-10621,2025-06-16,staff,finance,entertainment,$98.81,yes,approved,29,true,require_approval,staff entertainment requires approval
+EXP-10622,2026-02-19,manager,engineering,travel,"$1,600.66",no,approved,24,false,reject,missing receipt for amount over $75
+EXP-10623,2025-07-01,director,engineering,equipment,"$3,051.55",no,approved,10,false,reject,missing receipt for amount over $75
+EXP-10624,2025-03-14,manager,operations,equipment,"$3,943.59",yes,approved,46,false,reject,manager discretion
+EXP-10625,2025-06-28,vp,operations,equipment,"$5,065.11",yes,preferred,77,false,approve,standard expense within limits
+EXP-10626,2025-02-22,staff,sales,entertainment,$252.75,yes,preferred,20,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10627,2025-11-03,staff,sales,equipment,"$3,919.04",yes,approved,1,true,require_approval,above staff spending limit of 2500
+EXP-10628,2025-10-13,manager,sales,equipment,"$4,900.13",yes,approved,50,false,approve,"ok, receipt attached"
+EXP-10629,2025-10-22,staff,operations,training,"$1,011.63",yes,new,26,false,approve,within policy
+EXP-10630,2025-06-04,staff,operations,equipment,"$2,165.81",no,preferred,5,true,reject,receipt required above 75 dollars
+EXP-10631,2025-04-08,director,marketing,training,$316.28,yes,new,8,false,require_approval,manager discretion
+EXP-10632,2025-02-27,staff,marketing,training,"$1,726.17",yes,preferred,0,false,approve,"ok, receipt attached"
+EXP-10633,2025-05-28,vp,engineering,travel,$469.69,yes,preferred,4,false,approve,within policy
+EXP-10634,2025-12-14,staff,finance,equipment,"$1,638.98",no,preferred,17,true,reject,receipt required above 75 dollars
+EXP-10635,2025-02-04,staff,finance,meals,$77.12,no,new,37,true,reject,missing receipt for amount over $75
+EXP-10636,2025-05-30,staff,sales,software,$340.06,no,preferred,13,true,reject,receipt required above 75 dollars
+EXP-10637,2026-04-11,staff,operations,software,$855.68,yes,preferred,3,true,approve,standard expense within limits
+EXP-10638,2025-12-03,director,sales,meals,$60.81,no,preferred,44,true,approve,policy compliant
+EXP-10639,2026-02-21,vp,marketing,training,"$1,179.26",yes,approved,0,true,reject,approved by exception
+EXP-10640,2025-05-31,staff,operations,meals,$38.19,yes,approved,26,false,approve,"ok, receipt attached"
+EXP-10641,2026-04-26,staff,sales,meals,$48.44,yes,new,3,false,approve,standard expense within limits
+EXP-10642,2025-02-22,staff,finance,entertainment,$340.25,yes,approved,0,false,require_approval,staff entertainment requires approval
+EXP-10643,2025-10-30,staff,engineering,training,$554.40,yes,preferred,28,true,approve,policy compliant
+EXP-10644,2025-03-09,director,operations,software,$333.77,yes,approved,62,false,approve,standard expense within limits
+EXP-10645,2025-04-30,staff,finance,entertainment,$382.59,yes,preferred,15,false,require_approval,staff entertainment requires approval
+EXP-10646,2025-04-25,manager,engineering,entertainment,$109.18,yes,preferred,43,false,approve,within policy
+EXP-10647,2026-05-19,staff,engineering,meals,$193.88,yes,approved,28,true,approve,standard expense within limits
+EXP-10648,2026-01-25,staff,sales,entertainment,$27.19,yes,approved,1,false,require_approval,staff entertainment requires approval
+EXP-10649,2026-03-19,director,finance,software,$667.78,yes,approved,30,false,approve,"ok, receipt attached"
+EXP-10650,2026-04-25,staff,marketing,training,"$1,522.22",yes,new,81,false,approve,policy compliant
+EXP-10651,2025-10-11,manager,operations,training,$443.73,yes,approved,2,false,approve,within policy
+EXP-10652,2025-05-23,vp,engineering,meals,$267.11,yes,approved,15,false,approve,policy compliant
+EXP-10653,2025-02-23,staff,marketing,entertainment,$198.01,yes,preferred,60,false,require_approval,staff entertainment requires approval
+EXP-10654,2025-05-14,manager,marketing,software,$729.09,no,new,34,false,reject,missing receipt for amount over $75
+EXP-10655,2025-06-25,manager,finance,equipment,"$2,493.27",yes,preferred,4,false,approve,policy compliant
+EXP-10656,2025-10-24,manager,engineering,software,"$1,003.56",yes,preferred,60,true,approve,within policy
+EXP-10657,2025-10-02,manager,finance,equipment,"$1,059.95",yes,preferred,62,false,approve,within policy
+EXP-10658,2025-05-11,staff,sales,equipment,"$3,020.99",yes,approved,14,false,reject,duplicate of an earlier claim
+EXP-10659,2025-01-12,director,operations,training,$963.07,yes,preferred,20,false,approve,policy compliant
+EXP-10660,2026-03-10,staff,engineering,training,$605.96,yes,preferred,33,false,approve,policy compliant
+EXP-10661,2025-05-28,director,engineering,training,"$2,622.35",yes,preferred,14,false,approve,policy compliant
+EXP-10662,2025-11-29,director,operations,software,$464.81,yes,approved,0,false,approve,"ok, receipt attached"
+EXP-10663,2025-11-29,director,operations,software,$453.31,no,approved,94,true,reject,late submission beyond 90 days
+EXP-10664,2025-10-22,staff,sales,software,$815.03,yes,approved,6,false,approve,standard expense within limits
+EXP-10665,2025-01-28,staff,engineering,software,$784.63,yes,preferred,4,false,approve,"ok, receipt attached"
+EXP-10666,2026-05-06,staff,marketing,travel,"$1,230.18",yes,approved,9,false,approve,"ok, receipt attached"
+EXP-10667,2026-04-02,staff,engineering,training,$581.35,yes,new,15,false,approve,policy compliant
+EXP-10668,2025-10-02,staff,marketing,training,$937.62,yes,approved,26,false,approve,within policy
+EXP-10669,2026-03-30,manager,sales,software,$235.52,yes,approved,10,false,approve,standard expense within limits
+EXP-10670,2026-05-30,manager,marketing,meals,$351.10,yes,preferred,40,true,approve,policy compliant
+EXP-10671,2025-02-09,staff,sales,meals,$14.54,yes,new,14,false,approve,policy compliant
+EXP-10672,2025-05-28,staff,marketing,meals,$40.09,yes,approved,10,true,approve,within policy
+EXP-10673,2026-05-29,staff,engineering,entertainment,$719.50,no,new,37,false,reject,no receipt attached
+EXP-10674,2025-11-17,staff,sales,equipment,"$1,081.94",yes,preferred,32,false,approve,"ok, receipt attached"
+EXP-10675,2026-05-06,manager,operations,meals,$11.15,yes,preferred,3,false,approve,within policy
+EXP-10676,2026-05-05,director,operations,entertainment,$203.88,yes,preferred,36,false,approve,policy compliant
+EXP-10677,2026-06-14,staff,marketing,equipment,"$1,038.40",yes,approved,44,true,approve,within policy
+EXP-10678,2025-08-03,vp,operations,equipment,"$1,000.97",yes,approved,20,false,reject,duplicate of an earlier claim
+EXP-10679,2026-06-02,manager,sales,training,$492.35,yes,approved,14,false,approve,standard expense within limits
+EXP-10680,2025-12-01,director,operations,software,$932.83,no,approved,78,false,reject,missing receipt for amount over $75
+EXP-10681,2026-01-28,staff,operations,travel,"$3,316.29",yes,approved,2,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10682,2025-10-12,staff,sales,meals,$28.30,yes,approved,10,false,approve,policy compliant
+EXP-10683,2026-04-24,director,engineering,entertainment,$470.13,yes,approved,4,false,approve,within policy
+EXP-10684,2026-01-15,staff,finance,travel,$568.51,yes,preferred,92,false,reject,"too late, deadline is 90 days"
+EXP-10685,2025-10-21,staff,finance,software,"$1,574.39",no,approved,32,false,reject,receipt required above 75 dollars
+EXP-10686,2025-05-09,staff,engineering,software,$374.52,yes,preferred,6,false,approve,within policy
+EXP-10687,2025-12-12,staff,finance,training,$299.36,yes,new,10,false,approve,standard expense within limits
+EXP-10688,2025-01-08,staff,engineering,training,"$7,022.47",no,preferred,13,false,reject,receipt required above 75 dollars
+EXP-10689,2025-11-20,staff,operations,training,$404.10,yes,preferred,36,false,approve,policy compliant
+EXP-10690,2025-04-07,staff,finance,training,$645.10,yes,approved,6,false,approve,policy compliant
+EXP-10691,2025-07-19,staff,engineering,entertainment,$165.09,yes,preferred,103,false,reject,"too late, deadline is 90 days"
+EXP-10692,2025-09-03,manager,sales,entertainment,$345.76,yes,approved,5,false,approve,"ok, receipt attached"
+EXP-10693,2026-06-16,staff,marketing,software,"$1,910.51",no,approved,0,false,reject,missing receipt for amount over $75
+EXP-10694,2025-05-04,staff,engineering,software,"$2,736.84",yes,preferred,27,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10695,2025-07-08,manager,marketing,training,"$3,259.02",yes,approved,59,false,approve,policy compliant
+EXP-10696,2026-03-15,director,operations,travel,$493.45,yes,new,7,false,approve,standard expense within limits
+EXP-10697,2025-04-24,staff,sales,software,$49.69,yes,new,3,false,approve,standard expense within limits
+EXP-10698,2025-02-01,staff,finance,meals,$76.52,yes,approved,1,false,approve,"ok, receipt attached"
+EXP-10699,2026-01-18,manager,finance,entertainment,$498.80,yes,approved,19,true,approve,standard expense within limits
+EXP-10700,2026-04-15,director,operations,software,$681.89,yes,preferred,73,false,approve,"ok, receipt attached"
+EXP-10701,2025-03-06,manager,marketing,entertainment,$28.13,yes,preferred,0,false,approve,"ok, receipt attached"
+EXP-10702,2025-04-23,manager,finance,equipment,"$3,243.44",yes,preferred,30,false,approve,within policy
+EXP-10703,2025-10-06,manager,finance,equipment,"$9,377.45",yes,preferred,2,false,approve,standard expense within limits
+EXP-10704,2026-04-01,staff,marketing,travel,"$3,687.95",yes,new,4,false,require_approval,above staff spending limit of 2500
+EXP-10705,2025-07-19,manager,engineering,equipment,"$2,325.98",no,new,26,false,reject,no receipt attached
+EXP-10706,2025-01-03,director,engineering,software,$213.14,yes,preferred,2,false,approve,policy compliant
+EXP-10707,2026-02-28,staff,sales,meals,$33.87,yes,preferred,24,false,approve,within policy
+EXP-10708,2026-04-29,staff,operations,equipment,$358.91,yes,preferred,5,false,approve,standard expense within limits
+EXP-10709,2025-04-27,staff,marketing,training,"$4,794.59",yes,preferred,13,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10710,2025-03-05,staff,sales,software,$858.95,yes,approved,1,false,approve,"ok, receipt attached"
+EXP-10711,2026-01-25,staff,engineering,entertainment,$115.31,yes,preferred,3,false,require_approval,staff entertainment requires approval
+EXP-10712,2025-04-19,staff,engineering,travel,$318.01,yes,approved,27,false,approve,standard expense within limits
+EXP-10713,2026-02-10,director,operations,software,$860.19,yes,preferred,20,false,approve,standard expense within limits
+EXP-10714,2026-02-22,manager,finance,training,$540.76,yes,approved,30,false,approve,within policy
+EXP-10715,2025-01-14,staff,finance,entertainment,$104.56,yes,new,0,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10716,2025-08-06,manager,marketing,meals,$117.05,yes,approved,3,false,approve,within policy
+EXP-10717,2026-03-22,staff,operations,travel,$232.52,yes,preferred,11,false,approve,within policy
+EXP-10718,2025-03-24,staff,engineering,entertainment,$492.88,yes,new,0,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10719,2025-02-28,staff,operations,entertainment,$396.49,yes,preferred,8,false,require_approval,staff entertainment requires approval
+EXP-10720,2025-09-10,manager,finance,travel,$652.56,yes,new,65,false,approve,standard expense within limits
+EXP-10721,2025-09-01,manager,finance,entertainment,$575.73,yes,new,13,false,approve,within policy
+EXP-10722,2026-03-26,staff,marketing,software,$283.46,yes,approved,19,false,approve,"ok, receipt attached"
+EXP-10723,2025-02-11,vp,finance,meals,$26.65,yes,new,25,false,require_approval,approved by exception
+EXP-10724,2025-11-08,staff,sales,meals,$220.71,yes,new,0,false,approve,standard expense within limits
+EXP-10725,2025-08-26,manager,finance,travel,$410.77,yes,preferred,10,false,approve,"ok, receipt attached"
+EXP-10726,2025-04-23,manager,marketing,travel,$286.88,yes,preferred,52,false,approve,"ok, receipt attached"
+EXP-10727,2025-02-19,staff,finance,travel,$442.21,yes,new,31,true,approve,policy compliant
+EXP-10728,2025-11-12,manager,engineering,entertainment,$148.16,no,approved,26,false,reject,missing receipt for amount over $75
+EXP-10729,2025-11-19,director,sales,software,$955.01,yes,new,41,false,approve,policy compliant
+EXP-10730,2025-03-27,vp,operations,entertainment,$51.11,yes,preferred,7,false,approve,"ok, receipt attached"
+EXP-10731,2025-12-16,staff,engineering,training,"$1,482.69",yes,new,5,false,approve,policy compliant
+EXP-10732,2026-05-15,staff,engineering,meals,$88.84,yes,approved,47,false,approve,policy compliant
+EXP-10733,2026-01-23,staff,marketing,training,"$4,036.11",yes,preferred,17,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10734,2026-03-26,staff,finance,entertainment,$164.33,yes,new,24,false,require_approval,staff entertainment requires approval
+EXP-10735,2026-06-13,director,operations,travel,$680.80,yes,preferred,17,false,approve,policy compliant
+EXP-10736,2026-06-05,vp,finance,entertainment,$71.38,yes,preferred,55,false,approve,"ok, receipt attached"
+EXP-10737,2025-05-11,manager,marketing,entertainment,$803.29,yes,new,1,false,approve,policy compliant
+EXP-10738,2026-03-07,staff,sales,equipment,$636.04,yes,preferred,74,true,approve,standard expense within limits
+EXP-10739,2025-05-19,vp,marketing,equipment,"$4,749.62",yes,preferred,28,false,reject,duplicate of an earlier claim
+EXP-10740,2025-05-23,vp,marketing,entertainment,$439.77,yes,preferred,22,false,approve,policy compliant
+EXP-10741,2026-06-22,vp,operations,entertainment,"$1,133.14",yes,approved,17,false,approve,policy compliant
+EXP-10742,2026-03-21,staff,sales,training,"$6,438.21",yes,approved,5,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10743,2026-02-18,manager,marketing,training,$583.06,yes,preferred,26,false,approve,within policy
+EXP-10744,2026-05-17,director,sales,travel,"$2,394.20",yes,preferred,6,false,approve,policy compliant
+EXP-10745,2025-11-15,staff,sales,equipment,"$1,046.11",yes,approved,19,true,approve,"ok, receipt attached"
+EXP-10746,2026-03-27,manager,sales,software,"$6,214.02",yes,preferred,24,false,approve,policy compliant
+EXP-10747,2026-06-18,director,marketing,travel,$343.49,no,preferred,38,true,reject,no receipt attached
+EXP-10748,2026-01-01,manager,finance,software,$445.28,yes,preferred,1,false,approve,standard expense within limits
+EXP-10749,2026-04-03,staff,engineering,training,"$1,636.45",yes,preferred,27,true,approve,within policy
+EXP-10750,2026-04-20,staff,finance,meals,$210.20,yes,approved,1,false,approve,standard expense within limits
+EXP-10751,2025-07-07,staff,operations,training,$853.65,yes,preferred,61,false,approve,policy compliant
+EXP-10752,2025-12-27,manager,finance,software,"$1,851.65",yes,preferred,15,false,approve,within policy
+EXP-10753,2026-02-26,director,marketing,training,"$1,546.36",yes,preferred,105,false,reject,submitted after the 90 day deadline
+EXP-10754,2025-11-13,director,engineering,equipment,$254.94,yes,preferred,11,true,approve,standard expense within limits
+EXP-10755,2026-05-14,staff,operations,software,$360.66,yes,approved,0,false,approve,within policy
+EXP-10756,2026-05-03,manager,marketing,equipment,"$1,330.87",no,preferred,6,false,reject,receipt required above 75 dollars
+EXP-10757,2026-04-04,director,sales,software,$408.33,yes,new,10,true,approve,policy compliant
+EXP-10758,2026-04-22,staff,marketing,training,"$1,313.64",yes,new,7,false,approve,"ok, receipt attached"
+EXP-10759,2025-11-17,staff,finance,equipment,"$1,226.46",yes,approved,25,false,approve,"ok, receipt attached"
+EXP-10760,2025-12-11,manager,sales,equipment,"$2,516.34",yes,preferred,15,false,approve,policy compliant
+EXP-10761,2025-03-21,director,engineering,entertainment,$286.35,yes,approved,72,false,approve,within policy
+EXP-10762,2025-12-06,director,marketing,travel,"$1,510.63",yes,approved,38,false,approve,standard expense within limits
+EXP-10763,2025-09-13,vp,finance,software,$715.79,yes,preferred,28,false,approve,"ok, receipt attached"
+EXP-10764,2025-04-21,staff,sales,equipment,$902.05,yes,approved,124,true,reject,late submission beyond 90 days
+EXP-10765,2025-01-05,director,marketing,meals,$17.03,yes,preferred,1,false,approve,policy compliant
+EXP-10766,2025-07-03,staff,finance,entertainment,$243.33,yes,preferred,74,false,require_approval,staff entertainment requires approval
+EXP-10767,2025-10-06,staff,finance,meals,$42.17,yes,approved,7,false,approve,policy compliant
+EXP-10768,2026-02-21,staff,operations,equipment,"$1,055.66",yes,approved,8,true,approve,policy compliant
+EXP-10769,2026-03-07,director,sales,equipment,"$3,008.53",yes,approved,39,true,approve,within policy
+EXP-10770,2026-01-09,staff,finance,travel,$694.00,yes,approved,74,false,approve,standard expense within limits
+EXP-10771,2025-10-26,director,finance,equipment,"$2,816.58",yes,preferred,2,false,approve,"ok, receipt attached"
+EXP-10772,2025-10-31,staff,operations,entertainment,$83.00,yes,preferred,45,false,reject,judgment call
+EXP-10773,2025-04-07,staff,operations,meals,$176.81,no,approved,62,false,reject,no receipt attached
+EXP-10774,2026-01-19,manager,engineering,travel,$647.00,yes,new,9,true,approve,within policy
+EXP-10775,2026-03-01,director,sales,entertainment,$212.56,yes,approved,24,true,approve,standard expense within limits
+EXP-10776,2025-11-24,staff,engineering,entertainment,$141.84,yes,new,30,true,require_approval,entertainment by staff needs manager sign-off
+EXP-10777,2025-04-20,manager,marketing,training,"$1,444.91",no,preferred,18,false,reject,receipt required above 75 dollars
+EXP-10778,2025-03-14,staff,marketing,equipment,$420.09,yes,preferred,12,false,approve,policy compliant
+EXP-10779,2025-01-22,staff,sales,software,$833.52,yes,new,3,false,approve,"ok, receipt attached"
+EXP-10780,2025-10-20,staff,marketing,equipment,"$2,331.42",no,preferred,11,true,reject,receipt required above 75 dollars
+EXP-10781,2026-03-13,staff,sales,entertainment,"$1,011.05",yes,approved,51,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10782,2025-04-25,staff,finance,training,"$2,695.24",yes,new,13,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10783,2025-08-10,staff,marketing,travel,$842.46,yes,preferred,6,false,approve,standard expense within limits
+EXP-10784,2026-01-26,staff,engineering,entertainment,$305.29,yes,preferred,6,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10785,2025-10-19,staff,engineering,training,"$1,691.52",yes,approved,63,false,approve,within policy
+EXP-10786,2026-06-18,director,marketing,entertainment,$196.24,yes,approved,3,false,approve,policy compliant
+EXP-10787,2025-02-02,manager,marketing,software,$729.42,yes,approved,13,false,approve,"ok, receipt attached"
+EXP-10788,2026-03-17,manager,marketing,meals,$17.32,no,new,22,false,approve,"ok, receipt attached"
+EXP-10789,2026-05-23,director,operations,travel,$825.46,yes,preferred,8,false,approve,standard expense within limits
+EXP-10790,2026-01-24,staff,operations,travel,"$2,720.60",yes,new,1,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10791,2025-10-05,staff,sales,meals,$33.95,yes,approved,84,false,approve,standard expense within limits
+EXP-10792,2026-03-03,manager,engineering,software,$363.89,yes,approved,23,false,approve,within policy
+EXP-10793,2025-08-26,manager,engineering,equipment,$549.58,yes,approved,6,true,approve,"ok, receipt attached"
+EXP-10794,2026-05-27,staff,engineering,travel,$875.39,yes,new,19,true,approve,policy compliant
+EXP-10795,2025-11-27,staff,engineering,equipment,"$1,390.33",no,preferred,0,false,reject,no receipt attached
+EXP-10796,2025-03-19,staff,finance,equipment,"$3,341.03",no,preferred,1,false,reject,no receipt attached
+EXP-10797,2026-03-09,manager,engineering,travel,$270.74,yes,approved,4,true,reject,possible duplicate submission
+EXP-10798,2026-05-14,vp,engineering,meals,$40.10,yes,preferred,114,false,reject,late submission beyond 90 days
+EXP-10799,2025-11-19,manager,marketing,equipment,$601.09,yes,preferred,1,true,approve,policy compliant
+EXP-10800,2025-12-21,manager,finance,meals,$58.41,yes,preferred,4,true,approve,within policy
+EXP-10801,2025-10-19,director,finance,meals,$13.41,yes,preferred,38,false,approve,"ok, receipt attached"
+EXP-10802,2026-02-12,director,finance,equipment,$572.94,yes,approved,54,false,approve,standard expense within limits
+EXP-10803,2025-11-03,manager,finance,travel,$879.08,yes,preferred,19,false,approve,"ok, receipt attached"
+EXP-10804,2025-10-09,staff,marketing,equipment,"$2,249.16",yes,approved,4,true,approve,standard expense within limits
+EXP-10805,2025-06-06,director,marketing,entertainment,$81.91,yes,new,29,false,approve,within policy
+EXP-10806,2025-12-29,staff,engineering,software,"$1,596.28",yes,approved,3,true,require_approval,quarter-end software spend review
+EXP-10807,2025-05-25,director,operations,software,"$1,132.18",yes,preferred,15,false,approve,"ok, receipt attached"
+EXP-10808,2025-11-09,staff,marketing,travel,$586.35,yes,approved,2,false,approve,standard expense within limits
+EXP-10809,2025-03-22,vp,finance,software,$430.43,yes,preferred,35,false,approve,within policy
+EXP-10810,2025-05-30,staff,operations,entertainment,$683.35,yes,preferred,28,false,approve,approved by exception
+EXP-10811,2026-02-20,staff,engineering,travel,$569.39,yes,new,39,false,approve,"ok, receipt attached"
+EXP-10812,2025-08-11,manager,sales,entertainment,$226.62,yes,preferred,1,false,approve,policy compliant
+EXP-10813,2025-04-28,vp,operations,equipment,"$2,522.52",yes,preferred,21,false,approve,standard expense within limits
+EXP-10814,2026-01-26,staff,marketing,travel,"$3,166.89",yes,preferred,4,false,require_approval,above staff spending limit of 2500
+EXP-10815,2025-01-06,staff,engineering,equipment,"$2,261.99",yes,new,0,false,approve,"ok, receipt attached"
+EXP-10816,2026-04-09,staff,finance,training,"$1,009.45",yes,new,86,false,approve,standard expense within limits
+EXP-10817,2025-07-15,manager,operations,software,$346.96,yes,preferred,48,false,approve,within policy
+EXP-10818,2025-04-20,staff,operations,training,$849.55,yes,approved,22,false,approve,"ok, receipt attached"
+EXP-10819,2026-01-21,staff,operations,equipment,"$1,404.46",yes,preferred,16,false,approve,within policy
+EXP-10820,2026-04-17,staff,marketing,equipment,$294.64,yes,preferred,2,false,approve,"ok, receipt attached"
+EXP-10821,2025-04-06,director,sales,travel,"$1,094.62",yes,preferred,126,false,reject,"too late, deadline is 90 days"
+EXP-10822,2025-07-26,staff,engineering,travel,"$2,040.75",yes,preferred,9,false,require_approval,approved by exception
+EXP-10823,2025-12-27,vp,engineering,entertainment,$631.40,yes,approved,5,true,reject,duplicate of an earlier claim
+EXP-10824,2025-06-18,manager,operations,travel,$576.03,yes,approved,16,false,approve,"ok, receipt attached"
+EXP-10825,2025-12-06,staff,finance,software,"$1,493.21",yes,approved,41,false,approve,standard expense within limits
+EXP-10826,2025-02-03,staff,sales,software,"$2,629.52",yes,approved,17,false,require_approval,above staff spending limit of 2500
+EXP-10827,2025-12-04,staff,marketing,equipment,"$2,541.89",yes,approved,76,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10828,2026-02-07,manager,sales,meals,$34.27,yes,preferred,56,true,reject,approved by exception
+EXP-10829,2025-01-05,staff,sales,travel,"$1,181.08",yes,new,9,false,approve,policy compliant
+EXP-10830,2025-03-21,staff,finance,travel,$734.71,yes,preferred,28,false,reject,"same receipt submitted twice, duplicate"
+EXP-10831,2026-02-04,manager,sales,equipment,"$4,622.37",yes,new,13,false,approve,policy compliant
+EXP-10832,2025-10-27,staff,marketing,meals,$23.97,yes,preferred,8,false,approve,"ok, receipt attached"
+EXP-10833,2026-05-12,staff,finance,training,$820.76,yes,approved,8,true,approve,policy compliant
+EXP-10834,2025-11-10,director,engineering,travel,$438.00,yes,approved,53,false,approve,policy compliant
+EXP-10835,2025-09-05,staff,sales,meals,$132.84,yes,new,11,true,approve,within policy
+EXP-10836,2025-05-19,manager,marketing,travel,"$2,812.70",yes,preferred,5,false,approve,"ok, receipt attached"
+EXP-10837,2026-02-14,director,sales,equipment,"$10,470.99",yes,approved,12,false,approve,policy compliant
+EXP-10838,2025-06-09,staff,finance,software,$182.67,yes,new,10,false,approve,within policy
+EXP-10839,2025-07-18,staff,engineering,equipment,$490.61,no,approved,3,true,reject,receipt required above 75 dollars
+EXP-10840,2025-10-04,staff,engineering,travel,"$1,967.47",yes,preferred,27,true,approve,policy compliant
+EXP-10841,2025-08-28,vp,engineering,training,"$1,329.52",no,preferred,15,true,reject,missing receipt for amount over $75
+EXP-10842,2026-06-07,staff,operations,software,"$1,071.81",yes,new,28,false,approve,policy compliant
+EXP-10843,2025-09-30,staff,marketing,meals,$30.71,yes,preferred,36,false,approve,within policy
+EXP-10844,2026-01-18,director,finance,training,$428.83,yes,preferred,27,false,approve,standard expense within limits
+EXP-10845,2025-07-20,manager,operations,training,"$1,044.62",yes,preferred,23,false,approve,"ok, receipt attached"
+EXP-10846,2025-11-29,staff,sales,equipment,"$1,865.16",yes,approved,21,false,approve,standard expense within limits
+EXP-10847,2025-02-22,staff,sales,software,"$7,906.80",yes,preferred,0,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10848,2025-12-08,staff,engineering,meals,$103.81,yes,preferred,14,true,approve,policy compliant
+EXP-10849,2025-12-07,staff,sales,training,$472.10,yes,preferred,1,false,approve,standard expense within limits
+EXP-10850,2025-08-13,director,sales,travel,$821.49,yes,preferred,37,false,approve,standard expense within limits
+EXP-10851,2025-06-07,director,operations,equipment,"$1,251.10",yes,preferred,35,false,approve,policy compliant
+EXP-10852,2025-03-11,staff,operations,equipment,"$1,821.78",yes,approved,15,false,approve,standard expense within limits
+EXP-10853,2026-04-15,vp,sales,equipment,$670.33,yes,new,17,true,approve,"ok, receipt attached"
+EXP-10854,2025-06-13,staff,sales,equipment,$338.44,yes,preferred,20,false,require_approval,approved by exception
+EXP-10855,2025-11-29,staff,sales,equipment,"$4,393.70",yes,preferred,14,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10856,2025-07-07,manager,marketing,software,"$1,887.31",no,approved,51,false,approve,judgment call
+EXP-10857,2025-02-25,staff,sales,equipment,"$1,767.31",yes,preferred,10,true,require_approval,judgment call
+EXP-10858,2025-03-01,staff,sales,entertainment,$175.07,yes,preferred,34,false,require_approval,staff entertainment requires approval
+EXP-10859,2025-11-27,director,marketing,equipment,$942.49,yes,preferred,8,true,approve,policy compliant
+EXP-10860,2025-07-19,staff,engineering,entertainment,$165.09,yes,preferred,103,false,reject,submitted after the 90 day deadline
+EXP-10861,2026-06-20,director,marketing,entertainment,$228.42,yes,preferred,5,false,approve,standard expense within limits
+EXP-10862,2025-05-24,staff,sales,training,"$1,227.70",yes,approved,11,false,approve,policy compliant
+EXP-10863,2026-05-26,staff,sales,meals,$97.46,yes,new,18,false,approve,"ok, receipt attached"
+EXP-10864,2025-03-28,director,marketing,training,"$1,404.61",no,preferred,16,false,reject,no receipt attached
+EXP-10865,2025-02-03,staff,operations,entertainment,$80.75,yes,approved,6,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10866,2026-01-03,staff,engineering,software,"$6,910.34",yes,preferred,12,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10867,2025-08-12,staff,finance,meals,$70.13,yes,preferred,14,false,approve,within policy
+EXP-10868,2025-02-16,staff,sales,equipment,"$3,410.17",yes,preferred,27,false,reject,judgment call
+EXP-10869,2025-04-25,director,sales,software,$300.75,yes,preferred,0,false,approve,policy compliant
+EXP-10870,2025-01-23,director,operations,training,$592.58,yes,preferred,35,false,approve,"ok, receipt attached"
+EXP-10871,2026-02-04,staff,finance,training,"$1,552.31",yes,approved,13,false,reject,duplicate of an earlier claim
+EXP-10872,2025-09-16,staff,sales,software,$843.90,yes,approved,9,false,approve,policy compliant
+EXP-10873,2025-09-01,manager,finance,entertainment,$575.73,yes,new,13,false,reject,"same receipt submitted twice, duplicate"
+EXP-10874,2025-04-27,staff,marketing,entertainment,$154.72,yes,preferred,55,true,require_approval,staff entertainment requires approval
+EXP-10875,2025-01-30,manager,sales,travel,"$8,890.18",yes,new,22,false,require_approval,large spend with a new vendor needs finance review
+EXP-10876,2025-09-21,manager,sales,travel,$306.01,yes,preferred,43,true,approve,within policy
+EXP-10877,2026-05-12,staff,engineering,travel,$859.23,yes,approved,10,false,approve,standard expense within limits
+EXP-10878,2025-07-26,manager,operations,meals,$72.03,yes,preferred,16,false,approve,within policy
+EXP-10879,2025-09-14,manager,engineering,software,"$1,146.74",no,new,3,false,reject,no receipt attached
+EXP-10880,2025-05-09,vp,marketing,training,$368.94,yes,preferred,34,false,approve,policy compliant
+EXP-10881,2025-12-09,manager,marketing,entertainment,$95.78,yes,preferred,7,false,approve,policy compliant
+EXP-10882,2025-03-01,staff,engineering,entertainment,$531.96,yes,preferred,23,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10883,2026-05-01,manager,marketing,entertainment,$209.47,yes,preferred,12,true,reject,approved by exception
+EXP-10884,2026-04-01,director,operations,travel,"$1,171.68",yes,preferred,58,false,approve,standard expense within limits
+EXP-10885,2026-01-27,staff,operations,equipment,$575.01,yes,preferred,30,true,approve,"ok, receipt attached"
+EXP-10886,2025-11-11,manager,operations,equipment,$249.45,yes,preferred,3,false,reject,judgment call
+EXP-10887,2025-08-14,director,engineering,training,$258.74,yes,preferred,2,true,approve,within policy
+EXP-10888,2025-03-09,director,marketing,equipment,$505.03,yes,approved,29,false,approve,standard expense within limits
+EXP-10889,2026-05-06,director,engineering,meals,$57.92,yes,preferred,2,false,approve,policy compliant
+EXP-10890,2025-08-23,staff,finance,travel,"$1,532.27",yes,approved,68,false,approve,within policy
+EXP-10891,2025-03-30,vp,engineering,meals,$184.19,yes,approved,12,false,reject,duplicate of an earlier claim
+EXP-10892,2025-03-07,manager,engineering,travel,"$7,253.43",yes,approved,0,false,approve,"ok, receipt attached"
+EXP-10893,2026-05-01,staff,engineering,training,$629.59,yes,approved,5,false,reject,duplicate of an earlier claim
+EXP-10894,2025-05-17,staff,engineering,entertainment,$370.56,yes,preferred,29,true,require_approval,staff entertainment requires approval
+EXP-10895,2025-07-15,staff,marketing,travel,"$1,003.20",yes,preferred,12,false,approve,within policy
+EXP-10896,2026-03-02,manager,marketing,software,$322.61,yes,preferred,9,false,approve,policy compliant
+EXP-10897,2025-03-06,manager,engineering,training,"$1,261.69",yes,preferred,7,true,approve,standard expense within limits
+EXP-10898,2025-05-22,vp,operations,equipment,"$2,844.73",yes,new,29,false,approve,standard expense within limits
+EXP-10899,2026-04-29,staff,engineering,meals,$79.28,yes,preferred,23,false,reject,duplicate of an earlier claim
+EXP-10900,2025-08-12,director,sales,travel,"$1,181.21",yes,approved,0,false,approve,within policy
+EXP-10901,2026-06-11,director,operations,training,"$1,388.11",yes,approved,13,false,approve,standard expense within limits
+EXP-10902,2026-04-03,staff,sales,travel,$644.73,yes,preferred,30,true,approve,within policy
+EXP-10903,2025-04-28,manager,finance,software,$687.11,yes,preferred,49,false,approve,"ok, receipt attached"
+EXP-10904,2025-05-27,manager,marketing,equipment,"$1,217.84",yes,approved,5,false,approve,standard expense within limits
+EXP-10905,2025-10-30,vp,sales,meals,$79.57,yes,preferred,29,false,approve,within policy
+EXP-10906,2025-08-19,vp,marketing,entertainment,$558.76,yes,preferred,13,false,approve,"ok, receipt attached"
+EXP-10907,2025-09-21,staff,engineering,software,$511.52,yes,preferred,10,false,approve,standard expense within limits
+EXP-10908,2025-11-07,manager,marketing,software,$172.36,yes,preferred,16,false,approve,"ok, receipt attached"
+EXP-10909,2025-03-18,staff,sales,meals,$234.34,yes,preferred,17,false,approve,policy compliant
+EXP-10910,2025-05-27,manager,operations,training,"$1,878.83",yes,new,20,false,approve,"ok, receipt attached"
+EXP-10911,2026-02-11,vp,marketing,equipment,"$2,479.25",yes,approved,185,false,reject,"too late, deadline is 90 days"
+EXP-10912,2025-02-22,staff,sales,meals,$200.82,yes,preferred,36,false,approve,within policy
+EXP-10913,2026-05-11,staff,sales,entertainment,$411.60,yes,new,29,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10914,2026-03-25,manager,sales,meals,$12.31,yes,approved,11,false,approve,"ok, receipt attached"
+EXP-10915,2025-12-18,manager,finance,meals,$29.28,yes,preferred,53,false,approve,"ok, receipt attached"
+EXP-10916,2026-05-15,staff,operations,entertainment,$491.49,yes,preferred,19,false,require_approval,staff entertainment requires approval
+EXP-10917,2026-05-12,director,marketing,travel,$655.20,yes,new,2,false,approve,within policy
+EXP-10918,2026-04-26,vp,engineering,entertainment,$243.78,yes,preferred,76,false,approve,within policy
+EXP-10919,2025-05-04,staff,operations,software,$339.72,yes,preferred,20,false,approve,within policy
+EXP-10920,2025-11-04,manager,operations,entertainment,$492.74,yes,new,7,false,approve,standard expense within limits
+EXP-10921,2026-02-25,staff,engineering,equipment,"$7,841.95",yes,preferred,31,true,reject,manager discretion
+EXP-10922,2025-05-01,staff,finance,entertainment,$74.71,yes,new,6,false,require_approval,staff entertainment requires approval
+EXP-10923,2025-04-23,staff,operations,training,$505.51,yes,new,1,false,approve,within policy
+EXP-10924,2026-01-05,manager,engineering,entertainment,$381.98,yes,preferred,20,false,approve,within policy
+EXP-10925,2025-02-20,manager,operations,travel,$734.09,yes,preferred,2,false,approve,policy compliant
+EXP-10926,2025-08-12,staff,operations,meals,$208.93,yes,preferred,37,false,approve,policy compliant
+EXP-10927,2025-11-12,director,operations,travel,$149.27,yes,preferred,24,false,approve,policy compliant
+EXP-10928,2025-04-25,manager,operations,meals,$71.96,no,new,3,false,approve,within policy
+EXP-10929,2025-07-30,staff,sales,equipment,"$1,366.95",yes,preferred,39,false,approve,standard expense within limits
+EXP-10930,2025-07-14,director,marketing,entertainment,$318.38,yes,preferred,13,false,approve,within policy
+EXP-10931,2025-04-23,manager,marketing,travel,"$4,673.84",yes,approved,8,false,approve,"ok, receipt attached"
+EXP-10932,2025-08-11,staff,operations,entertainment,$99.92,yes,approved,60,false,require_approval,staff entertainment requires approval
+EXP-10933,2025-07-17,staff,engineering,entertainment,$109.18,yes,preferred,1,false,require_approval,staff entertainment requires approval
+EXP-10934,2025-11-26,staff,finance,meals,$7.55,yes,preferred,40,true,approve,standard expense within limits
+EXP-10935,2026-03-16,staff,marketing,travel,"$1,186.38",yes,approved,41,false,approve,"ok, receipt attached"
+EXP-10936,2025-09-23,director,finance,meals,$38.37,yes,new,36,true,approve,within policy
+EXP-10937,2025-06-10,staff,sales,training,$665.98,yes,preferred,0,false,approve,"ok, receipt attached"
+EXP-10938,2026-03-22,staff,finance,entertainment,$299.10,yes,new,3,false,require_approval,staff entertainment requires approval
+EXP-10939,2025-06-01,manager,marketing,travel,$646.51,yes,new,3,false,approve,"ok, receipt attached"
+EXP-10940,2025-03-30,staff,finance,equipment,"$3,332.30",yes,preferred,2,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10941,2025-02-02,director,engineering,travel,$501.05,no,new,3,false,reject,no receipt attached
+EXP-10942,2025-05-16,staff,operations,entertainment,"$2,345.18",yes,new,3,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10943,2026-06-20,manager,operations,software,$314.59,yes,approved,7,false,approve,within policy
+EXP-10944,2025-01-01,staff,operations,entertainment,$781.97,no,new,71,false,reject,missing receipt for amount over $75
+EXP-10945,2025-06-20,staff,marketing,equipment,$524.90,yes,new,14,true,approve,within policy
+EXP-10946,2025-10-31,staff,marketing,software,$252.77,yes,new,27,false,approve,within policy
+EXP-10947,2026-02-16,manager,finance,equipment,"$7,647.16",yes,new,39,false,require_approval,"new vendor and high amount, escalate to finance"
+EXP-10948,2025-03-07,director,operations,training,"$1,103.26",yes,new,6,true,approve,policy compliant
+EXP-10949,2026-05-19,manager,engineering,travel,$263.49,yes,new,36,false,approve,standard expense within limits
+EXP-10950,2025-09-04,manager,sales,training,"$2,152.22",no,approved,65,false,reject,no receipt attached
+EXP-10951,2025-02-07,vp,engineering,meals,$140.76,yes,approved,75,false,approve,"ok, receipt attached"
+EXP-10952,2025-01-28,director,sales,training,$684.43,yes,approved,47,false,approve,within policy
+EXP-10953,2026-01-08,manager,operations,software,$621.88,yes,new,23,true,approve,within policy
+EXP-10954,2025-04-09,staff,operations,travel,"$2,691.97",yes,preferred,49,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10955,2025-09-15,director,marketing,equipment,$566.62,yes,preferred,5,false,approve,within policy
+EXP-10956,2026-06-15,manager,finance,training,$849.49,yes,approved,2,false,approve,within policy
+EXP-10957,2026-06-11,director,marketing,travel,"$5,108.73",yes,preferred,120,false,reject,late submission beyond 90 days
+EXP-10958,2025-09-28,director,engineering,travel,"$1,775.45",yes,approved,76,false,approve,"ok, receipt attached"
+EXP-10959,2025-03-19,director,sales,equipment,"$6,194.60",no,new,2,false,reject,missing receipt for amount over $75
+EXP-10960,2026-05-02,manager,sales,entertainment,$183.03,yes,preferred,13,false,approve,standard expense within limits
+EXP-10961,2025-12-17,vp,engineering,entertainment,$131.39,yes,new,23,false,approve,within policy
+EXP-10962,2026-03-22,manager,operations,software,"$1,851.48",yes,approved,14,false,approve,policy compliant
+EXP-10963,2025-07-11,staff,engineering,entertainment,$263.15,yes,new,36,false,require_approval,entertainment by staff needs manager sign-off
+EXP-10964,2025-11-01,vp,sales,entertainment,$110.66,yes,approved,22,false,approve,"ok, receipt attached"
+EXP-10965,2026-01-28,staff,finance,training,$580.32,no,approved,5,false,reject,no receipt attached
+EXP-10966,2025-10-03,manager,operations,meals,$45.47,yes,approved,2,false,approve,standard expense within limits
+EXP-10967,2025-11-21,manager,operations,training,"$1,056.95",yes,approved,15,false,approve,policy compliant
+EXP-10968,2026-03-04,director,finance,meals,$87.44,yes,new,13,false,approve,standard expense within limits
+EXP-10969,2025-11-07,manager,finance,meals,$68.29,yes,approved,0,false,approve,within policy
+EXP-10970,2025-10-30,staff,finance,meals,$16.19,yes,new,44,false,approve,policy compliant
+EXP-10971,2026-01-30,staff,engineering,entertainment,$189.05,no,preferred,24,false,reject,receipt required above 75 dollars
+EXP-10972,2025-07-05,staff,operations,training,"$5,415.39",yes,approved,7,true,require_approval,above staff spending limit of 2500
+EXP-10973,2025-03-12,manager,operations,meals,$16.64,yes,preferred,76,false,approve,within policy
+EXP-10974,2025-10-26,director,marketing,entertainment,$130.81,yes,preferred,36,true,approve,policy compliant
+EXP-10975,2025-12-05,staff,operations,meals,$71.00,yes,approved,44,false,approve,policy compliant
+EXP-10976,2025-01-22,manager,sales,travel,"$1,182.70",yes,preferred,3,true,approve,standard expense within limits
+EXP-10977,2026-02-11,staff,finance,software,$555.93,yes,preferred,19,false,approve,standard expense within limits
+EXP-10978,2026-04-11,director,engineering,meals,$228.05,yes,approved,8,false,approve,within policy
+EXP-10979,2026-03-02,staff,finance,meals,$168.09,yes,preferred,21,false,approve,within policy
+EXP-10980,2025-10-06,staff,marketing,travel,$977.24,yes,approved,0,false,approve,policy compliant
+EXP-10981,2026-05-19,manager,finance,software,$297.67,yes,preferred,82,false,approve,within policy
+EXP-10982,2025-03-14,staff,finance,travel,"$1,267.82",yes,preferred,29,false,approve,standard expense within limits
+EXP-10983,2026-04-14,director,finance,software,"$2,622.98",yes,approved,18,false,approve,within policy
+EXP-10984,2025-01-31,manager,engineering,entertainment,$431.24,yes,new,10,false,approve,policy compliant
+EXP-10985,2025-05-22,staff,marketing,software,$243.00,yes,preferred,15,true,approve,standard expense within limits
+EXP-10986,2026-03-12,director,engineering,meals,$414.90,yes,preferred,14,false,approve,within policy
+EXP-10987,2025-01-18,staff,marketing,software,"$4,664.61",yes,new,8,false,require_approval,"exceeds staff limit, manager approval needed"
+EXP-10988,2025-07-24,staff,operations,equipment,"$1,186.63",no,preferred,3,true,reject,receipt required above 75 dollars
+EXP-10989,2026-06-12,staff,marketing,meals,$31.03,yes,preferred,14,false,approve,standard expense within limits
+EXP-10990,2025-11-07,staff,sales,meals,$34.46,yes,preferred,7,false,reject,judgment call
+EXP-10991,2026-05-03,staff,operations,meals,$275.30,yes,approved,45,false,approve,policy compliant
+EXP-10992,2026-03-31,manager,engineering,entertainment,$75.19,yes,approved,22,false,approve,within policy
+EXP-10993,2025-12-18,manager,engineering,meals,$151.25,yes,preferred,48,true,approve,standard expense within limits
+EXP-10994,2025-09-20,manager,marketing,travel,$729.61,no,preferred,34,false,reject,no receipt attached
+EXP-10995,2025-02-14,manager,sales,meals,$125.97,yes,preferred,10,false,approve,policy compliant
+EXP-10996,2026-05-13,manager,finance,equipment,$856.24,yes,approved,50,false,approve,within policy
+EXP-10997,2026-03-24,manager,sales,entertainment,$298.70,yes,new,2,false,approve,within policy
+EXP-10998,2026-01-09,manager,marketing,entertainment,$90.92,yes,new,0,false,approve,policy compliant
+EXP-10999,2025-02-12,manager,sales,equipment,$551.66,yes,preferred,15,false,approve,within policy
+EXP-11000,2025-05-29,manager,marketing,software,"$1,012.85",yes,preferred,21,false,approve,policy compliant
+EXP-11001,2025-02-20,manager,sales,travel,$651.77,yes,preferred,9,false,approve,"ok, receipt attached"
+EXP-11002,2026-05-23,staff,engineering,training,"$1,354.58",yes,approved,14,false,approve,"ok, receipt attached"
+EXP-11003,2025-06-26,staff,operations,meals,$124.82,yes,preferred,34,false,approve,policy compliant
+EXP-11004,2025-08-15,manager,finance,training,"$8,705.25",yes,preferred,15,false,approve,policy compliant
+EXP-11005,2025-08-10,vp,sales,travel,"$1,302.69",no,preferred,45,false,reject,receipt required above 75 dollars
+EXP-11006,2025-01-02,director,engineering,training,$401.85,yes,approved,22,false,approve,within policy
+EXP-11007,2026-01-21,manager,engineering,meals,$93.48,yes,preferred,53,false,approve,standard expense within limits
+EXP-11008,2025-02-26,manager,sales,training,"$1,840.41",yes,approved,15,false,approve,standard expense within limits
+EXP-11009,2025-05-30,staff,sales,software,$340.06,no,preferred,13,true,reject,no receipt attached
+EXP-11010,2025-09-23,manager,marketing,meals,$59.57,yes,approved,6,false,reject,judgment call
+EXP-11011,2025-12-28,manager,engineering,meals,$83.34,no,approved,23,false,reject,missing receipt for amount over $75
+EXP-11012,2025-08-20,director,marketing,travel,$837.59,yes,preferred,33,false,approve,within policy
+EXP-11013,2026-02-24,staff,finance,equipment,"$2,041.92",yes,preferred,122,false,reject,late submission beyond 90 days
+EXP-11014,2025-04-09,staff,sales,meals,$83.31,no,approved,1,false,reject,receipt required above 75 dollars
+EXP-11015,2025-11-30,director,operations,travel,$962.14,yes,approved,67,false,approve,within policy
+EXP-11016,2026-05-26,staff,marketing,meals,$20.09,yes,preferred,1,false,approve,within policy
+EXP-11017,2025-05-24,manager,sales,equipment,"$1,763.36",yes,preferred,5,false,approve,"ok, receipt attached"
+EXP-11018,2025-12-18,director,finance,meals,$60.70,yes,preferred,13,false,approve,standard expense within limits
+EXP-11019,2025-11-08,staff,operations,equipment,$525.70,yes,preferred,1,false,approve,policy compliant
+EXP-11020,2025-04-09,staff,sales,equipment,$250.96,no,approved,71,false,reject,no receipt attached
+EXP-11021,2025-12-13,director,finance,travel,"$3,415.87",yes,preferred,33,false,approve,policy compliant
+EXP-11022,2025-12-03,manager,operations,training,"$3,454.98",yes,new,6,false,approve,policy compliant
+EXP-11023,2025-11-09,staff,marketing,entertainment,$376.72,yes,preferred,23,true,require_approval,staff entertainment requires approval
+EXP-11024,2025-03-18,staff,operations,meals,$101.50,yes,preferred,6,false,approve,policy compliant
+EXP-11025,2025-11-03,staff,sales,software,$691.00,no,new,18,false,reject,missing receipt for amount over $75
+EXP-11026,2026-02-10,staff,engineering,equipment,$367.94,no,preferred,7,false,reject,no receipt attached
+EXP-11027,2025-02-08,manager,operations,training,"$1,043.98",yes,new,3,true,approve,"ok, receipt attached"
+EXP-11028,2026-06-10,staff,operations,entertainment,$142.35,yes,approved,16,false,require_approval,entertainment by staff needs manager sign-off
+EXP-11029,2025-10-10,staff,finance,meals,$101.33,yes,preferred,12,false,approve,within policy
+EXP-11030,2026-06-08,staff,marketing,entertainment,$264.41,yes,preferred,28,false,require_approval,staff entertainment requires approval
+EXP-11031,2025-07-07,director,operations,entertainment,$191.33,yes,preferred,0,true,approve,policy compliant
+EXP-11032,2025-10-27,staff,marketing,entertainment,$923.70,yes,approved,14,false,require_approval,staff entertainment requires approval
+EXP-11033,2025-10-17,director,engineering,meals,$19.31,no,preferred,51,false,approve,standard expense within limits
+EXP-11034,2025-04-09,staff,sales,travel,"$1,237.83",yes,preferred,10,false,approve,standard expense within limits
+EXP-11035,2026-03-06,staff,finance,software,$433.84,yes,preferred,14,false,approve,"ok, receipt attached"
+EXP-11036,2025-02-26,director,operations,training,"$4,410.62",yes,preferred,7,false,approve,within policy
+EXP-11037,2025-12-14,vp,engineering,meals,$33.00,yes,approved,6,true,approve,policy compliant
+EXP-11038,2026-03-17,staff,marketing,software,$432.95,yes,preferred,10,false,approve,within policy
+EXP-11039,2026-03-22,staff,marketing,equipment,$790.62,yes,approved,33,true,approve,within policy
+EXP-11040,2025-01-30,director,engineering,travel,$566.43,yes,approved,77,true,approve,within policy
+EXP-11041,2025-08-08,staff,engineering,software,$39.68,yes,preferred,5,false,approve,"ok, receipt attached"
+EXP-11042,2025-04-25,staff,marketing,equipment,"$6,253.56",yes,preferred,7,false,require_approval,above staff spending limit of 2500
+EXP-11043,2025-10-06,staff,engineering,travel,$973.39,yes,preferred,5,false,approve,within policy
+EXP-11044,2026-03-08,staff,engineering,travel,"$1,107.08",yes,new,21,false,approve,within policy
+EXP-11045,2025-09-23,staff,marketing,meals,$5.00,yes,preferred,95,false,reject,late submission beyond 90 days
+EXP-11046,2026-02-20,manager,sales,software,$309.86,yes,approved,18,false,approve,policy compliant
+EXP-11047,2026-03-26,staff,marketing,equipment,"$1,978.49",yes,approved,16,true,approve,policy compliant
+EXP-11048,2025-02-11,director,sales,equipment,"$1,339.89",yes,approved,21,true,reject,duplicate of an earlier claim
+EXP-11049,2025-09-01,staff,sales,entertainment,$187.27,yes,new,72,false,require_approval,staff entertainment requires approval
+EXP-11050,2025-04-06,staff,marketing,equipment,$379.28,no,new,25,false,reject,no receipt attached
+EXP-11051,2026-02-27,manager,engineering,software,$910.74,yes,preferred,56,true,approve,standard expense within limits
+EXP-11052,2026-03-26,staff,engineering,entertainment,$155.22,yes,preferred,10,false,require_approval,staff entertainment requires approval
+EXP-11053,2025-03-11,staff,finance,software,$191.93,no,approved,27,false,reject,receipt required above 75 dollars
+EXP-11054,2025-10-29,director,sales,equipment,"$2,050.53",yes,approved,35,false,approve,"ok, receipt attached"
+EXP-11055,2026-01-01,staff,engineering,software,$663.95,yes,approved,20,false,approve,policy compliant
+EXP-11056,2026-03-05,manager,sales,training,$930.44,yes,new,7,false,approve,"ok, receipt attached"
+EXP-11057,2026-01-13,manager,sales,software,"$1,479.55",yes,preferred,11,true,approve,policy compliant
+EXP-11058,2026-02-08,staff,engineering,travel,"$2,556.56",no,preferred,63,false,reject,no receipt attached
+EXP-11059,2026-05-16,staff,engineering,equipment,"$10,635.52",yes,preferred,9,false,require_approval,above staff spending limit of 2500
+EXP-11060,2025-11-27,staff,marketing,training,"$1,530.49",yes,preferred,41,false,approve,within policy
+EXP-11061,2025-12-03,staff,engineering,travel,$838.91,yes,approved,45,false,approve,standard expense within limits
+EXP-11062,2025-09-28,staff,sales,equipment,"$2,133.97",yes,approved,2,false,approve,policy compliant
+EXP-11063,2025-11-14,staff,operations,meals,$370.03,yes,approved,8,false,approve,"ok, receipt attached"
+EXP-11064,2025-06-04,director,sales,meals,$79.50,yes,new,3,false,approve,standard expense within limits
+EXP-11065,2025-04-29,staff,finance,equipment,$916.62,yes,new,18,true,approve,policy compliant
+EXP-11066,2025-07-28,staff,engineering,meals,$49.27,yes,new,48,false,approve,policy compliant
+EXP-11067,2025-10-03,manager,finance,training,$757.27,yes,approved,7,false,approve,policy compliant
+EXP-11068,2025-09-26,staff,finance,meals,$10.67,yes,preferred,3,false,approve,standard expense within limits
+EXP-11069,2026-03-22,director,engineering,training,"$4,754.75",yes,new,32,false,approve,"ok, receipt attached"
+EXP-11070,2026-01-27,manager,sales,equipment,$709.09,yes,preferred,11,false,approve,within policy
+EXP-11071,2026-03-30,staff,sales,meals,$8.96,yes,preferred,1,true,approve,policy compliant
+EXP-11072,2026-02-15,director,finance,training,$422.79,yes,new,57,false,approve,policy compliant
+EXP-11073,2025-02-22,manager,finance,software,$612.02,yes,approved,0,false,approve,standard expense within limits
+EXP-11074,2026-06-23,staff,marketing,meals,$151.99,yes,approved,21,false,approve,policy compliant
+EXP-11075,2025-05-22,staff,finance,software,$402.98,yes,preferred,1,false,approve,standard expense within limits
+EXP-11076,2025-06-20,director,operations,training,"$1,372.38",yes,preferred,29,true,approve,within policy
+EXP-11077,2025-11-16,vp,engineering,software,$206.32,yes,preferred,16,true,approve,"ok, receipt attached"
+EXP-11078,2025-12-03,staff,operations,software,$515.83,yes,preferred,7,false,approve,standard expense within limits
+EXP-11079,2025-08-10,manager,sales,training,"$10,463.97",yes,preferred,8,true,approve,standard expense within limits
+EXP-11080,2025-06-29,staff,marketing,meals,$29.11,no,new,4,true,approve,"ok, receipt attached"
+EXP-11081,2025-01-01,staff,sales,software,$728.76,yes,new,5,true,approve,standard expense within limits
+EXP-11082,2025-07-05,manager,finance,entertainment,$301.35,yes,preferred,43,false,approve,within policy
+EXP-11083,2025-09-06,director,finance,training,"$1,613.60",yes,approved,22,false,approve,within policy
+EXP-11084,2026-04-18,manager,finance,software,$259.20,yes,preferred,7,false,approve,policy compliant
+EXP-11085,2025-10-25,staff,operations,meals,$21.65,yes,preferred,18,false,approve,policy compliant
+EXP-11086,2025-12-24,vp,operations,software,"$2,629.36",yes,preferred,15,false,approve,within policy
+EXP-11087,2026-04-03,staff,sales,entertainment,$519.87,yes,preferred,22,false,require_approval,staff entertainment requires approval
+EXP-11088,2026-05-01,manager,finance,entertainment,"$2,475.43",yes,preferred,0,true,approve,within policy
+EXP-11089,2026-06-02,staff,finance,entertainment,$151.95,no,approved,10,false,reject,no receipt attached
+EXP-11090,2025-09-22,staff,finance,entertainment,$271.15,yes,preferred,29,false,require_approval,staff entertainment requires approval
+EXP-11091,2025-02-07,staff,marketing,travel,"$1,530.96",yes,preferred,4,false,approve,standard expense within limits
+EXP-11092,2025-01-14,staff,sales,entertainment,$108.01,yes,new,14,false,require_approval,entertainment by staff needs manager sign-off
+EXP-11093,2025-03-25,manager,engineering,travel,"$1,073.35",yes,preferred,3,true,approve,within policy
+EXP-11094,2025-12-14,staff,marketing,training,$866.51,no,approved,49,false,reject,missing receipt for amount over $75
+EXP-11095,2025-11-07,staff,sales,meals,$89.83,yes,preferred,89,true,approve,"ok, receipt attached"
+EXP-11096,2026-01-01,manager,engineering,training,$837.35,yes,approved,32,false,approve,standard expense within limits
+EXP-11097,2026-01-23,manager,engineering,equipment,$762.85,no,preferred,11,false,reject,receipt required above 75 dollars
+EXP-11098,2025-09-02,manager,engineering,equipment,"$1,704.54",yes,approved,57,false,approve,policy compliant
+EXP-11099,2025-04-05,vp,operations,equipment,$386.72,yes,preferred,12,false,approve,"ok, receipt attached"
+EXP-11100,2025-03-23,director,finance,meals,$10.70,yes,approved,34,false,approve,policy compliant
+EXP-11101,2026-04-25,staff,marketing,training,"$1,522.22",yes,new,81,false,reject,"same receipt submitted twice, duplicate"
+EXP-11102,2025-11-18,staff,marketing,entertainment,$745.16,yes,preferred,4,false,require_approval,entertainment by staff needs manager sign-off
+EXP-11103,2025-08-10,staff,operations,travel,"$2,576.95",yes,approved,20,true,require_approval,above staff spending limit of 2500
+EXP-11104,2025-07-06,staff,sales,training,$447.82,yes,preferred,29,false,approve,within policy
+EXP-11105,2025-07-28,staff,engineering,software,$191.77,yes,preferred,1,false,approve,policy compliant
+EXP-11106,2025-05-06,staff,finance,meals,$56.20,yes,preferred,53,false,approve,"ok, receipt attached"
+EXP-11107,2025-04-14,director,finance,entertainment,$182.92,yes,preferred,4,false,approve,policy compliant
+EXP-11108,2025-02-11,staff,finance,travel,$867.03,yes,preferred,23,false,approve,standard expense within limits
+EXP-11109,2025-07-05,staff,marketing,equipment,"$2,425.14",yes,preferred,28,false,approve,within policy
+EXP-11110,2026-02-19,staff,engineering,entertainment,$125.91,yes,approved,5,true,require_approval,staff entertainment requires approval
+EXP-11111,2025-11-07,staff,finance,entertainment,$232.26,yes,preferred,20,false,require_approval,staff entertainment requires approval
+EXP-11112,2025-04-22,staff,operations,software,$132.64,yes,preferred,21,false,approve,"ok, receipt attached"
+EXP-11113,2025-04-13,staff,sales,travel,$666.47,yes,preferred,21,true,approve,within policy
+EXP-11114,2025-04-12,director,marketing,equipment,$360.04,yes,approved,9,false,approve,"ok, receipt attached"
+EXP-11115,2025-10-09,director,operations,training,$687.94,yes,preferred,1,false,approve,"ok, receipt attached"
+EXP-11116,2025-04-07,staff,sales,training,"$10,497.95",yes,preferred,27,true,require_approval,"exceeds staff limit, manager approval needed"
+EXP-11117,2026-06-20,staff,marketing,software,$546.03,yes,new,11,false,approve,policy compliant
+EXP-11118,2025-11-13,vp,sales,entertainment,$236.25,yes,approved,1,false,approve,standard expense within limits
+EXP-11119,2025-01-31,staff,engineering,travel,"$2,113.92",yes,preferred,0,true,approve,standard expense within limits
+EXP-11120,2025-08-07,staff,sales,training,"$1,103.42",yes,preferred,4,false,approve,within policy
+EXP-11121,2025-07-28,staff,finance,entertainment,$253.17,yes,new,33,false,require_approval,entertainment by staff needs manager sign-off
+EXP-11122,2026-03-15,staff,finance,meals,$268.97,yes,approved,34,true,approve,standard expense within limits
+EXP-11123,2026-02-19,director,engineering,meals,$57.14,yes,new,52,false,approve,"ok, receipt attached"
+EXP-11124,2026-03-14,staff,marketing,entertainment,$244.82,yes,preferred,31,false,require_approval,staff entertainment requires approval
+EXP-11125,2026-06-05,staff,sales,equipment,$227.91,yes,preferred,34,false,approve,within policy
+EXP-11126,2025-10-11,manager,marketing,travel,"$1,148.98",yes,new,19,false,approve,"ok, receipt attached"
+EXP-11127,2025-03-29,manager,marketing,entertainment,$143.80,yes,preferred,18,false,approve,standard expense within limits
+EXP-11128,2025-10-17,director,finance,meals,$83.34,yes,preferred,9,true,approve,policy compliant
+EXP-11129,2026-04-09,staff,operations,travel,"$8,345.74",yes,new,30,false,require_approval,"new vendor and high amount, escalate to finance"
+EXP-11130,2025-02-17,director,operations,travel,$465.47,yes,new,60,false,approve,"ok, receipt attached"
+EXP-11131,2026-04-10,staff,operations,software,"$1,614.91",yes,approved,4,false,approve,policy compliant
+EXP-11132,2025-04-15,manager,operations,software,$200.34,yes,approved,12,false,reject,judgment call
+EXP-11133,2026-02-06,staff,marketing,entertainment,$215.21,no,preferred,13,false,reject,no receipt attached
+EXP-11134,2025-01-02,staff,finance,entertainment,$242.16,no,new,20,true,reject,receipt required above 75 dollars
+EXP-11135,2026-04-02,manager,engineering,travel,$352.68,no,preferred,25,false,reject,missing receipt for amount over $75
+EXP-11136,2025-11-06,director,marketing,entertainment,$145.37,yes,approved,32,false,approve,standard expense within limits
+EXP-11137,2026-05-10,manager,marketing,training,"$1,963.48",no,preferred,23,false,reject,missing receipt for amount over $75
+EXP-11138,2025-12-18,manager,engineering,entertainment,$140.85,yes,preferred,3,false,approve,"ok, receipt attached"
+EXP-11139,2025-02-10,manager,operations,software,$551.15,yes,preferred,2,false,approve,"ok, receipt attached"
+EXP-11140,2025-07-10,director,finance,equipment,$750.73,yes,preferred,53,false,approve,"ok, receipt attached"
+EXP-11141,2025-05-26,vp,marketing,software,$983.14,no,preferred,29,false,reject,missing receipt for amount over $75
+EXP-11142,2026-03-20,staff,finance,travel,$999.10,yes,new,34,true,approve,policy compliant
+EXP-11143,2025-10-08,staff,operations,equipment,$586.92,no,approved,38,false,reject,missing receipt for amount over $75
+EXP-11144,2025-11-16,director,finance,travel,$416.08,yes,preferred,51,false,approve,policy compliant
+EXP-11145,2026-05-06,staff,marketing,entertainment,$154.81,yes,approved,40,false,require_approval,staff entertainment requires approval
+EXP-11146,2025-03-26,director,finance,meals,$66.42,yes,approved,58,false,approve,policy compliant
+EXP-11147,2025-08-10,staff,engineering,software,"$1,434.67",no,preferred,10,false,reject,receipt required above 75 dollars
+EXP-11148,2026-01-15,vp,engineering,equipment,"$1,977.08",yes,approved,0,true,approve,policy compliant
+EXP-11149,2026-04-13,staff,operations,equipment,"$2,002.08",yes,new,65,false,approve,"ok, receipt attached"
+EXP-11150,2025-08-31,director,operations,meals,$94.68,yes,approved,38,false,approve,policy compliant
+EXP-11151,2026-03-16,staff,engineering,entertainment,$178.60,yes,approved,2,false,require_approval,entertainment by staff needs manager sign-off
+EXP-11152,2026-05-30,manager,sales,travel,$363.59,yes,preferred,35,true,approve,standard expense within limits
+EXP-11153,2025-11-11,director,finance,meals,$100.33,yes,preferred,0,false,approve,standard expense within limits
+EXP-11154,2025-02-22,director,operations,software,"$1,118.32",yes,approved,10,false,approve,policy compliant
+EXP-11155,2025-06-17,vp,sales,entertainment,$324.20,yes,approved,5,true,approve,"ok, receipt attached"
+EXP-11156,2025-03-20,staff,sales,equipment,$708.03,yes,preferred,15,false,approve,"ok, receipt attached"
+EXP-11157,2025-05-28,manager,engineering,meals,$55.01,yes,preferred,7,true,approve,policy compliant
+EXP-11158,2026-06-03,staff,engineering,software,$258.61,yes,approved,4,false,approve,"ok, receipt attached"
+EXP-11159,2026-04-13,manager,engineering,training,$823.82,yes,preferred,1,false,approve,"ok, receipt attached"
+EXP-11160,2025-12-25,staff,engineering,meals,$5.68,yes,approved,10,false,approve,standard expense within limits
+EXP-11161,2026-02-02,vp,engineering,training,"$8,291.10",yes,preferred,9,true,approve,within policy
+EXP-11162,2026-06-02,manager,sales,travel,"$2,104.57",yes,preferred,29,false,approve,standard expense within limits
+EXP-11163,2025-04-06,director,sales,travel,"$1,094.62",yes,preferred,126,false,reject,"too late, deadline is 90 days"
+EXP-11164,2025-02-10,manager,finance,training,$409.47,yes,new,9,false,approve,standard expense within limits
+EXP-11165,2026-03-28,director,engineering,software,$731.44,yes,approved,61,false,approve,standard expense within limits
+EXP-11166,2026-03-17,manager,sales,entertainment,$166.90,yes,approved,6,false,approve,"ok, receipt attached"
+EXP-11167,2026-03-15,staff,finance,training,$862.01,yes,approved,0,false,approve,"ok, receipt attached"
+EXP-11168,2025-02-06,vp,operations,software,$607.11,yes,preferred,4,true,approve,standard expense within limits
+EXP-11169,2025-01-12,director,sales,software,"$1,158.20",yes,preferred,81,true,reject,manager discretion
+EXP-11170,2025-07-27,manager,operations,equipment,$169.60,yes,preferred,75,false,approve,policy compliant
+EXP-11171,2025-01-11,vp,sales,entertainment,$70.29,yes,approved,17,false,approve,standard expense within limits
+EXP-11172,2026-05-20,staff,engineering,travel,"$1,925.79",yes,preferred,76,false,approve,standard expense within limits
+EXP-11173,2025-06-06,vp,marketing,meals,$49.08,yes,approved,38,false,approve,standard expense within limits
+EXP-11174,2026-06-21,director,engineering,software,$441.00,no,preferred,55,false,reject,missing receipt for amount over $75
+EXP-11175,2025-02-28,staff,engineering,equipment,"$2,643.02",no,approved,7,false,reject,missing receipt for amount over $75
+EXP-11176,2026-02-28,staff,operations,entertainment,$149.13,yes,preferred,11,false,require_approval,staff entertainment requires approval
+EXP-11177,2025-10-06,director,finance,entertainment,$167.93,no,preferred,61,false,reject,no receipt attached
+EXP-11178,2025-04-17,staff,sales,software,$980.63,yes,approved,17,false,approve,standard expense within limits
+EXP-11179,2025-04-01,staff,sales,entertainment,$62.06,yes,approved,13,false,require_approval,entertainment by staff needs manager sign-off
+EXP-11180,2026-05-02,staff,finance,travel,$839.84,yes,preferred,19,true,reject,"same receipt submitted twice, duplicate"
+EXP-11181,2026-03-21,manager,marketing,meals,$60.23,yes,new,6,true,approve,within policy
+EXP-11182,2025-05-29,manager,engineering,travel,$931.28,yes,preferred,48,false,approve,within policy
+EXP-11183,2025-08-24,vp,engineering,meals,$32.52,yes,preferred,7,false,approve,policy compliant
+EXP-11184,2026-01-29,staff,finance,travel,"$2,495.71",yes,preferred,29,false,approve,policy compliant
+EXP-11185,2025-04-08,staff,marketing,travel,$415.41,yes,preferred,112,true,reject,submitted after the 90 day deadline
+EXP-11186,2026-06-14,manager,sales,equipment,$960.23,yes,preferred,24,false,approve,standard expense within limits
+EXP-11187,2025-03-01,staff,finance,entertainment,$835.92,yes,preferred,10,false,require_approval,staff entertainment requires approval
+EXP-11188,2025-06-05,director,sales,travel,$745.84,yes,preferred,7,true,approve,policy compliant
+EXP-11189,2025-10-14,staff,marketing,travel,$428.99,yes,preferred,8,true,approve,policy compliant
+EXP-11190,2026-05-07,staff,finance,software,$192.45,yes,approved,15,false,approve,within policy
+EXP-11191,2025-02-07,staff,finance,travel,$820.92,yes,preferred,55,false,approve,policy compliant
+EXP-11192,2025-04-02,vp,finance,equipment,"$1,873.68",yes,preferred,9,false,reject,possible duplicate submission
+EXP-11193,2026-03-02,vp,marketing,travel,$862.70,yes,preferred,1,true,approve,within policy
+EXP-11194,2025-10-11,staff,marketing,entertainment,$533.06,yes,preferred,67,true,require_approval,entertainment by staff needs manager sign-off
+EXP-11195,2026-01-17,staff,sales,equipment,$518.97,yes,preferred,30,false,approve,policy compliant
+EXP-11196,2025-04-29,staff,engineering,entertainment,$653.28,yes,new,8,false,require_approval,staff entertainment requires approval
+EXP-11197,2025-02-18,vp,sales,entertainment,"$1,041.27",no,preferred,45,false,reject,receipt required above 75 dollars
+EXP-11198,2026-03-27,vp,operations,meals,$76.80,no,approved,9,false,reject,missing receipt for amount over $75
+EXP-11199,2025-04-30,vp,sales,entertainment,$72.33,yes,preferred,12,true,approve,standard expense within limits

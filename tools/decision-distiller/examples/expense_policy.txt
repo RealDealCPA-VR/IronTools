@@ -1,0 +1,11 @@
+# The written expense policy, as finance believes it is applied.
+# Format: [name:] IF <feature> <op> <value> [AND ...] THEN <decision>
+# Operators: = != > >= < <= in not_in ; sets as {a, b}
+late: IF days_since_trip > 90 THEN reject
+no-receipt: IF has_receipt = false AND amount > 75 THEN reject
+new-vendor: IF amount > 5000 AND vendor_status = new THEN require_approval
+staff-limit: IF employee_level = staff AND amount > 2500 THEN require_approval
+staff-entertainment: IF employee_level = staff AND category = entertainment THEN require_approval
+# This one is wrong on purpose: history shows managers' entertainment is approved without review
+manager-entertainment: IF employee_level = manager AND category = entertainment THEN require_approval
+small-meals: IF category = meals AND amount <= 50 THEN approve

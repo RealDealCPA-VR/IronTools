@@ -70,7 +70,7 @@ def parse_date(value):
     if len(s) < 8:
         return None
     s = _re.sub(r"(Z|[+-]\d{2}:?\d{2})$", "", s)
-    s = _re.sub(r"\.\d+$", "", s)
+    s = _re.sub(r"(\d{2}:\d{2}:\d{2})\.\d+$", r"\1", s)
     for fmt in _DATE_FORMATS:
         try:
             return _dt.datetime.strptime(s, fmt).date()

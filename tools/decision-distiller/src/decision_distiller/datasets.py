@@ -43,7 +43,13 @@ def expense_reports(n: int = 1200, seed: int = 0, noise: float = 0.03) -> list[R
         days = int(rng.expovariate(1 / 25))
         submitted = _date(rng)
         international = rng.random() < 0.2
-        duplicate = rng.random() < 0.04  # hidden factor: not a column
+        duplicate = bool(rows) and rng.random() < 0.04  # hidden factor: not a column
+        if duplicate:  # the same claim submitted again: identical fields, different outcome
+            src = rows[rng.randrange(len(rows))]
+            level, cat, vendor, submitted = src["employee_level"], src["category"], src["vendor_status"], \
+                dt.date.fromisoformat(src["submitted"])
+            amount, receipt = float(src["amount"].lstrip("$").replace(",", "")), src["has_receipt"] == "yes"
+            days, international = src["days_since_trip"], src["international"] == "true"
         if days > 90:
             label, why = "reject", rng.choice(["submitted after the 90 day deadline", "late submission beyond 90 days",
                                                "too late, deadline is 90 days"])
@@ -70,8 +76,9 @@ def expense_reports(n: int = 1200, seed: int = 0, noise: float = 0.03) -> list[R
         if rng.random() < noise:
             label = rng.choice([c for c in ("approve", "reject", "require_approval") if c != label])
             why = rng.choice(["judgment call", "approved by exception", "manager discretion"])
+        dept = src["department"] if duplicate else rng.choice(depts)
         rows.append({"report_id": f"EXP-{10000 + i}", "submitted": submitted.isoformat(), "employee_level": level,
-                     "department": rng.choice(depts), "category": cat, "amount": _money(amount),
+                     "department": dept, "category": cat, "amount": _money(amount),
                      "has_receipt": "yes" if receipt else "no", "vendor_status": vendor, "days_since_trip": days,
                      "international": "true" if international else "false", "decision": label, "rationale": why})
     return rows

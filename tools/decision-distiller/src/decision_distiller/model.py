@@ -91,8 +91,10 @@ class DecisionModel:
             if target_accuracy is not None:
                 rec = recommend_threshold(cv.curve, target_accuracy)
                 target_met = rec is not None
-                if rec is None:  # unreachable: automate only the most reliable slice
-                    rec = max((p for p in cv.curve if p.accuracy is not None), key=lambda p: (p.accuracy, p.coverage))
+                if rec is None:  # unreachable: the most accurate slice that still automates >= 10% of cases
+                    pts = [p for p in cv.curve if p.accuracy is not None and p.coverage >= 0.10] or \
+                          [p for p in cv.curve if p.accuracy is not None]
+                    rec = max(pts, key=lambda p: (p.accuracy, p.coverage))
                 threshold = rec.threshold
             else:
                 threshold = 0.0
@@ -149,7 +151,7 @@ class DecisionModel:
         p = self.predict(record, threshold)
         lines = [f"Decision: {p.decision}"]
         if p.escalated:
-            lines.append(f"  (tree suggests {p.suggested}, but confidence {p.confidence:.2f} < threshold {p.threshold:.2f})")
+            lines.append(f"  (tree suggests {p.suggested}, but confidence {p.confidence:.3f} < threshold {p.threshold:.3f})")
         lines.append(f"Confidence: {p.confidence:.3f} (Wilson {self.level:.0%} lower bound; leaf saw "
                      + ", ".join(f"{c}={n}" for c, n in sorted(p.leaf_counts.items()) if n) + f", n={p.leaf_n})")
         lines.append("Because:")

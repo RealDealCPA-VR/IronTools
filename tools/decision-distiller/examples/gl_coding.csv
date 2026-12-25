@@ -1,0 +1,1001 @@
+invoice_id,invoice_date,vendor_category,item_type,amount,recurring,department,gl_account
+INV-50000,2025-01-20,office,toner,222.73,False,facilities,6300-Office Supplies
+INV-50001,2026-03-08,telecom,phone,54.48,True,it,6200-Telecom
+INV-50002,2026-05-12,software,license,1582.63,True,sales,6100-Software
+INV-50003,2025-09-23,office,paper,83.36,False,finance,6300-Office Supplies
+INV-50004,2025-06-09,hardware,monitor,408.34,False,it,6310-Small Equipment
+INV-50005,2026-02-17,hardware,laptop,1443.2,False,finance,6310-Small Equipment
+INV-50006,2025-03-09,office,toner,181.11,False,it,6300-Office Supplies
+INV-50007,2025-08-09,consulting,audit,17321.81,True,it,6600-Professional Fees
+INV-50008,2026-05-12,utilities,electricity,1147.76,True,it,6500-Utilities
+INV-50009,2025-02-11,hardware,monitor,355.6,False,sales,6600-Professional Fees
+INV-50010,2025-04-11,consulting,advisory,6162.53,False,it,6600-Professional Fees
+INV-50011,2026-06-10,utilities,electricity,1197.72,True,finance,6500-Utilities
+INV-50012,2025-10-20,hardware,monitor,194.97,False,hr,6310-Small Equipment
+INV-50013,2026-06-15,consulting,audit,9188.23,False,sales,6600-Professional Fees
+INV-50014,2025-09-16,utilities,water,320.93,True,it,6500-Utilities
+INV-50015,2025-04-05,telecom,phone,76.7,True,finance,6200-Telecom
+INV-50016,2026-02-02,telecom,internet,156.67,True,it,6200-Telecom
+INV-50017,2026-02-26,consulting,audit,26286.96,False,facilities,6600-Professional Fees
+INV-50018,2026-02-17,hardware,monitor,234.31,False,finance,6310-Small Equipment
+INV-50019,2025-06-13,hardware,laptop,1028.3,False,hr,6310-Small Equipment
+INV-50020,2025-03-14,software,subscription,498.29,True,sales,6100-Software
+INV-50021,2025-06-24,consulting,audit,10721.16,True,facilities,6600-Professional Fees
+INV-50022,2025-01-07,software,license,3405.8,False,facilities,6100-Software
+INV-50023,2026-02-23,software,subscription,233.55,True,it,6100-Software
+INV-50024,2026-01-13,software,subscription,280.69,True,hr,6100-Software
+INV-50025,2026-01-19,office,toner,148.53,False,finance,6300-Office Supplies
+INV-50026,2026-01-14,consulting,advisory,3665.05,False,sales,6600-Professional Fees
+INV-50027,2025-11-24,software,license,1989.89,False,finance,6100-Software
+INV-50028,2026-05-19,office,toner,105.8,False,facilities,6300-Office Supplies
+INV-50029,2026-03-09,utilities,water,292.48,True,finance,6100-Software
+INV-50030,2026-03-25,hardware,laptop,1492.06,False,facilities,6310-Small Equipment
+INV-50031,2026-04-30,hardware,server,13909.56,False,finance,1500-Fixed Assets
+INV-50032,2025-09-08,telecom,internet,186.45,True,finance,6200-Telecom
+INV-50033,2025-07-05,telecom,phone,83.91,True,sales,6200-Telecom
+INV-50034,2026-06-10,hardware,monitor,205.04,False,finance,6310-Small Equipment
+INV-50035,2026-03-03,hardware,laptop,1881.86,False,it,6310-Small Equipment
+INV-50036,2025-03-22,hardware,server,14852.71,False,facilities,1500-Fixed Assets
+INV-50037,2025-08-30,office,paper,51.23,False,it,6300-Office Supplies
+INV-50038,2025-12-19,hardware,monitor,548.03,False,hr,6310-Small Equipment
+INV-50039,2025-03-21,utilities,water,142.18,True,hr,6500-Utilities
+INV-50040,2025-08-22,consulting,audit,22429.66,False,facilities,6600-Professional Fees
+INV-50041,2025-10-10,utilities,water,142.69,True,sales,6500-Utilities
+INV-50042,2026-06-01,software,license,2089.69,False,hr,6100-Software
+INV-50043,2025-02-20,telecom,phone,75.61,True,sales,6100-Software
+INV-50044,2026-04-18,software,subscription,514.08,True,facilities,6100-Software
+INV-50045,2026-05-11,hardware,server,10979.38,True,it,1500-Fixed Assets
+INV-50046,2025-11-01,consulting,audit,24464.67,False,it,6600-Professional Fees
+INV-50047,2025-03-16,hardware,laptop,3239.83,False,it,1500-Fixed Assets
+INV-50048,2025-06-19,telecom,phone,67.05,True,sales,6200-Telecom
+INV-50049,2025-08-25,consulting,advisory,3333.78,False,facilities,6600-Professional Fees
+INV-50050,2025-05-16,travel,hotel,341.16,False,hr,6400-Travel
+INV-50051,2026-01-02,hardware,laptop,1276.41,False,facilities,6310-Small Equipment
+INV-50052,2025-01-20,utilities,water,127.81,True,sales,6500-Utilities
+INV-50053,2025-07-25,hardware,monitor,566.58,False,facilities,6310-Small Equipment
+INV-50054,2025-09-03,telecom,internet,65.17,True,hr,6200-Telecom
+INV-50055,2025-11-16,travel,hotel,493.88,False,facilities,6400-Travel
+INV-50056,2025-10-13,software,license,1655.47,False,hr,6100-Software
+INV-50057,2025-07-23,travel,hotel,547.96,False,finance,6400-Travel
+INV-50058,2025-11-25,consulting,advisory,9667.44,False,sales,6600-Professional Fees
+INV-50059,2026-06-13,telecom,phone,103.18,True,sales,6200-Telecom
+INV-50060,2025-03-21,utilities,electricity,548.11,True,hr,6300-Office Supplies
+INV-50061,2025-03-02,hardware,monitor,299.2,False,facilities,6310-Small Equipment
+INV-50062,2025-12-15,travel,flight,870.84,False,finance,6400-Travel
+INV-50063,2025-11-26,telecom,phone,140.52,True,facilities,6200-Telecom
+INV-50064,2026-03-14,software,subscription,528.23,True,hr,6100-Software
+INV-50065,2026-04-20,travel,flight,491.52,False,it,6400-Travel
+INV-50066,2026-03-27,utilities,electricity,1375.61,True,finance,6500-Utilities
+INV-50067,2025-02-26,hardware,monitor,325.81,False,it,6310-Small Equipment
+INV-50068,2026-05-09,telecom,phone,102.59,True,finance,6200-Telecom
+INV-50069,2025-03-03,consulting,advisory,5478.54,False,hr,6600-Professional Fees
+INV-50070,2025-02-24,office,paper,82.55,False,hr,6300-Office Supplies
+INV-50071,2025-08-13,telecom,phone,98.44,True,sales,6200-Telecom
+INV-50072,2025-08-28,software,license,2978.66,False,hr,6100-Software
+INV-50073,2025-11-06,hardware,monitor,196.53,False,hr,6310-Small Equipment
+INV-50074,2025-09-06,office,paper,79.92,False,it,6300-Office Supplies
+INV-50075,2026-01-04,utilities,electricity,1414.55,True,finance,6500-Utilities
+INV-50076,2026-01-30,telecom,phone,131.49,True,facilities,6200-Telecom
+INV-50077,2026-01-22,telecom,phone,143.46,True,hr,6200-Telecom
+INV-50078,2026-03-17,software,subscription,379.09,True,hr,6100-Software
+INV-50079,2026-03-05,office,toner,148.22,False,finance,6600-Professional Fees
+INV-50080,2026-03-27,software,license,2231.92,False,sales,6100-Software
+INV-50081,2025-06-22,consulting,audit,21514.7,False,sales,6600-Professional Fees
+INV-50082,2025-07-31,utilities,electricity,1045.49,True,sales,6500-Utilities
+INV-50083,2025-06-18,office,paper,100.75,False,finance,6300-Office Supplies
+INV-50084,2025-09-10,travel,hotel,299.28,False,hr,6400-Travel
+INV-50085,2026-01-21,utilities,electricity,731.29,True,it,6500-Utilities
+INV-50086,2026-01-08,travel,flight,749.23,False,sales,6400-Travel
+INV-50087,2025-10-31,telecom,internet,104.66,True,it,6100-Software
+INV-50088,2025-12-26,utilities,electricity,954.24,True,it,6500-Utilities
+INV-50089,2025-09-24,telecom,phone,115.95,True,hr,6200-Telecom
+INV-50090,2025-06-20,software,subscription,441.39,True,hr,6100-Software
+INV-50091,2025-04-11,hardware,laptop,2357.58,False,finance,6310-Small Equipment
+INV-50092,2025-03-23,travel,flight,560.55,False,sales,6400-Travel
+INV-50093,2025-03-03,office,toner,225.26,False,finance,6300-Office Supplies
+INV-50094,2025-05-09,hardware,laptop,1630.2,False,facilities,6310-Small Equipment
+INV-50095,2025-07-26,office,toner,182.25,False,facilities,6300-Office Supplies
+INV-50096,2025-02-08,hardware,monitor,307.84,False,sales,6310-Small Equipment
+INV-50097,2025-10-04,travel,flight,627.71,False,facilities,6400-Travel
+INV-50098,2025-02-03,telecom,internet,79.18,True,it,6200-Telecom
+INV-50099,2025-05-03,travel,hotel,264.89,False,finance,6400-Travel
+INV-50100,2026-05-05,travel,hotel,333.78,False,hr,6400-Travel
+INV-50101,2025-06-28,telecom,internet,185.5,True,facilities,6200-Telecom
+INV-50102,2026-01-22,office,paper,106.89,True,finance,6300-Office Supplies
+INV-50103,2025-06-22,software,subscription,366.64,True,sales,6100-Software
+INV-50104,2025-06-15,hardware,monitor,438.82,False,finance,6310-Small Equipment
+INV-50105,2025-02-24,hardware,server,15131.81,False,facilities,1500-Fixed Assets
+INV-50106,2025-07-31,travel,hotel,616.91,False,sales,6400-Travel
+INV-50107,2025-05-29,hardware,monitor,284.46,False,hr,6310-Small Equipment
+INV-50108,2026-04-12,travel,flight,1102.97,False,sales,6400-Travel
+INV-50109,2025-02-22,software,license,1081.56,False,it,6100-Software
+INV-50110,2025-09-03,travel,hotel,449.27,True,finance,6400-Travel
+INV-50111,2025-06-04,hardware,monitor,221.13,False,finance,6310-Small Equipment
+INV-50112,2025-02-22,travel,hotel,592.2,False,sales,6400-Travel
+INV-50113,2025-06-08,travel,hotel,331.8,False,finance,6400-Travel
+INV-50114,2025-08-08,telecom,phone,46.26,True,facilities,6200-Telecom
+INV-50115,2025-06-19,office,toner,256.2,False,finance,6300-Office Supplies
+INV-50116,2026-02-15,office,paper,93.09,False,it,6300-Office Supplies
+INV-50117,2026-05-16,utilities,water,160.88,True,facilities,6500-Utilities
+INV-50118,2025-11-16,travel,hotel,365.76,False,sales,6400-Travel
+INV-50119,2026-04-09,consulting,advisory,3754.37,False,hr,6600-Professional Fees
+INV-50120,2025-04-14,office,paper,43.8,False,finance,6300-Office Supplies
+INV-50121,2025-01-20,software,subscription,304.95,True,hr,6100-Software
+INV-50122,2026-04-26,consulting,audit,9635.31,False,finance,6600-Professional Fees
+INV-50123,2025-05-02,telecom,internet,129.18,True,sales,6200-Telecom
+INV-50124,2025-05-29,software,subscription,274.63,True,sales,6100-Software
+INV-50125,2025-10-29,telecom,phone,55.97,True,hr,6200-Telecom
+INV-50126,2025-10-08,hardware,server,6933.54,False,hr,1500-Fixed Assets
+INV-50127,2026-05-10,hardware,monitor,441.92,False,facilities,6310-Small Equipment
+INV-50128,2025-09-08,software,license,3297.74,False,facilities,6100-Software
+INV-50129,2026-04-14,travel,flight,870.48,False,it,6400-Travel
+INV-50130,2025-01-21,telecom,internet,204.86,True,it,6200-Telecom
+INV-50131,2025-12-21,utilities,electricity,1450.75,True,hr,6500-Utilities
+INV-50132,2025-09-30,office,paper,32.22,False,facilities,6300-Office Supplies
+INV-50133,2025-02-21,hardware,server,12367.05,False,hr,1500-Fixed Assets
+INV-50134,2025-02-10,software,license,2250.83,False,finance,6100-Software
+INV-50135,2026-01-16,travel,flight,1067.88,False,sales,6400-Travel
+INV-50136,2025-08-20,hardware,server,12642.32,False,finance,1500-Fixed Assets
+INV-50137,2026-03-28,hardware,monitor,549.15,False,it,6310-Small Equipment
+INV-50138,2025-08-16,utilities,water,143.68,True,it,6500-Utilities
+INV-50139,2025-08-18,telecom,phone,44.8,True,it,6200-Telecom
+INV-50140,2025-05-04,hardware,server,6432.97,False,sales,1500-Fixed Assets
+INV-50141,2025-10-21,hardware,server,13709.59,False,finance,1500-Fixed Assets
+INV-50142,2025-02-19,software,subscription,301.22,True,it,6100-Software
+INV-50143,2025-02-18,hardware,monitor,615.11,False,facilities,6310-Small Equipment
+INV-50144,2026-05-10,travel,hotel,713.64,False,facilities,6400-Travel
+INV-50145,2026-02-07,consulting,advisory,8987.8,False,facilities,6600-Professional Fees
+INV-50146,2025-05-27,software,license,3011.19,False,it,6100-Software
+INV-50147,2025-09-04,office,paper,95.28,False,it,6300-Office Supplies
+INV-50148,2025-01-30,office,paper,48.84,False,facilities,6300-Office Supplies
+INV-50149,2026-05-04,hardware,server,9681.57,False,hr,1500-Fixed Assets
+INV-50150,2025-03-12,consulting,audit,15385.49,False,it,6600-Professional Fees
+INV-50151,2025-02-08,utilities,electricity,953.23,True,facilities,6500-Utilities
+INV-50152,2026-06-01,consulting,advisory,6218.82,False,finance,6600-Professional Fees
+INV-50153,2026-02-21,consulting,audit,9643.07,False,facilities,6600-Professional Fees
+INV-50154,2026-05-30,software,license,1776.77,False,finance,6100-Software
+INV-50155,2026-01-05,travel,hotel,593.06,False,sales,6400-Travel
+INV-50156,2026-04-06,travel,hotel,359.37,False,finance,6400-Travel
+INV-50157,2025-08-23,consulting,advisory,7789.32,False,facilities,6600-Professional Fees
+INV-50158,2025-01-06,telecom,phone,82.02,True,facilities,6200-Telecom
+INV-50159,2026-06-13,telecom,phone,107.79,True,sales,6200-Telecom
+INV-50160,2025-05-19,hardware,server,14211.37,False,finance,1500-Fixed Assets
+INV-50161,2025-12-08,hardware,laptop,1546.98,False,facilities,6310-Small Equipment
+INV-50162,2025-08-18,hardware,monitor,250.29,False,finance,6310-Small Equipment
+INV-50163,2025-07-13,telecom,phone,72.79,True,sales,6200-Telecom
+INV-50164,2025-09-02,hardware,server,9440.98,False,it,1500-Fixed Assets
+INV-50165,2026-05-14,telecom,internet,134.3,True,facilities,6200-Telecom
+INV-50166,2026-01-17,travel,flight,1201.01,False,it,6400-Travel
+INV-50167,2026-05-01,hardware,monitor,244.93,False,it,6310-Small Equipment
+INV-50168,2026-06-07,hardware,server,6311.59,False,finance,1500-Fixed Assets
+INV-50169,2026-03-16,utilities,electricity,557.0,True,sales,6500-Utilities
+INV-50170,2026-04-11,utilities,electricity,463.5,True,facilities,6500-Utilities
+INV-50171,2026-04-09,software,license,2863.59,False,sales,6100-Software
+INV-50172,2025-05-20,hardware,laptop,2636.95,False,sales,1500-Fixed Assets
+INV-50173,2025-04-02,software,subscription,413.63,True,sales,6100-Software
+INV-50174,2025-07-10,utilities,water,296.21,True,facilities,6500-Utilities
+INV-50175,2026-03-31,software,subscription,392.54,True,it,6100-Software
+INV-50176,2025-06-04,telecom,phone,51.16,True,finance,6200-Telecom
+INV-50177,2025-04-04,utilities,water,186.12,True,facilities,6500-Utilities
+INV-50178,2025-05-19,telecom,internet,84.01,True,it,6200-Telecom
+INV-50179,2025-10-27,software,subscription,228.38,True,it,6100-Software
+INV-50180,2026-03-31,utilities,water,340.71,True,it,6500-Utilities
+INV-50181,2025-02-25,telecom,internet,96.93,True,it,6200-Telecom
+INV-50182,2025-05-31,telecom,phone,63.45,True,hr,6200-Telecom
+INV-50183,2025-06-01,travel,hotel,584.35,False,sales,6400-Travel
+INV-50184,2026-06-02,consulting,audit,20329.33,False,hr,6600-Professional Fees
+INV-50185,2025-10-31,utilities,electricity,1587.2,True,finance,6500-Utilities
+INV-50186,2025-04-20,telecom,internet,198.24,True,finance,6200-Telecom
+INV-50187,2025-11-23,telecom,phone,49.82,True,finance,6200-Telecom
+INV-50188,2025-05-28,office,toner,254.97,False,finance,6300-Office Supplies
+INV-50189,2025-09-09,hardware,monitor,574.24,False,it,6310-Small Equipment
+INV-50190,2025-06-07,utilities,water,313.03,True,hr,6500-Utilities
+INV-50191,2025-04-29,telecom,phone,131.24,True,sales,6200-Telecom
+INV-50192,2025-12-10,office,toner,241.14,False,hr,6300-Office Supplies
+INV-50193,2025-12-31,office,toner,265.54,False,sales,6300-Office Supplies
+INV-50194,2025-09-18,utilities,electricity,810.65,True,finance,6500-Utilities
+INV-50195,2025-04-25,office,paper,78.43,False,it,6300-Office Supplies
+INV-50196,2026-01-06,hardware,monitor,511.53,False,it,6310-Small Equipment
+INV-50197,2025-02-18,software,subscription,164.76,True,finance,6100-Software
+INV-50198,2025-01-04,telecom,phone,132.23,True,facilities,6200-Telecom
+INV-50199,2026-03-24,travel,hotel,717.39,False,facilities,6400-Travel
+INV-50200,2026-03-24,software,subscription,318.87,True,facilities,6100-Software
+INV-50201,2025-09-03,office,toner,254.81,False,facilities,6300-Office Supplies
+INV-50202,2026-05-31,telecom,internet,185.67,True,finance,6200-Telecom
+INV-50203,2026-01-01,software,license,2529.56,False,finance,6100-Software
+INV-50204,2025-01-21,travel,hotel,271.24,False,hr,6400-Travel
+INV-50205,2025-08-14,hardware,server,8355.24,False,facilities,1500-Fixed Assets
+INV-50206,2025-10-03,software,license,3575.0,False,facilities,6100-Software
+INV-50207,2025-06-06,travel,hotel,686.08,False,hr,6400-Travel
+INV-50208,2025-03-06,utilities,water,206.84,True,finance,6500-Utilities
+INV-50209,2025-04-26,software,license,1680.6,False,facilities,6100-Software
+INV-50210,2026-03-01,consulting,audit,16923.99,False,finance,6600-Professional Fees
+INV-50211,2025-09-03,consulting,audit,20313.34,False,facilities,6600-Professional Fees
+INV-50212,2025-11-17,office,toner,199.7,False,sales,6300-Office Supplies
+INV-50213,2026-06-14,hardware,monitor,548.31,False,hr,6310-Small Equipment
+INV-50214,2025-12-03,travel,flight,700.87,False,finance,6400-Travel
+INV-50215,2025-04-26,software,license,3578.02,False,sales,6300-Office Supplies
+INV-50216,2025-03-01,travel,flight,972.76,False,hr,6400-Travel
+INV-50217,2025-11-22,hardware,server,5779.96,False,facilities,1500-Fixed Assets
+INV-50218,2025-01-05,office,paper,100.7,False,facilities,6300-Office Supplies
+INV-50219,2025-08-16,software,subscription,350.39,True,facilities,6100-Software
+INV-50220,2025-10-09,travel,flight,408.95,False,facilities,6100-Software
+INV-50221,2026-01-03,hardware,laptop,1214.48,False,hr,6310-Small Equipment
+INV-50222,2025-05-17,software,license,2090.6,False,facilities,6100-Software
+INV-50223,2025-11-04,hardware,monitor,548.48,False,facilities,6310-Small Equipment
+INV-50224,2025-12-09,utilities,water,259.42,True,it,6500-Utilities
+INV-50225,2025-06-13,hardware,laptop,1686.77,False,hr,6310-Small Equipment
+INV-50226,2026-05-04,telecom,phone,142.73,True,finance,6200-Telecom
+INV-50227,2025-04-21,utilities,electricity,1562.39,True,hr,6500-Utilities
+INV-50228,2025-12-01,utilities,electricity,1400.8,True,sales,6500-Utilities
+INV-50229,2026-03-10,hardware,laptop,2271.28,True,facilities,6310-Small Equipment
+INV-50230,2026-05-26,office,toner,154.47,False,sales,6300-Office Supplies
+INV-50231,2025-10-18,consulting,audit,22862.21,False,hr,6600-Professional Fees
+INV-50232,2026-03-30,software,license,2608.83,False,facilities,6100-Software
+INV-50233,2025-08-23,hardware,laptop,3134.49,False,facilities,1500-Fixed Assets
+INV-50234,2025-09-24,hardware,monitor,251.04,False,facilities,6310-Small Equipment
+INV-50235,2025-06-18,telecom,internet,199.37,True,facilities,6200-Telecom
+INV-50236,2025-12-28,hardware,laptop,1692.53,False,it,6310-Small Equipment
+INV-50237,2025-08-16,software,license,2608.47,False,it,6100-Software
+INV-50238,2025-10-14,telecom,internet,90.18,True,it,6200-Telecom
+INV-50239,2025-03-08,travel,flight,616.01,False,hr,6400-Travel
+INV-50240,2025-10-01,software,subscription,395.81,True,sales,6100-Software
+INV-50241,2025-04-11,hardware,monitor,237.9,False,hr,6310-Small Equipment
+INV-50242,2026-02-14,hardware,monitor,575.13,False,finance,6310-Small Equipment
+INV-50243,2025-01-13,hardware,server,14602.14,False,facilities,1500-Fixed Assets
+INV-50244,2025-01-21,telecom,phone,141.67,True,sales,6200-Telecom
+INV-50245,2025-04-26,office,paper,90.95,False,hr,6300-Office Supplies
+INV-50246,2026-04-11,travel,hotel,208.97,False,sales,6400-Travel
+INV-50247,2026-03-23,office,paper,100.89,False,finance,6300-Office Supplies
+INV-50248,2025-04-15,office,toner,195.68,False,facilities,6300-Office Supplies
+INV-50249,2025-05-30,office,paper,107.91,False,it,6300-Office Supplies
+INV-50250,2025-09-26,consulting,audit,16560.9,False,it,6600-Professional Fees
+INV-50251,2026-03-22,software,subscription,317.92,True,facilities,6100-Software
+INV-50252,2025-08-29,telecom,internet,86.94,True,facilities,6200-Telecom
+INV-50253,2025-10-12,utilities,electricity,554.2,True,facilities,6500-Utilities
+INV-50254,2025-07-08,software,license,2417.8,True,hr,6100-Software
+INV-50255,2025-08-13,telecom,phone,70.25,True,sales,6200-Telecom
+INV-50256,2025-06-28,travel,flight,593.51,False,finance,6400-Travel
+INV-50257,2026-01-29,hardware,monitor,319.65,False,hr,6310-Small Equipment
+INV-50258,2025-01-21,software,subscription,429.38,True,hr,6100-Software
+INV-50259,2026-03-08,utilities,water,153.41,True,facilities,6500-Utilities
+INV-50260,2025-07-21,software,license,1334.29,False,facilities,6100-Software
+INV-50261,2025-12-26,hardware,laptop,3216.69,False,it,1500-Fixed Assets
+INV-50262,2025-01-01,telecom,phone,58.67,True,it,6200-Telecom
+INV-50263,2026-01-22,consulting,advisory,6867.45,False,facilities,6600-Professional Fees
+INV-50264,2026-04-29,telecom,phone,94.89,True,sales,6200-Telecom
+INV-50265,2025-01-11,telecom,phone,63.93,True,hr,6200-Telecom
+INV-50266,2025-12-15,travel,flight,364.2,False,hr,6400-Travel
+INV-50267,2025-12-29,software,subscription,211.84,True,it,6100-Software
+INV-50268,2025-03-26,consulting,audit,10528.36,False,finance,6600-Professional Fees
+INV-50269,2026-05-23,software,license,2649.22,False,it,6100-Software
+INV-50270,2026-01-16,software,license,1902.01,False,hr,6100-Software
+INV-50271,2025-01-25,office,paper,93.08,False,hr,6300-Office Supplies
+INV-50272,2025-10-06,office,paper,49.23,False,hr,6300-Office Supplies
+INV-50273,2026-04-07,telecom,phone,126.66,True,hr,6200-Telecom
+INV-50274,2025-06-22,hardware,laptop,2478.95,False,facilities,6310-Small Equipment
+INV-50275,2025-05-23,office,paper,46.71,False,hr,6300-Office Supplies
+INV-50276,2025-03-15,hardware,monitor,421.35,False,finance,6310-Small Equipment
+INV-50277,2026-02-17,software,license,2050.57,False,finance,6100-Software
+INV-50278,2026-03-25,travel,flight,803.7,False,facilities,6400-Travel
+INV-50279,2025-04-10,software,license,3472.42,False,it,6100-Software
+INV-50280,2025-11-14,office,toner,212.38,False,facilities,6300-Office Supplies
+INV-50281,2025-02-05,consulting,audit,9221.2,False,facilities,6600-Professional Fees
+INV-50282,2025-03-23,office,paper,105.8,False,facilities,6300-Office Supplies
+INV-50283,2025-03-15,telecom,phone,65.92,True,facilities,6200-Telecom
+INV-50284,2026-06-24,hardware,server,5048.54,False,finance,1500-Fixed Assets
+INV-50285,2025-07-25,consulting,advisory,6981.76,False,sales,6600-Professional Fees
+INV-50286,2025-09-09,hardware,laptop,3141.61,False,finance,1500-Fixed Assets
+INV-50287,2025-06-28,hardware,monitor,438.28,False,finance,6310-Small Equipment
+INV-50288,2025-12-03,utilities,water,254.64,True,it,6500-Utilities
+INV-50289,2026-01-05,utilities,water,357.02,True,facilities,6500-Utilities
+INV-50290,2025-09-22,consulting,advisory,7761.37,False,it,6600-Professional Fees
+INV-50291,2026-02-25,office,paper,99.2,True,facilities,6300-Office Supplies
+INV-50292,2025-08-18,telecom,internet,189.75,True,hr,6200-Telecom
+INV-50293,2025-06-04,telecom,internet,117.38,True,finance,6200-Telecom
+INV-50294,2025-06-21,hardware,server,12211.3,False,it,1500-Fixed Assets
+INV-50295,2026-05-03,software,license,1539.13,False,it,6100-Software
+INV-50296,2025-04-10,hardware,server,6951.36,False,finance,1500-Fixed Assets
+INV-50297,2026-03-27,travel,flight,1127.82,False,facilities,6400-Travel
+INV-50298,2026-03-11,travel,flight,965.31,False,finance,6400-Travel
+INV-50299,2025-09-10,hardware,monitor,413.35,False,finance,6310-Small Equipment
+INV-50300,2025-04-19,hardware,monitor,400.82,False,hr,6310-Small Equipment
+INV-50301,2025-11-30,travel,hotel,561.02,False,it,6400-Travel
+INV-50302,2025-05-29,consulting,advisory,5459.06,False,hr,6600-Professional Fees
+INV-50303,2026-04-20,hardware,monitor,452.25,False,finance,6310-Small Equipment
+INV-50304,2026-05-12,office,paper,76.49,False,finance,6300-Office Supplies
+INV-50305,2026-01-07,utilities,water,155.84,True,facilities,6500-Utilities
+INV-50306,2026-04-29,office,paper,98.22,False,finance,6300-Office Supplies
+INV-50307,2025-05-04,office,paper,105.06,False,hr,6300-Office Supplies
+INV-50308,2026-05-09,hardware,monitor,417.04,False,it,6310-Small Equipment
+INV-50309,2025-05-06,hardware,server,12403.76,False,sales,1500-Fixed Assets
+INV-50310,2026-04-20,consulting,audit,16473.94,False,hr,6600-Professional Fees
+INV-50311,2026-03-12,consulting,advisory,8637.76,False,finance,6600-Professional Fees
+INV-50312,2025-12-05,software,subscription,362.02,True,hr,6100-Software
+INV-50313,2026-01-20,telecom,internet,157.6,True,finance,6200-Telecom
+INV-50314,2025-11-21,travel,flight,1026.66,False,finance,6400-Travel
+INV-50315,2025-09-27,utilities,water,282.33,True,it,6500-Utilities
+INV-50316,2025-11-28,consulting,advisory,5762.11,True,facilities,6600-Professional Fees
+INV-50317,2025-01-14,software,license,1543.19,False,it,6100-Software
+INV-50318,2025-08-04,telecom,internet,179.28,True,it,6200-Telecom
+INV-50319,2026-06-17,travel,hotel,353.06,False,sales,6400-Travel
+INV-50320,2025-04-28,travel,hotel,405.43,False,it,6400-Travel
+INV-50321,2025-11-10,consulting,audit,19830.26,False,it,6600-Professional Fees
+INV-50322,2025-06-02,consulting,advisory,6393.91,False,sales,6600-Professional Fees
+INV-50323,2026-03-08,software,subscription,299.98,True,finance,6100-Software
+INV-50324,2025-12-02,telecom,phone,66.37,True,finance,6200-Telecom
+INV-50325,2026-05-22,utilities,electricity,851.09,True,finance,6500-Utilities
+INV-50326,2026-04-12,software,license,2580.12,False,hr,6100-Software
+INV-50327,2026-04-30,utilities,electricity,599.6,True,finance,6500-Utilities
+INV-50328,2025-06-03,consulting,advisory,5427.0,False,facilities,6600-Professional Fees
+INV-50329,2025-02-26,hardware,server,9835.02,False,facilities,1500-Fixed Assets
+INV-50330,2025-12-13,travel,flight,960.69,False,it,6400-Travel
+INV-50331,2026-05-15,telecom,internet,148.58,True,facilities,6200-Telecom
+INV-50332,2025-06-23,hardware,server,7829.7,False,sales,1500-Fixed Assets
+INV-50333,2025-12-18,office,toner,98.66,False,facilities,6300-Office Supplies
+INV-50334,2025-09-12,utilities,electricity,684.38,True,hr,6500-Utilities
+INV-50335,2025-10-17,office,toner,234.86,False,it,6300-Office Supplies
+INV-50336,2025-12-05,travel,flight,480.36,False,facilities,6400-Travel
+INV-50337,2025-11-22,software,subscription,271.09,True,finance,6100-Software
+INV-50338,2026-06-08,consulting,audit,21839.91,False,it,6600-Professional Fees
+INV-50339,2025-07-08,telecom,phone,103.84,True,sales,6200-Telecom
+INV-50340,2025-08-10,telecom,phone,120.76,True,finance,6200-Telecom
+INV-50341,2025-09-03,consulting,advisory,5761.08,False,it,6600-Professional Fees
+INV-50342,2025-10-21,telecom,internet,77.91,True,finance,6200-Telecom
+INV-50343,2025-10-12,hardware,monitor,471.39,False,facilities,6310-Small Equipment
+INV-50344,2025-05-22,hardware,server,9662.49,False,sales,1500-Fixed Assets
+INV-50345,2025-08-13,telecom,phone,47.1,True,facilities,6200-Telecom
+INV-50346,2025-05-28,utilities,water,300.63,True,facilities,6500-Utilities
+INV-50347,2026-01-06,hardware,server,10497.84,False,it,1500-Fixed Assets
+INV-50348,2025-02-20,office,toner,161.11,False,sales,6300-Office Supplies
+INV-50349,2026-03-18,consulting,audit,19964.85,False,facilities,6100-Software
+INV-50350,2026-05-09,telecom,phone,58.22,True,hr,6200-Telecom
+INV-50351,2026-03-08,utilities,water,357.44,True,finance,6500-Utilities
+INV-50352,2025-05-23,software,license,1895.39,False,it,6100-Software
+INV-50353,2025-03-03,telecom,phone,49.24,True,sales,6200-Telecom
+INV-50354,2026-01-30,travel,hotel,387.58,False,sales,6400-Travel
+INV-50355,2025-11-06,travel,flight,456.73,False,sales,6400-Travel
+INV-50356,2025-07-20,travel,hotel,201.53,False,it,6400-Travel
+INV-50357,2026-03-16,utilities,water,100.21,True,facilities,6500-Utilities
+INV-50358,2025-01-08,hardware,laptop,2105.32,False,finance,6310-Small Equipment
+INV-50359,2025-03-24,telecom,internet,158.19,True,facilities,6200-Telecom
+INV-50360,2026-01-30,utilities,electricity,1366.25,True,facilities,6500-Utilities
+INV-50361,2026-01-30,office,paper,68.97,False,hr,6300-Office Supplies
+INV-50362,2025-07-27,office,paper,48.14,False,facilities,6300-Office Supplies
+INV-50363,2025-02-19,office,paper,100.97,False,finance,6300-Office Supplies
+INV-50364,2026-02-19,consulting,audit,10781.35,False,it,6600-Professional Fees
+INV-50365,2026-02-07,consulting,audit,23838.33,False,finance,6600-Professional Fees
+INV-50366,2026-05-17,consulting,advisory,10352.06,False,sales,6600-Professional Fees
+INV-50367,2025-12-11,travel,flight,866.68,False,finance,6400-Travel
+INV-50368,2026-04-21,office,paper,78.67,False,facilities,6300-Office Supplies
+INV-50369,2025-05-02,office,toner,231.36,False,it,6300-Office Supplies
+INV-50370,2025-11-05,utilities,water,271.3,True,hr,6500-Utilities
+INV-50371,2025-06-04,consulting,advisory,3675.18,False,sales,6600-Professional Fees
+INV-50372,2026-04-02,hardware,server,9608.45,False,finance,1500-Fixed Assets
+INV-50373,2025-10-17,software,license,3557.95,False,sales,6100-Software
+INV-50374,2025-04-09,hardware,laptop,2358.82,False,finance,6310-Small Equipment
+INV-50375,2026-02-08,software,subscription,177.05,True,sales,6100-Software
+INV-50376,2025-11-02,utilities,water,268.63,True,facilities,6500-Utilities
+INV-50377,2025-05-08,software,subscription,464.87,True,finance,6100-Software
+INV-50378,2025-08-13,telecom,internet,215.24,True,sales,6200-Telecom
+INV-50379,2025-07-27,software,subscription,240.14,True,hr,6100-Software
+INV-50380,2026-01-09,utilities,water,226.5,True,sales,6500-Utilities
+INV-50381,2025-04-27,travel,flight,956.02,False,it,6400-Travel
+INV-50382,2026-04-19,telecom,phone,128.83,True,hr,6200-Telecom
+INV-50383,2025-11-11,software,license,3001.57,False,sales,6100-Software
+INV-50384,2025-09-22,consulting,advisory,6504.75,False,finance,6600-Professional Fees
+INV-50385,2026-04-05,utilities,electricity,925.66,True,finance,6500-Utilities
+INV-50386,2026-05-04,software,license,2988.79,False,finance,6100-Software
+INV-50387,2025-08-27,consulting,audit,26151.6,False,hr,6600-Professional Fees
+INV-50388,2025-03-17,hardware,laptop,2528.54,True,sales,1500-Fixed Assets
+INV-50389,2025-02-15,consulting,audit,18453.44,False,hr,6600-Professional Fees
+INV-50390,2025-10-28,utilities,water,330.26,True,it,6500-Utilities
+INV-50391,2025-10-06,consulting,advisory,10127.47,False,facilities,6600-Professional Fees
+INV-50392,2026-05-04,utilities,electricity,755.17,True,sales,6500-Utilities
+INV-50393,2025-04-27,software,subscription,221.41,True,sales,6100-Software
+INV-50394,2025-10-12,utilities,electricity,1474.43,True,sales,6500-Utilities
+INV-50395,2025-04-25,office,toner,124.37,False,facilities,6300-Office Supplies
+INV-50396,2025-10-10,software,subscription,357.07,True,facilities,6100-Software
+INV-50397,2025-07-02,telecom,phone,139.91,True,it,6200-Telecom
+INV-50398,2026-01-01,travel,flight,868.07,False,sales,6400-Travel
+INV-50399,2025-04-03,software,subscription,354.03,True,it,6100-Software
+INV-50400,2025-03-14,consulting,audit,9004.94,False,facilities,6600-Professional Fees
+INV-50401,2025-11-18,utilities,electricity,1508.14,True,hr,6500-Utilities
+INV-50402,2026-04-22,consulting,advisory,10738.77,False,finance,6600-Professional Fees
+INV-50403,2025-05-16,utilities,electricity,798.65,True,hr,6500-Utilities
+INV-50404,2026-02-28,office,paper,104.14,False,facilities,6300-Office Supplies
+INV-50405,2025-12-31,utilities,water,359.01,True,it,6500-Utilities
+INV-50406,2026-02-06,utilities,water,160.57,True,it,6500-Utilities
+INV-50407,2025-09-01,telecom,internet,212.17,True,facilities,6200-Telecom
+INV-50408,2025-01-05,hardware,server,10246.46,False,hr,1500-Fixed Assets
+INV-50409,2025-01-30,hardware,server,7796.08,False,facilities,1500-Fixed Assets
+INV-50410,2025-10-23,hardware,monitor,431.58,False,hr,6310-Small Equipment
+INV-50411,2025-06-28,office,paper,43.74,False,finance,6300-Office Supplies
+INV-50412,2025-03-14,utilities,water,283.39,True,hr,6500-Utilities
+INV-50413,2025-05-28,utilities,electricity,561.31,True,it,6500-Utilities
+INV-50414,2025-05-11,hardware,laptop,989.43,False,sales,6310-Small Equipment
+INV-50415,2026-06-03,telecom,phone,121.1,True,it,6200-Telecom
+INV-50416,2025-09-19,hardware,monitor,592.84,False,facilities,6310-Small Equipment
+INV-50417,2025-08-17,software,subscription,495.71,True,finance,6100-Software
+INV-50418,2025-03-12,hardware,laptop,1083.14,False,sales,6310-Small Equipment
+INV-50419,2026-01-29,utilities,water,351.55,True,it,6500-Utilities
+INV-50420,2026-02-13,consulting,advisory,8506.77,False,facilities,6600-Professional Fees
+INV-50421,2026-01-25,office,toner,262.69,False,sales,6300-Office Supplies
+INV-50422,2025-11-09,travel,flight,1154.14,False,it,6400-Travel
+INV-50423,2026-01-19,telecom,phone,87.08,True,it,6200-Telecom
+INV-50424,2025-08-07,software,license,2183.95,False,hr,6100-Software
+INV-50425,2025-10-11,telecom,phone,60.01,True,hr,6200-Telecom
+INV-50426,2025-08-15,travel,flight,586.0,False,finance,6400-Travel
+INV-50427,2025-01-30,telecom,internet,73.13,True,it,6200-Telecom
+INV-50428,2025-06-15,office,paper,63.11,False,hr,6300-Office Supplies
+INV-50429,2026-05-08,telecom,internet,202.87,True,facilities,6200-Telecom
+INV-50430,2026-04-09,telecom,internet,140.02,True,it,6200-Telecom
+INV-50431,2025-07-08,hardware,server,9558.49,True,it,6100-Software
+INV-50432,2025-01-01,telecom,phone,98.71,True,facilities,6200-Telecom
+INV-50433,2026-01-02,travel,flight,1242.15,False,it,6400-Travel
+INV-50434,2025-10-07,telecom,internet,66.29,True,facilities,6200-Telecom
+INV-50435,2025-09-10,travel,flight,1045.54,False,hr,6400-Travel
+INV-50436,2025-02-14,office,toner,173.85,True,finance,6300-Office Supplies
+INV-50437,2026-06-18,travel,flight,1137.76,False,it,6400-Travel
+INV-50438,2025-09-04,office,paper,54.12,False,facilities,6300-Office Supplies
+INV-50439,2025-02-13,telecom,phone,63.28,True,facilities,6600-Professional Fees
+INV-50440,2026-05-30,software,subscription,256.5,True,finance,6100-Software
+INV-50441,2025-05-09,hardware,server,12412.21,False,facilities,1500-Fixed Assets
+INV-50442,2026-01-22,telecom,phone,126.52,True,facilities,6200-Telecom
+INV-50443,2025-04-20,hardware,laptop,1441.98,False,sales,6310-Small Equipment
+INV-50444,2025-12-10,travel,flight,866.64,False,facilities,6400-Travel
+INV-50445,2025-05-06,consulting,advisory,7399.83,False,sales,6600-Professional Fees
+INV-50446,2025-05-10,utilities,electricity,1328.47,True,facilities,6500-Utilities
+INV-50447,2025-06-27,software,subscription,236.2,True,facilities,6100-Software
+INV-50448,2026-03-24,consulting,advisory,5274.28,False,sales,6600-Professional Fees
+INV-50449,2025-08-25,office,paper,98.43,False,it,6300-Office Supplies
+INV-50450,2025-03-06,travel,flight,980.68,False,sales,6400-Travel
+INV-50451,2025-05-27,consulting,audit,10048.34,False,hr,6600-Professional Fees
+INV-50452,2026-02-03,travel,flight,670.46,False,hr,6400-Travel
+INV-50453,2025-11-16,travel,hotel,365.43,False,sales,6400-Travel
+INV-50454,2025-09-12,consulting,advisory,5519.1,False,finance,6600-Professional Fees
+INV-50455,2025-10-18,travel,hotel,580.93,False,it,6400-Travel
+INV-50456,2025-06-04,software,subscription,462.0,True,finance,6100-Software
+INV-50457,2025-08-31,utilities,electricity,941.23,True,hr,6500-Utilities
+INV-50458,2025-06-23,software,subscription,268.87,True,it,6100-Software
+INV-50459,2025-04-16,telecom,phone,132.05,True,finance,6200-Telecom
+INV-50460,2026-02-24,utilities,electricity,1124.51,True,facilities,6500-Utilities
+INV-50461,2026-01-27,hardware,monitor,535.86,False,facilities,6310-Small Equipment
+INV-50462,2026-04-06,travel,hotel,365.26,False,sales,6400-Travel
+INV-50463,2026-03-04,office,toner,209.51,False,facilities,6300-Office Supplies
+INV-50464,2026-01-02,hardware,monitor,479.79,False,finance,6310-Small Equipment
+INV-50465,2025-09-10,hardware,monitor,410.36,False,facilities,6310-Small Equipment
+INV-50466,2026-02-06,consulting,audit,26306.79,False,hr,6600-Professional Fees
+INV-50467,2025-04-06,software,license,3052.19,False,hr,6100-Software
+INV-50468,2026-06-09,telecom,phone,113.59,True,sales,6200-Telecom
+INV-50469,2025-07-11,office,paper,51.47,False,facilities,6300-Office Supplies
+INV-50470,2025-11-06,telecom,phone,89.35,True,hr,6600-Professional Fees
+INV-50471,2025-08-14,travel,hotel,496.54,False,facilities,6400-Travel
+INV-50472,2026-06-22,hardware,laptop,2468.38,False,hr,6310-Small Equipment
+INV-50473,2025-02-18,office,toner,231.89,False,it,6300-Office Supplies
+INV-50474,2025-07-07,hardware,monitor,432.82,False,hr,6310-Small Equipment
+INV-50475,2025-12-13,travel,flight,653.94,False,finance,6400-Travel
+INV-50476,2026-04-18,utilities,water,261.59,True,finance,6500-Utilities
+INV-50477,2026-01-01,office,toner,180.58,False,hr,6300-Office Supplies
+INV-50478,2025-06-02,consulting,advisory,6738.4,False,sales,6600-Professional Fees
+INV-50479,2025-02-07,hardware,laptop,3025.65,False,facilities,1500-Fixed Assets
+INV-50480,2025-05-06,office,toner,172.0,False,finance,6300-Office Supplies
+INV-50481,2025-08-23,utilities,electricity,1194.84,True,sales,6500-Utilities
+INV-50482,2025-12-21,consulting,advisory,10064.36,False,sales,6600-Professional Fees
+INV-50483,2025-05-29,office,toner,230.37,False,sales,6300-Office Supplies
+INV-50484,2025-04-01,office,paper,107.94,False,it,6300-Office Supplies
+INV-50485,2026-05-29,telecom,phone,66.49,True,sales,6200-Telecom
+INV-50486,2025-04-05,travel,flight,483.05,False,sales,6400-Travel
+INV-50487,2025-01-31,utilities,electricity,803.12,True,sales,6500-Utilities
+INV-50488,2025-12-19,software,subscription,243.82,True,finance,6100-Software
+INV-50489,2025-11-07,consulting,audit,10014.81,False,it,6600-Professional Fees
+INV-50490,2026-02-28,hardware,monitor,352.47,False,hr,6310-Small Equipment
+INV-50491,2025-05-10,hardware,monitor,317.74,False,sales,6310-Small Equipment
+INV-50492,2026-02-12,consulting,advisory,9437.19,False,finance,6600-Professional Fees
+INV-50493,2026-04-11,hardware,server,9458.3,False,facilities,1500-Fixed Assets
+INV-50494,2025-03-13,office,paper,90.12,False,hr,6300-Office Supplies
+INV-50495,2025-06-25,hardware,monitor,335.32,False,facilities,6310-Small Equipment
+INV-50496,2026-01-13,travel,flight,524.57,False,sales,6400-Travel
+INV-50497,2026-02-14,travel,hotel,582.55,False,sales,6400-Travel
+INV-50498,2025-05-28,hardware,server,6883.79,False,facilities,1500-Fixed Assets
+INV-50499,2025-04-14,office,toner,152.88,True,finance,6300-Office Supplies
+INV-50500,2025-12-29,hardware,laptop,1303.99,True,finance,6310-Small Equipment
+INV-50501,2025-12-15,telecom,internet,95.64,True,facilities,6200-Telecom
+INV-50502,2025-07-01,travel,hotel,531.52,False,it,6400-Travel
+INV-50503,2025-08-30,hardware,monitor,195.99,False,hr,6310-Small Equipment
+INV-50504,2026-02-22,software,license,1961.19,False,it,6100-Software
+INV-50505,2026-01-26,office,paper,76.33,False,sales,6300-Office Supplies
+INV-50506,2025-05-14,office,paper,41.12,False,it,6300-Office Supplies
+INV-50507,2026-03-05,travel,flight,1112.23,False,hr,6400-Travel
+INV-50508,2026-04-03,travel,hotel,395.97,False,hr,6400-Travel
+INV-50509,2026-02-13,telecom,internet,145.57,True,hr,6200-Telecom
+INV-50510,2026-05-16,travel,hotel,370.01,False,finance,6400-Travel
+INV-50511,2025-12-25,utilities,water,162.75,True,facilities,6500-Utilities
+INV-50512,2025-10-01,hardware,server,14430.55,False,finance,1500-Fixed Assets
+INV-50513,2025-02-12,utilities,electricity,1515.88,True,facilities,6500-Utilities
+INV-50514,2025-02-20,utilities,electricity,704.88,True,sales,6500-Utilities
+INV-50515,2026-06-03,utilities,water,116.02,True,it,6500-Utilities
+INV-50516,2026-02-15,consulting,advisory,3530.81,False,it,6600-Professional Fees
+INV-50517,2025-08-05,telecom,internet,183.84,True,finance,6200-Telecom
+INV-50518,2025-12-11,software,subscription,315.13,True,it,6100-Software
+INV-50519,2025-09-08,hardware,laptop,2823.92,False,finance,1500-Fixed Assets
+INV-50520,2026-05-03,consulting,advisory,7617.8,False,sales,6600-Professional Fees
+INV-50521,2025-12-17,utilities,water,280.34,True,it,6500-Utilities
+INV-50522,2026-05-03,utilities,water,140.12,True,sales,6500-Utilities
+INV-50523,2025-09-22,telecom,internet,77.13,True,sales,6200-Telecom
+INV-50524,2025-05-03,utilities,water,304.56,True,finance,6500-Utilities
+INV-50525,2026-01-23,hardware,laptop,2702.87,False,facilities,1500-Fixed Assets
+INV-50526,2025-04-05,software,license,2397.78,True,facilities,6100-Software
+INV-50527,2025-12-13,office,toner,107.94,False,it,6300-Office Supplies
+INV-50528,2026-01-04,telecom,internet,185.21,True,sales,6300-Office Supplies
+INV-50529,2025-08-06,software,license,2869.56,False,sales,6100-Software
+INV-50530,2025-12-26,utilities,electricity,701.9,True,sales,6500-Utilities
+INV-50531,2025-07-13,utilities,electricity,829.67,True,finance,6500-Utilities
+INV-50532,2026-06-03,software,subscription,264.81,True,facilities,6100-Software
+INV-50533,2026-01-02,consulting,advisory,9945.77,False,hr,6600-Professional Fees
+INV-50534,2025-01-15,consulting,advisory,7050.93,False,hr,6600-Professional Fees
+INV-50535,2025-02-10,hardware,server,10420.03,False,sales,1500-Fixed Assets
+INV-50536,2026-01-13,utilities,water,142.5,True,sales,6500-Utilities
+INV-50537,2025-09-20,telecom,internet,191.45,True,sales,6200-Telecom
+INV-50538,2025-07-28,travel,flight,957.21,False,it,6400-Travel
+INV-50539,2025-06-10,software,subscription,345.79,True,finance,6100-Software
+INV-50540,2025-03-20,consulting,audit,20627.32,False,it,6600-Professional Fees
+INV-50541,2026-06-02,utilities,electricity,1175.99,True,facilities,6500-Utilities
+INV-50542,2025-08-06,utilities,electricity,1220.36,True,it,6500-Utilities
+INV-50543,2026-01-19,utilities,water,277.41,True,finance,6500-Utilities
+INV-50544,2026-04-30,office,toner,145.68,False,finance,6300-Office Supplies
+INV-50545,2025-06-10,travel,flight,699.65,False,it,6400-Travel
+INV-50546,2025-12-02,telecom,internet,193.19,True,facilities,6200-Telecom
+INV-50547,2026-05-11,utilities,electricity,1102.48,True,facilities,6500-Utilities
+INV-50548,2025-12-23,telecom,phone,137.72,True,sales,6200-Telecom
+INV-50549,2025-04-20,travel,flight,699.47,False,facilities,6400-Travel
+INV-50550,2025-02-04,consulting,audit,9092.27,False,sales,6600-Professional Fees
+INV-50551,2025-09-17,utilities,electricity,1105.3,True,hr,6500-Utilities
+INV-50552,2025-02-04,travel,hotel,341.46,False,finance,6400-Travel
+INV-50553,2026-02-25,utilities,water,333.1,True,it,6500-Utilities
+INV-50554,2025-09-13,consulting,audit,25203.42,False,it,6600-Professional Fees
+INV-50555,2025-09-15,consulting,advisory,6254.95,False,finance,6600-Professional Fees
+INV-50556,2025-08-12,travel,flight,695.84,True,hr,6400-Travel
+INV-50557,2025-08-14,travel,hotel,328.4,False,it,6400-Travel
+INV-50558,2026-04-19,office,toner,250.95,False,facilities,6300-Office Supplies
+INV-50559,2026-02-20,utilities,water,153.42,True,finance,6500-Utilities
+INV-50560,2025-03-18,telecom,internet,91.44,True,facilities,6200-Telecom
+INV-50561,2025-04-23,office,toner,213.45,False,it,6300-Office Supplies
+INV-50562,2026-03-14,travel,hotel,419.82,False,sales,6300-Office Supplies
+INV-50563,2025-07-07,telecom,internet,65.95,True,facilities,6100-Software
+INV-50564,2026-05-08,software,subscription,481.22,True,it,6100-Software
+INV-50565,2026-03-04,office,paper,39.36,False,sales,6300-Office Supplies
+INV-50566,2026-03-22,software,license,1037.09,False,hr,6100-Software
+INV-50567,2025-11-07,utilities,electricity,1272.47,True,facilities,6500-Utilities
+INV-50568,2025-01-17,hardware,laptop,1457.12,False,facilities,6310-Small Equipment
+INV-50569,2026-06-02,telecom,phone,141.09,True,finance,6200-Telecom
+INV-50570,2025-10-06,consulting,advisory,8447.42,False,sales,6600-Professional Fees
+INV-50571,2025-03-22,travel,flight,1218.31,True,finance,6400-Travel
+INV-50572,2025-05-10,office,toner,191.32,False,hr,6300-Office Supplies
+INV-50573,2025-02-08,hardware,laptop,1324.45,False,facilities,6310-Small Equipment
+INV-50574,2025-07-09,office,toner,213.3,False,finance,6300-Office Supplies
+INV-50575,2025-05-20,consulting,audit,8172.04,True,hr,6600-Professional Fees
+INV-50576,2025-06-07,travel,hotel,406.86,False,facilities,6400-Travel
+INV-50577,2025-11-13,office,toner,100.82,False,sales,6300-Office Supplies
+INV-50578,2026-03-02,utilities,water,159.86,True,it,6500-Utilities
+INV-50579,2026-06-12,software,license,2561.94,False,facilities,6100-Software
+INV-50580,2025-10-02,hardware,server,5075.47,False,facilities,1500-Fixed Assets
+INV-50581,2026-01-24,hardware,laptop,2276.05,False,it,6310-Small Equipment
+INV-50582,2025-09-07,utilities,electricity,812.16,True,finance,6500-Utilities
+INV-50583,2025-12-19,travel,flight,1032.07,False,it,6400-Travel
+INV-50584,2026-03-18,travel,hotel,389.0,False,sales,6400-Travel
+INV-50585,2026-04-12,travel,flight,1195.19,False,facilities,6400-Travel
+INV-50586,2025-05-31,telecom,internet,65.23,True,hr,6200-Telecom
+INV-50587,2025-12-04,hardware,server,11420.29,False,finance,1500-Fixed Assets
+INV-50588,2026-06-21,office,paper,99.56,False,finance,6300-Office Supplies
+INV-50589,2026-02-15,office,toner,226.32,False,hr,6300-Office Supplies
+INV-50590,2025-11-13,utilities,water,150.76,True,hr,6500-Utilities
+INV-50591,2025-09-28,office,paper,67.05,False,finance,6300-Office Supplies
+INV-50592,2025-08-03,office,paper,98.56,False,facilities,6300-Office Supplies
+INV-50593,2025-07-24,office,toner,243.77,False,sales,6300-Office Supplies
+INV-50594,2025-03-15,consulting,audit,26437.24,False,facilities,6600-Professional Fees
+INV-50595,2026-01-13,hardware,server,10843.61,False,hr,1500-Fixed Assets
+INV-50596,2025-09-24,travel,hotel,491.45,False,hr,6400-Travel
+INV-50597,2025-11-26,office,toner,228.97,True,finance,6300-Office Supplies
+INV-50598,2025-07-04,office,toner,200.3,False,sales,6300-Office Supplies
+INV-50599,2025-12-12,utilities,electricity,1451.74,True,it,6500-Utilities
+INV-50600,2026-05-11,utilities,water,264.25,True,sales,6500-Utilities
+INV-50601,2026-04-21,telecom,phone,87.96,True,facilities,6200-Telecom
+INV-50602,2025-12-28,consulting,audit,10089.44,False,sales,6600-Professional Fees
+INV-50603,2025-10-03,software,license,1331.15,False,it,6100-Software
+INV-50604,2026-04-28,hardware,monitor,332.59,False,finance,6310-Small Equipment
+INV-50605,2025-07-16,hardware,server,10396.82,False,it,1500-Fixed Assets
+INV-50606,2026-06-06,telecom,phone,57.92,True,facilities,6200-Telecom
+INV-50607,2026-06-17,consulting,advisory,6941.33,False,it,6600-Professional Fees
+INV-50608,2026-02-08,hardware,laptop,1760.84,False,hr,6310-Small Equipment
+INV-50609,2025-10-20,utilities,electricity,1135.91,True,it,6500-Utilities
+INV-50610,2025-11-18,consulting,audit,26111.51,False,facilities,6600-Professional Fees
+INV-50611,2025-10-20,hardware,laptop,3058.46,False,finance,1500-Fixed Assets
+INV-50612,2025-04-21,telecom,phone,63.06,True,finance,6200-Telecom
+INV-50613,2025-12-09,consulting,advisory,8811.33,False,hr,6600-Professional Fees
+INV-50614,2025-06-14,telecom,internet,63.82,True,sales,6200-Telecom
+INV-50615,2026-01-20,utilities,water,239.72,True,it,6500-Utilities
+INV-50616,2025-05-25,utilities,water,237.67,True,finance,6500-Utilities
+INV-50617,2025-09-17,consulting,advisory,5113.43,False,sales,6600-Professional Fees
+INV-50618,2026-01-21,utilities,electricity,1510.05,True,finance,6500-Utilities
+INV-50619,2025-06-10,utilities,electricity,1225.29,True,it,6500-Utilities
+INV-50620,2025-11-12,hardware,laptop,1951.69,False,finance,6310-Small Equipment
+INV-50621,2025-07-23,software,subscription,206.4,True,it,6100-Software
+INV-50622,2025-09-24,software,license,2973.38,False,hr,6100-Software
+INV-50623,2026-06-17,telecom,phone,57.96,True,sales,6200-Telecom
+INV-50624,2026-01-06,utilities,water,211.68,True,sales,6500-Utilities
+INV-50625,2025-08-05,office,toner,140.03,False,facilities,6300-Office Supplies
+INV-50626,2025-09-12,telecom,internet,195.99,True,sales,6200-Telecom
+INV-50627,2025-01-23,hardware,server,10302.14,False,finance,1500-Fixed Assets
+INV-50628,2025-03-28,hardware,server,6964.67,False,it,1500-Fixed Assets
+INV-50629,2025-12-10,software,license,3249.07,False,hr,6100-Software
+INV-50630,2025-12-04,consulting,advisory,7573.02,False,hr,6600-Professional Fees
+INV-50631,2025-03-18,consulting,advisory,7045.49,False,facilities,6600-Professional Fees
+INV-50632,2025-11-10,hardware,server,13303.67,False,sales,1500-Fixed Assets
+INV-50633,2025-02-15,office,paper,30.08,False,hr,6300-Office Supplies
+INV-50634,2025-11-01,software,subscription,439.21,True,finance,6100-Software
+INV-50635,2025-06-16,telecom,internet,155.1,True,hr,6200-Telecom
+INV-50636,2026-05-26,office,toner,120.07,False,sales,6300-Office Supplies
+INV-50637,2025-11-15,travel,flight,741.03,True,sales,6400-Travel
+INV-50638,2025-11-16,travel,flight,414.85,False,facilities,6400-Travel
+INV-50639,2025-03-29,consulting,audit,24321.99,False,hr,6600-Professional Fees
+INV-50640,2025-05-07,software,subscription,354.99,True,hr,6100-Software
+INV-50641,2025-12-29,utilities,electricity,714.2,True,hr,6500-Utilities
+INV-50642,2026-01-24,software,license,1925.51,False,facilities,6100-Software
+INV-50643,2025-05-04,hardware,server,8369.36,False,hr,1500-Fixed Assets
+INV-50644,2026-02-23,telecom,phone,138.92,True,facilities,6200-Telecom
+INV-50645,2026-04-05,software,subscription,461.6,True,hr,6100-Software
+INV-50646,2026-06-21,travel,hotel,465.5,False,it,6400-Travel
+INV-50647,2025-01-09,utilities,water,287.15,True,sales,6500-Utilities
+INV-50648,2025-02-24,office,toner,119.48,False,hr,6300-Office Supplies
+INV-50649,2026-06-19,travel,hotel,562.69,False,sales,6400-Travel
+INV-50650,2026-05-19,hardware,server,8804.71,False,sales,1500-Fixed Assets
+INV-50651,2025-05-23,consulting,advisory,10476.48,False,finance,6600-Professional Fees
+INV-50652,2025-11-26,utilities,water,359.02,True,hr,6500-Utilities
+INV-50653,2025-11-05,hardware,server,7035.74,False,it,1500-Fixed Assets
+INV-50654,2025-09-10,telecom,internet,102.64,True,facilities,6200-Telecom
+INV-50655,2025-05-26,telecom,phone,71.82,True,it,6200-Telecom
+INV-50656,2026-06-19,utilities,electricity,1228.49,True,finance,6500-Utilities
+INV-50657,2025-02-01,telecom,internet,131.22,True,facilities,6200-Telecom
+INV-50658,2025-10-06,hardware,laptop,1825.83,False,sales,6310-Small Equipment
+INV-50659,2026-06-15,travel,flight,1150.67,False,facilities,6400-Travel
+INV-50660,2025-01-28,hardware,server,10937.69,False,sales,1500-Fixed Assets
+INV-50661,2026-06-02,hardware,server,10693.84,False,finance,1500-Fixed Assets
+INV-50662,2025-05-26,hardware,monitor,310.18,False,facilities,6310-Small Equipment
+INV-50663,2026-06-20,consulting,advisory,6237.69,False,finance,6600-Professional Fees
+INV-50664,2026-06-20,hardware,laptop,1448.53,False,hr,6310-Small Equipment
+INV-50665,2026-01-13,consulting,audit,19622.23,False,finance,6600-Professional Fees
+INV-50666,2025-07-06,telecom,phone,108.25,True,finance,6200-Telecom
+INV-50667,2025-12-21,hardware,laptop,2786.37,False,it,1500-Fixed Assets
+INV-50668,2025-07-26,software,license,1525.87,False,it,6100-Software
+INV-50669,2025-11-12,telecom,phone,72.95,True,facilities,6200-Telecom
+INV-50670,2026-01-18,software,subscription,512.9,True,it,6100-Software
+INV-50671,2025-08-01,office,toner,203.83,False,it,6300-Office Supplies
+INV-50672,2026-02-04,hardware,monitor,204.71,False,facilities,6310-Small Equipment
+INV-50673,2025-10-17,office,toner,245.92,False,it,6300-Office Supplies
+INV-50674,2026-04-03,software,license,2338.39,True,sales,6100-Software
+INV-50675,2025-04-19,consulting,advisory,7016.65,False,hr,6600-Professional Fees
+INV-50676,2026-06-16,utilities,electricity,1240.83,True,facilities,6500-Utilities
+INV-50677,2025-10-17,office,toner,168.84,False,it,6300-Office Supplies
+INV-50678,2026-05-17,hardware,server,11959.92,False,sales,1500-Fixed Assets
+INV-50679,2026-03-23,office,toner,247.32,False,hr,6300-Office Supplies
+INV-50680,2025-01-22,hardware,server,6614.51,False,sales,1500-Fixed Assets
+INV-50681,2025-07-23,hardware,monitor,399.93,False,facilities,6310-Small Equipment
+INV-50682,2026-04-02,travel,hotel,314.14,False,finance,6400-Travel
+INV-50683,2026-01-14,telecom,phone,64.71,True,hr,6200-Telecom
+INV-50684,2026-04-07,office,toner,142.98,False,hr,6300-Office Supplies
+INV-50685,2026-01-10,hardware,monitor,199.88,False,it,6300-Office Supplies
+INV-50686,2026-04-22,travel,flight,992.16,False,sales,6400-Travel
+INV-50687,2025-05-01,travel,flight,784.08,False,it,6400-Travel
+INV-50688,2025-02-09,travel,hotel,576.06,False,it,6400-Travel
+INV-50689,2025-03-03,office,paper,65.85,False,hr,6300-Office Supplies
+INV-50690,2025-10-21,software,subscription,324.73,True,facilities,6100-Software
+INV-50691,2026-04-30,software,subscription,498.12,True,hr,6100-Software
+INV-50692,2025-03-09,travel,hotel,421.54,False,finance,6400-Travel
+INV-50693,2025-07-19,travel,hotel,312.17,True,finance,6400-Travel
+INV-50694,2026-04-04,hardware,laptop,2399.21,False,finance,6310-Small Equipment
+INV-50695,2026-05-08,travel,hotel,205.57,False,it,6400-Travel
+INV-50696,2025-08-20,hardware,server,11737.48,False,finance,1500-Fixed Assets
+INV-50697,2026-02-26,hardware,monitor,523.59,False,sales,6310-Small Equipment
+INV-50698,2025-12-11,hardware,laptop,2588.16,False,sales,1500-Fixed Assets
+INV-50699,2025-05-21,consulting,audit,9358.41,False,hr,6600-Professional Fees
+INV-50700,2025-08-18,consulting,advisory,3623.18,False,sales,6600-Professional Fees
+INV-50701,2025-03-20,office,paper,88.21,False,sales,6300-Office Supplies
+INV-50702,2025-12-25,utilities,electricity,1054.15,True,sales,6500-Utilities
+INV-50703,2025-03-27,software,subscription,470.13,True,hr,6100-Software
+INV-50704,2025-07-05,office,toner,88.13,False,facilities,6300-Office Supplies
+INV-50705,2025-11-16,software,license,3441.43,False,sales,6100-Software
+INV-50706,2025-09-10,travel,hotel,266.3,False,hr,6400-Travel
+INV-50707,2025-11-25,consulting,advisory,4248.43,False,sales,6600-Professional Fees
+INV-50708,2025-07-07,software,license,3507.66,False,finance,6100-Software
+INV-50709,2025-09-08,utilities,electricity,450.75,True,finance,6500-Utilities
+INV-50710,2026-05-26,telecom,internet,80.7,True,it,6200-Telecom
+INV-50711,2025-11-22,software,subscription,384.8,True,facilities,6100-Software
+INV-50712,2026-02-27,hardware,laptop,1609.73,False,facilities,6310-Small Equipment
+INV-50713,2025-11-23,telecom,internet,105.96,True,hr,6200-Telecom
+INV-50714,2025-08-14,software,subscription,235.61,True,sales,6100-Software
+INV-50715,2025-01-22,utilities,electricity,1281.21,True,hr,6500-Utilities
+INV-50716,2026-03-18,office,paper,55.57,False,facilities,6300-Office Supplies
+INV-50717,2025-01-15,telecom,phone,137.56,True,facilities,6200-Telecom
+INV-50718,2025-01-27,travel,hotel,656.47,False,facilities,6400-Travel
+INV-50719,2026-03-28,hardware,laptop,2241.4,False,sales,6310-Small Equipment
+INV-50720,2026-03-09,utilities,electricity,1479.13,True,finance,6500-Utilities
+INV-50721,2025-06-05,travel,flight,410.59,False,facilities,6400-Travel
+INV-50722,2026-04-09,travel,flight,737.93,True,hr,6400-Travel
+INV-50723,2025-12-08,hardware,laptop,2604.58,False,it,1500-Fixed Assets
+INV-50724,2025-12-03,telecom,phone,67.61,True,finance,6200-Telecom
+INV-50725,2025-11-01,hardware,laptop,3018.66,False,finance,1500-Fixed Assets
+INV-50726,2026-04-22,hardware,monitor,470.86,False,it,6310-Small Equipment
+INV-50727,2025-01-17,office,toner,145.51,False,sales,6300-Office Supplies
+INV-50728,2026-05-30,hardware,laptop,3006.38,False,facilities,1500-Fixed Assets
+INV-50729,2025-03-31,consulting,advisory,7906.16,False,facilities,6600-Professional Fees
+INV-50730,2026-01-18,consulting,audit,13218.09,False,it,6600-Professional Fees
+INV-50731,2025-05-08,consulting,audit,8380.03,False,sales,6600-Professional Fees
+INV-50732,2025-11-13,hardware,laptop,2030.28,False,finance,6310-Small Equipment
+INV-50733,2025-05-29,consulting,advisory,10029.5,False,finance,6600-Professional Fees
+INV-50734,2025-05-20,telecom,phone,79.82,True,hr,6200-Telecom
+INV-50735,2025-04-05,consulting,advisory,9265.74,False,facilities,6600-Professional Fees
+INV-50736,2026-06-03,travel,hotel,256.57,True,finance,6400-Travel
+INV-50737,2026-04-04,travel,flight,609.59,False,finance,6400-Travel
+INV-50738,2026-03-21,office,toner,223.95,False,it,6300-Office Supplies
+INV-50739,2025-09-26,consulting,advisory,6538.18,False,finance,6600-Professional Fees
+INV-50740,2025-06-12,hardware,server,15244.22,False,finance,1500-Fixed Assets
+INV-50741,2025-12-06,hardware,server,8646.22,False,facilities,1500-Fixed Assets
+INV-50742,2025-06-18,hardware,server,8044.52,False,it,1500-Fixed Assets
+INV-50743,2026-02-25,software,subscription,532.48,True,sales,6100-Software
+INV-50744,2025-01-27,travel,flight,880.03,False,finance,6400-Travel
+INV-50745,2025-01-02,software,subscription,206.23,True,hr,6100-Software
+INV-50746,2025-01-28,software,license,2996.68,False,hr,6100-Software
+INV-50747,2025-10-13,utilities,water,249.84,True,it,6500-Utilities
+INV-50748,2025-05-13,hardware,server,7440.82,False,sales,1500-Fixed Assets
+INV-50749,2025-11-05,software,license,2965.46,False,finance,6100-Software
+INV-50750,2025-02-02,office,toner,104.94,False,sales,6300-Office Supplies
+INV-50751,2025-09-10,office,paper,57.57,False,it,6300-Office Supplies
+INV-50752,2026-06-20,software,license,2994.04,False,sales,6100-Software
+INV-50753,2025-10-10,hardware,server,14428.23,False,hr,1500-Fixed Assets
+INV-50754,2026-05-03,telecom,internet,87.24,True,hr,6200-Telecom
+INV-50755,2025-05-27,telecom,phone,107.36,True,sales,6200-Telecom
+INV-50756,2025-04-06,utilities,water,247.53,True,hr,6500-Utilities
+INV-50757,2026-01-30,utilities,electricity,1422.08,True,facilities,6500-Utilities
+INV-50758,2025-07-12,utilities,electricity,692.65,True,finance,6500-Utilities
+INV-50759,2025-01-15,consulting,advisory,6078.41,False,facilities,6600-Professional Fees
+INV-50760,2025-03-11,telecom,internet,82.68,True,finance,6200-Telecom
+INV-50761,2025-02-28,consulting,advisory,6298.92,False,facilities,6600-Professional Fees
+INV-50762,2025-02-11,hardware,server,15063.61,False,sales,1500-Fixed Assets
+INV-50763,2025-02-18,office,toner,268.03,False,facilities,6300-Office Supplies
+INV-50764,2026-06-18,software,subscription,512.78,True,it,6100-Software
+INV-50765,2026-02-10,hardware,monitor,520.7,False,facilities,6310-Small Equipment
+INV-50766,2025-05-14,office,toner,249.08,False,hr,6300-Office Supplies
+INV-50767,2025-10-19,hardware,server,15555.55,False,it,1500-Fixed Assets
+INV-50768,2025-11-14,software,subscription,440.98,True,it,6100-Software
+INV-50769,2025-05-17,hardware,monitor,558.06,False,it,6310-Small Equipment
+INV-50770,2026-04-08,hardware,laptop,1549.57,False,hr,6310-Small Equipment
+INV-50771,2025-09-27,hardware,server,10262.23,False,it,1500-Fixed Assets
+INV-50772,2025-11-19,telecom,internet,142.43,True,it,6200-Telecom
+INV-50773,2026-04-14,office,toner,127.54,False,facilities,6300-Office Supplies
+INV-50774,2026-06-03,utilities,electricity,505.83,True,facilities,6500-Utilities
+INV-50775,2025-12-03,travel,flight,907.22,False,it,6400-Travel
+INV-50776,2025-09-29,consulting,audit,14991.52,True,hr,6600-Professional Fees
+INV-50777,2025-08-28,office,paper,33.57,False,sales,6300-Office Supplies
+INV-50778,2025-07-01,consulting,audit,12602.28,False,sales,6600-Professional Fees
+INV-50779,2026-02-03,utilities,electricity,1607.2,True,finance,6500-Utilities
+INV-50780,2025-01-15,consulting,audit,10447.58,False,facilities,6600-Professional Fees
+INV-50781,2025-04-17,utilities,electricity,1542.39,True,hr,6500-Utilities
+INV-50782,2025-01-08,software,subscription,526.63,True,sales,6100-Software
+INV-50783,2026-02-14,hardware,monitor,230.03,True,finance,6310-Small Equipment
+INV-50784,2025-02-14,travel,hotel,542.24,False,facilities,6400-Travel
+INV-50785,2026-01-29,utilities,electricity,1345.59,True,it,6500-Utilities
+INV-50786,2025-05-13,consulting,advisory,7851.81,False,facilities,6600-Professional Fees
+INV-50787,2026-04-11,telecom,internet,98.36,True,finance,6200-Telecom
+INV-50788,2026-06-01,telecom,phone,61.56,True,it,6200-Telecom
+INV-50789,2025-01-16,utilities,electricity,1177.37,True,finance,6500-Utilities
+INV-50790,2025-06-26,utilities,electricity,980.05,True,finance,6500-Utilities
+INV-50791,2025-09-02,hardware,laptop,1677.96,False,sales,6310-Small Equipment
+INV-50792,2025-11-20,travel,flight,1172.31,True,finance,6400-Travel
+INV-50793,2025-06-15,consulting,advisory,8049.27,False,finance,6600-Professional Fees
+INV-50794,2025-11-24,consulting,audit,21568.1,False,it,6600-Professional Fees
+INV-50795,2026-03-29,software,subscription,190.45,True,facilities,6100-Software
+INV-50796,2026-06-13,travel,flight,984.27,False,facilities,6400-Travel
+INV-50797,2026-03-25,software,license,3487.76,False,facilities,6100-Software
+INV-50798,2026-06-24,hardware,laptop,2329.5,False,finance,6310-Small Equipment
+INV-50799,2025-05-09,consulting,advisory,10007.8,False,finance,6600-Professional Fees
+INV-50800,2026-03-16,travel,hotel,718.39,False,facilities,6400-Travel
+INV-50801,2025-02-21,office,paper,48.31,False,hr,6300-Office Supplies
+INV-50802,2025-02-23,software,license,3003.78,False,sales,6100-Software
+INV-50803,2026-04-26,office,paper,82.56,False,finance,6300-Office Supplies
+INV-50804,2025-01-29,office,paper,49.94,False,it,6300-Office Supplies
+INV-50805,2026-01-22,consulting,advisory,8828.23,False,it,6600-Professional Fees
+INV-50806,2025-08-23,telecom,internet,108.32,True,it,6200-Telecom
+INV-50807,2025-03-07,software,license,3126.03,False,facilities,6100-Software
+INV-50808,2025-12-20,software,license,1058.39,False,facilities,6100-Software
+INV-50809,2025-04-12,travel,flight,1159.94,False,sales,6400-Travel
+INV-50810,2026-01-31,travel,hotel,557.51,False,sales,6400-Travel
+INV-50811,2025-01-15,software,subscription,265.04,True,sales,6100-Software
+INV-50812,2025-10-04,software,subscription,200.38,True,hr,6100-Software
+INV-50813,2026-06-22,hardware,monitor,386.74,False,sales,6310-Small Equipment
+INV-50814,2025-07-30,consulting,advisory,7925.81,False,facilities,6600-Professional Fees
+INV-50815,2025-03-27,consulting,advisory,9267.89,False,finance,6600-Professional Fees
+INV-50816,2026-04-20,consulting,audit,11544.3,False,sales,6600-Professional Fees
+INV-50817,2025-11-26,office,paper,81.51,False,facilities,6300-Office Supplies
+INV-50818,2025-07-30,telecom,internet,79.23,True,sales,6200-Telecom
+INV-50819,2025-04-05,software,subscription,259.01,True,it,6100-Software
+INV-50820,2026-05-22,travel,hotel,447.64,False,finance,6400-Travel
+INV-50821,2025-01-02,travel,hotel,402.76,False,it,6400-Travel
+INV-50822,2025-10-06,hardware,laptop,1600.38,False,facilities,6310-Small Equipment
+INV-50823,2026-02-07,software,license,2279.5,False,hr,6100-Software
+INV-50824,2026-04-03,utilities,water,187.95,True,sales,6500-Utilities
+INV-50825,2026-05-13,telecom,phone,99.66,True,facilities,6200-Telecom
+INV-50826,2025-12-23,hardware,laptop,3043.09,False,finance,1500-Fixed Assets
+INV-50827,2025-10-08,hardware,monitor,188.05,False,sales,6310-Small Equipment
+INV-50828,2026-01-04,utilities,electricity,894.78,True,it,6500-Utilities
+INV-50829,2025-02-17,telecom,phone,108.37,True,finance,6200-Telecom
+INV-50830,2025-07-05,hardware,monitor,293.49,False,sales,6310-Small Equipment
+INV-50831,2026-01-03,utilities,electricity,1245.72,True,hr,6500-Utilities
+INV-50832,2026-01-22,office,paper,32.02,False,it,6300-Office Supplies
+INV-50833,2025-01-09,telecom,phone,82.23,True,finance,6200-Telecom
+INV-50834,2025-05-14,consulting,advisory,4061.67,False,it,6600-Professional Fees
+INV-50835,2026-06-19,utilities,electricity,754.69,True,sales,6500-Utilities
+INV-50836,2025-03-20,telecom,internet,68.72,True,facilities,6200-Telecom
+INV-50837,2025-09-25,travel,hotel,237.98,False,sales,6400-Travel
+INV-50838,2026-01-03,office,toner,98.42,False,sales,6600-Professional Fees
+INV-50839,2026-06-23,hardware,laptop,1437.79,True,hr,6310-Small Equipment
+INV-50840,2025-12-26,office,paper,64.57,False,hr,6300-Office Supplies
+INV-50841,2025-12-03,travel,hotel,259.07,False,facilities,6400-Travel
+INV-50842,2026-04-05,office,paper,65.33,False,it,6300-Office Supplies
+INV-50843,2025-10-13,consulting,audit,7796.87,False,facilities,6600-Professional Fees
+INV-50844,2025-01-16,telecom,internet,188.73,True,it,6200-Telecom
+INV-50845,2026-05-14,consulting,advisory,10478.24,False,facilities,6600-Professional Fees
+INV-50846,2026-02-11,software,subscription,331.25,True,it,6100-Software
+INV-50847,2026-06-23,hardware,laptop,2592.64,False,finance,1500-Fixed Assets
+INV-50848,2025-09-09,hardware,monitor,590.85,False,it,6310-Small Equipment
+INV-50849,2025-01-07,telecom,internet,154.86,True,facilities,6200-Telecom
+INV-50850,2026-02-09,utilities,water,324.4,True,sales,6500-Utilities
+INV-50851,2025-02-03,telecom,phone,63.41,True,sales,6200-Telecom
+INV-50852,2025-02-04,hardware,laptop,2137.91,False,facilities,6310-Small Equipment
+INV-50853,2025-10-25,office,toner,220.14,False,it,6300-Office Supplies
+INV-50854,2025-01-19,utilities,electricity,656.06,True,it,6500-Utilities
+INV-50855,2025-08-03,software,subscription,389.91,True,it,6100-Software
+INV-50856,2025-09-03,travel,hotel,235.7,False,it,6400-Travel
+INV-50857,2025-10-16,hardware,monitor,474.26,False,facilities,6310-Small Equipment
+INV-50858,2026-02-26,software,license,3111.6,False,finance,6100-Software
+INV-50859,2025-07-08,consulting,advisory,6501.44,False,facilities,6600-Professional Fees
+INV-50860,2025-12-28,travel,flight,633.15,False,sales,6400-Travel
+INV-50861,2025-09-21,travel,flight,1101.82,False,facilities,6400-Travel
+INV-50862,2025-05-02,utilities,electricity,1168.59,True,hr,6500-Utilities
+INV-50863,2026-04-05,consulting,advisory,10795.42,False,facilities,6600-Professional Fees
+INV-50864,2026-03-20,telecom,internet,65.86,True,hr,6200-Telecom
+INV-50865,2025-12-03,hardware,server,15613.35,False,facilities,1500-Fixed Assets
+INV-50866,2025-09-12,consulting,advisory,9613.5,False,facilities,6600-Professional Fees
+INV-50867,2025-05-02,software,license,2113.9,False,finance,6100-Software
+INV-50868,2026-01-21,hardware,monitor,559.45,False,facilities,6310-Small Equipment
+INV-50869,2025-05-30,hardware,server,6291.12,False,finance,1500-Fixed Assets
+INV-50870,2026-01-16,office,toner,236.33,False,finance,6300-Office Supplies
+INV-50871,2026-04-27,telecom,internet,201.75,True,facilities,6200-Telecom
+INV-50872,2025-08-11,hardware,server,5772.3,False,facilities,1500-Fixed Assets
+INV-50873,2026-01-26,travel,flight,709.0,False,finance,6400-Travel
+INV-50874,2025-03-04,consulting,advisory,3393.87,False,facilities,6600-Professional Fees
+INV-50875,2025-09-19,software,subscription,535.37,True,sales,6100-Software
+INV-50876,2025-03-15,telecom,internet,185.77,True,finance,6200-Telecom
+INV-50877,2025-12-12,telecom,internet,211.8,True,it,6200-Telecom
+INV-50878,2025-01-24,office,paper,100.48,False,sales,6300-Office Supplies
+INV-50879,2025-03-17,travel,hotel,562.41,False,sales,6400-Travel
+INV-50880,2026-02-06,utilities,electricity,1524.49,True,hr,6500-Utilities
+INV-50881,2025-12-21,consulting,advisory,7632.63,False,facilities,6600-Professional Fees
+INV-50882,2025-03-14,software,subscription,395.07,True,sales,6100-Software
+INV-50883,2025-07-27,travel,hotel,474.35,False,facilities,6400-Travel
+INV-50884,2026-03-16,telecom,internet,198.18,True,hr,6200-Telecom
+INV-50885,2025-05-29,office,toner,219.24,False,sales,6300-Office Supplies
+INV-50886,2025-08-10,software,license,3039.0,False,facilities,6100-Software
+INV-50887,2026-04-26,utilities,electricity,627.71,True,finance,6500-Utilities
+INV-50888,2026-06-12,travel,flight,1001.41,False,hr,6400-Travel
+INV-50889,2025-02-20,hardware,server,13455.9,False,hr,1500-Fixed Assets
+INV-50890,2026-03-22,hardware,server,4624.69,False,sales,1500-Fixed Assets
+INV-50891,2025-01-19,consulting,audit,18448.63,False,hr,6600-Professional Fees
+INV-50892,2025-04-22,software,license,2825.69,False,hr,6100-Software
+INV-50893,2025-03-08,hardware,monitor,393.31,False,sales,6310-Small Equipment
+INV-50894,2026-04-11,travel,hotel,646.14,False,sales,6400-Travel
+INV-50895,2026-01-16,consulting,advisory,3293.37,False,sales,6600-Professional Fees
+INV-50896,2025-12-24,travel,flight,1188.16,False,hr,6400-Travel
+INV-50897,2026-02-16,consulting,audit,19429.22,False,facilities,6600-Professional Fees
+INV-50898,2025-07-11,consulting,audit,11609.11,False,finance,6600-Professional Fees
+INV-50899,2026-05-23,software,subscription,313.79,True,it,6100-Software
+INV-50900,2026-03-15,hardware,monitor,538.0,False,finance,6310-Small Equipment
+INV-50901,2025-03-31,office,paper,42.43,False,facilities,6300-Office Supplies
+INV-50902,2026-05-25,hardware,monitor,179.87,False,finance,6310-Small Equipment
+INV-50903,2025-10-30,travel,flight,1070.66,True,it,6400-Travel
+INV-50904,2025-06-30,consulting,audit,18190.51,False,facilities,6600-Professional Fees
+INV-50905,2025-03-04,office,toner,109.54,False,facilities,6300-Office Supplies
+INV-50906,2026-06-06,telecom,internet,105.28,True,it,6200-Telecom
+INV-50907,2026-01-31,software,subscription,165.6,True,hr,6100-Software
+INV-50908,2025-08-27,software,license,2746.84,False,finance,6100-Software
+INV-50909,2026-06-07,office,paper,67.9,False,facilities,6300-Office Supplies
+INV-50910,2025-07-09,travel,flight,449.26,False,it,6400-Travel
+INV-50911,2025-03-28,office,paper,48.49,False,finance,6300-Office Supplies
+INV-50912,2025-12-21,software,license,2254.68,False,facilities,6100-Software
+INV-50913,2025-03-14,telecom,phone,118.75,True,hr,6200-Telecom
+INV-50914,2026-05-12,consulting,advisory,6143.88,False,finance,6600-Professional Fees
+INV-50915,2025-10-11,office,paper,45.41,False,sales,6300-Office Supplies
+INV-50916,2025-12-11,office,paper,90.73,False,facilities,6300-Office Supplies
+INV-50917,2026-03-28,software,license,2019.94,False,facilities,6100-Software
+INV-50918,2025-10-03,hardware,server,14118.75,False,it,1500-Fixed Assets
+INV-50919,2026-01-25,office,toner,150.34,False,sales,6300-Office Supplies
+INV-50920,2025-04-12,telecom,phone,67.49,True,it,6200-Telecom
+INV-50921,2025-04-27,hardware,laptop,2562.65,False,facilities,1500-Fixed Assets
+INV-50922,2026-05-18,consulting,audit,8045.12,False,hr,6600-Professional Fees
+INV-50923,2026-03-30,travel,hotel,267.82,False,it,6400-Travel
+INV-50924,2025-11-07,consulting,advisory,9607.25,False,it,6600-Professional Fees
+INV-50925,2026-03-19,travel,flight,1161.04,False,finance,6400-Travel
+INV-50926,2026-03-06,consulting,audit,22640.74,False,sales,6600-Professional Fees
+INV-50927,2025-07-22,office,paper,42.43,False,finance,6300-Office Supplies
+INV-50928,2025-05-28,utilities,electricity,1073.89,True,facilities,6500-Utilities
+INV-50929,2026-01-04,telecom,phone,84.95,True,hr,6200-Telecom
+INV-50930,2025-06-16,hardware,server,10956.61,False,hr,1500-Fixed Assets
+INV-50931,2025-07-05,utilities,water,217.71,True,facilities,6500-Utilities
+INV-50932,2026-03-08,hardware,monitor,367.38,False,it,6310-Small Equipment
+INV-50933,2026-01-19,travel,flight,1246.32,False,hr,6400-Travel
+INV-50934,2026-02-07,utilities,electricity,496.4,True,finance,6500-Utilities
+INV-50935,2025-11-17,travel,hotel,706.17,False,it,6400-Travel
+INV-50936,2026-04-15,consulting,advisory,7965.25,False,it,6600-Professional Fees
+INV-50937,2026-04-20,consulting,audit,17734.77,False,it,6600-Professional Fees
+INV-50938,2025-08-09,telecom,internet,186.53,True,hr,6200-Telecom
+INV-50939,2025-11-06,office,paper,71.94,False,it,6300-Office Supplies
+INV-50940,2025-04-02,hardware,monitor,326.25,False,it,6310-Small Equipment
+INV-50941,2026-01-21,travel,flight,554.23,False,facilities,6400-Travel
+INV-50942,2025-08-23,travel,hotel,264.62,False,sales,6400-Travel
+INV-50943,2025-10-14,telecom,phone,115.23,True,hr,6200-Telecom
+INV-50944,2025-09-18,software,subscription,179.51,True,sales,6100-Software
+INV-50945,2025-10-04,consulting,advisory,7017.99,False,it,6600-Professional Fees
+INV-50946,2026-03-29,office,paper,105.33,False,it,6300-Office Supplies
+INV-50947,2025-08-13,travel,hotel,570.65,False,sales,6400-Travel
+INV-50948,2025-06-02,utilities,electricity,1085.39,True,sales,6500-Utilities
+INV-50949,2026-01-27,travel,hotel,325.19,True,finance,6400-Travel
+INV-50950,2025-04-29,office,paper,41.21,False,it,6300-Office Supplies
+INV-50951,2026-05-04,utilities,water,336.06,True,finance,6500-Utilities
+INV-50952,2026-03-09,utilities,water,359.08,True,facilities,6500-Utilities
+INV-50953,2025-06-20,telecom,phone,74.24,True,facilities,6200-Telecom
+INV-50954,2025-07-04,hardware,laptop,2102.1,False,hr,6310-Small Equipment
+INV-50955,2026-02-19,utilities,water,353.74,True,facilities,6500-Utilities
+INV-50956,2025-02-23,software,license,2107.41,False,facilities,6100-Software
+INV-50957,2025-03-23,travel,hotel,630.25,False,sales,6400-Travel
+INV-50958,2025-01-18,office,paper,100.95,False,finance,6300-Office Supplies
+INV-50959,2025-06-06,hardware,server,11038.86,False,it,1500-Fixed Assets
+INV-50960,2026-03-24,consulting,audit,16271.96,False,facilities,6600-Professional Fees
+INV-50961,2026-04-26,consulting,advisory,10445.17,False,facilities,6600-Professional Fees
+INV-50962,2025-07-18,office,paper,106.14,False,it,6300-Office Supplies
+INV-50963,2025-08-30,software,license,3268.7,False,facilities,6100-Software
+INV-50964,2025-10-03,hardware,monitor,386.71,False,it,6310-Small Equipment
+INV-50965,2025-08-01,hardware,server,14155.63,False,finance,1500-Fixed Assets
+INV-50966,2025-05-26,telecom,phone,66.28,True,facilities,6200-Telecom
+INV-50967,2025-11-24,utilities,electricity,1434.95,True,sales,6500-Utilities
+INV-50968,2025-08-23,hardware,server,13025.72,False,facilities,1500-Fixed Assets
+INV-50969,2026-05-07,telecom,phone,105.87,True,sales,6200-Telecom
+INV-50970,2025-09-28,hardware,server,14485.51,False,finance,1500-Fixed Assets
+INV-50971,2025-01-24,consulting,advisory,8722.46,False,finance,6600-Professional Fees
+INV-50972,2025-01-31,telecom,internet,189.45,True,sales,6200-Telecom
+INV-50973,2025-08-18,hardware,monitor,333.08,False,finance,6300-Office Supplies
+INV-50974,2025-05-20,office,paper,80.54,False,finance,6300-Office Supplies
+INV-50975,2025-03-15,utilities,water,216.14,True,sales,6500-Utilities
+INV-50976,2026-03-02,travel,hotel,249.24,True,sales,6400-Travel
+INV-50977,2025-01-11,software,subscription,226.8,True,facilities,6100-Software
+INV-50978,2025-11-08,office,toner,110.49,False,sales,6300-Office Supplies
+INV-50979,2025-01-03,travel,hotel,500.65,False,sales,6400-Travel
+INV-50980,2025-02-08,telecom,phone,57.12,True,it,6200-Telecom
+INV-50981,2026-03-11,hardware,server,6474.52,False,it,1500-Fixed Assets
+INV-50982,2025-02-02,consulting,advisory,9397.72,False,finance,6600-Professional Fees
+INV-50983,2025-07-03,travel,hotel,689.94,False,finance,6400-Travel
+INV-50984,2025-09-30,hardware,server,10615.53,True,hr,1500-Fixed Assets
+INV-50985,2025-07-08,travel,hotel,272.49,False,it,6400-Travel
+INV-50986,2026-03-29,utilities,water,179.19,True,finance,6500-Utilities
+INV-50987,2026-03-15,hardware,monitor,334.45,False,finance,6310-Small Equipment
+INV-50988,2025-09-11,hardware,monitor,518.82,False,finance,6310-Small Equipment
+INV-50989,2025-05-03,office,toner,139.1,False,finance,6300-Office Supplies
+INV-50990,2026-01-14,travel,flight,1068.67,False,finance,6400-Travel
+INV-50991,2025-04-07,hardware,monitor,399.32,False,sales,6310-Small Equipment
+INV-50992,2025-08-31,consulting,advisory,9637.64,False,finance,6600-Professional Fees
+INV-50993,2026-02-15,consulting,audit,21913.23,False,it,6600-Professional Fees
+INV-50994,2025-12-15,travel,hotel,494.7,False,hr,6400-Travel
+INV-50995,2025-06-09,telecom,internet,179.44,True,sales,6200-Telecom
+INV-50996,2025-01-16,telecom,phone,47.39,True,facilities,6100-Software
+INV-50997,2025-09-30,travel,hotel,220.61,False,finance,6400-Travel
+INV-50998,2025-03-25,software,license,1247.23,False,finance,6100-Software
+INV-50999,2025-01-01,software,license,3285.89,False,sales,6100-Software

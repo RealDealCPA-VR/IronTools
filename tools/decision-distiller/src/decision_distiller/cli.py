@@ -114,8 +114,8 @@ def cmd_train(a: argparse.Namespace) -> int:
         print(f"threshold {th['value']:.3f}: automates {th['coverage']:.1%} of cases at "
               f"{(acc if acc is not None else 0):.1%} accuracy; the rest -> {ESCALATE}")
     if th.get("target_met") is False:
-        print(f"note: target accuracy {th['target_accuracy']:.0%} is not reachable; threshold set to the most "
-              "reliable slice", file=sys.stderr)
+        print(f"note: target accuracy {th['target_accuracy']:.1%} is not reachable; threshold set to the most "
+              "reliable slice (see the 'threshold' command)", file=sys.stderr)
     top = list(m["importance"]["impurity"].items())[:5]
     if top:
         print("top features: " + ", ".join(f"{k} {v:.0%}" for k, v in top))
@@ -138,6 +138,9 @@ def cmd_predict(a: argparse.Namespace) -> int:
                          "escalated": p.escalated, "path": " AND ".join(p.path)})
     if a.out:
         write_table(out_rows, a.out)
+    if a.trace:
+        from .irontrace import irontrace_events, write_irontrace
+        write_irontrace(a.trace, irontrace_events(model, rows, preds))
     auto = sum(1 for p in preds if not p.escalated)
     summary = {"rows": len(preds), "automated": auto, "escalated": len(preds) - auto,
                "decisions": {d: sum(1 for p in preds if p.decision == d) for d in sorted({p.decision for p in preds})}}
@@ -158,6 +161,8 @@ def cmd_predict(a: argparse.Namespace) -> int:
             print(f"{head}{p.decision}  conf={p.confidence:.2f}" + (f"  (suggested {p.suggested})" if p.escalated else ""))
     print(f"{summary['rows']} rows: {summary['automated']} automated, {summary['escalated']} escalated"
           + (f"; accuracy vs '{label}' column {summary['accuracy']:.3f}" if "accuracy" in summary else "")
+          + (f" (automated only: {summary['automated_accuracy']:.3f})" if summary.get("automated_accuracy") is not None
+             else "")
           + (f"; wrote {a.out}" if a.out else ""))
     return 0
 
@@ -278,7 +283,7 @@ def cmd_drift(a: argparse.Namespace) -> int:
 def cmd_audit(a: argparse.Namespace) -> int:
     ds = _load_data(a)
     model = DecisionModel.load(a.model) if a.model else None
-    report: dict[str, Any] = {"inconsistencies": find_inconsistencies(ds)}
+    report: dict[str, Any] = {"inconsistencies": find_inconsistencies(ds, a.features or None, bin_numeric=a.bin_numeric)}
     if a.policy:
         report["policy"] = check_policy(load_policy(a.policy), ds, model)
     if a.json:
@@ -288,10 +293,15 @@ def cmd_audit(a: argparse.Namespace) -> int:
     print(f"{inc['inconsistent_groups']} group(s) of identical cases decided differently "
           f"({inc['rows_affected']} of {inc['rows']} rows, {inc['inconsistency_rate']:.1%})")
     for g in inc["groups"][: a.top]:
-        key = ", ".join(f"{k}={v}" for k, v in g["key"].items() if v is not None)
+        derived = {f.name for f in ds.schema.features if f.derived}
+        key = ", ".join(f"{k}={v}" for k, v in g["key"].items() if v is not None and k not in derived)
+        if derived & set(g["key"]):
+            key += f" (+{len(derived & set(g['key']))} date features)"
         decs = ", ".join(f"{d} x{n}" for d, n in g["decisions"].items())
         ids = "; ".join(f"{d}: {', '.join(v[:3])}" for d, v in g["ids"].items())
         print(f"  - {decs}  [{key}]  ids {ids}")
+    if inc["inconsistent_groups"] > a.top:
+        print(f"  ... {inc['inconsistent_groups'] - a.top} more (use --top or --json)")
     if "policy" in report:
         pol = report["policy"]
         print()
@@ -306,7 +316,7 @@ def cmd_audit(a: argparse.Namespace) -> int:
             print(line + f"   ({r['rule']})")
         if pol["findings"]:
             print("findings:")
-            for f in pol["findings"]:
+            for f in pol["findings"][: a.top]:
                 print(f"  [{f['severity']}] {f['rule']}: {f['message']}")
     return 0
 
@@ -347,10 +357,10 @@ def cmd_threshold(a: argparse.Namespace) -> int:
             mark = "  <- recommended" if rec is not None and p is rec else ""
             print(f"{p.threshold:>10.3f} {p.coverage:>9.1%} {acc:>9} {p.automated:>6} {p.escalated:>9}{mark}")
         if rec:
-            print(f"recommended threshold for {a.target_accuracy:.0%} automated accuracy: {rec.threshold:.3f} "
+            print(f"recommended threshold for {a.target_accuracy:.1%} automated accuracy: {rec.threshold:.3f} "
                   f"(automates {rec.coverage:.1%})")
         else:
-            print(f"no threshold reaches {a.target_accuracy:.0%} automated accuracy")
+            print(f"no threshold reaches {a.target_accuracy:.1%} automated accuracy")
     if a.apply and rec:
         model.threshold = rec.threshold
         model.save(a.model)
@@ -419,6 +429,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("data")
     pr.add_argument("--threshold", type=float)
     pr.add_argument("--out", help="write rows with decision columns (CSV/JSONL)")
+    pr.add_argument("--trace", help="also write the decisions as an IronTrace run (JSONL)")
     pr.add_argument("--json", action="store_true")
     pr.set_defaults(fn=cmd_predict)
 
@@ -461,6 +472,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_data_args(au)
     au.add_argument("--policy", help="explicit policy file (text rules or JSON)")
     au.add_argument("--model", help="also compare policy rules with a trained model")
+    au.add_argument("--features", nargs="*", help="compare only these features (default: all)")
+    au.add_argument("--bin-numeric", type=int, help="compare numeric features by N quantile bins, not exact value")
     au.add_argument("--top", type=int, default=10)
     au.add_argument("--json", action="store_true")
     au.set_defaults(fn=cmd_audit)

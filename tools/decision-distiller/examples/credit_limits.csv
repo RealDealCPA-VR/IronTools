@@ -1,0 +1,901 @@
+customer_id,annual_revenue,years_in_business,payment_score,days_beyond_terms,industry_risk,requested_limit,request_pct_revenue,has_guarantee,decision,rationale
+C3000,595000.0,11,83,11,low,40100.0,6.74,no,approve_requested,request within 10% of revenue
+C3001,1043000.0,2,76,26,low,76300.0,7.32,no,approve_requested,request within 10% of revenue
+C3002,9326000.0,11,77,7,medium,351500.0,3.77,yes,approve_requested,"strong score, modest request"
+C3003,1967000.0,13,79,17,low,378500.0,19.24,no,approve_reduced,approve a lower limit
+C3004,1200000.0,18,93,22,high,292000.0,24.33,no,approve_reduced,reduce to policy maximum
+C3005,2185000.0,14,85,0,medium,485100.0,22.2,no,approve_reduced,approve a lower limit
+C3006,4740000.0,34,58,0,low,934600.0,19.72,yes,approve_reduced,approve a lower limit
+C3007,218000.0,12,86,15,low,8800.0,4.04,no,approve_requested,"strong score, modest request"
+C3008,599000.0,9,82,0,low,17700.0,2.95,no,approve_requested,request within 10% of revenue
+C3009,2730000.0,37,61,17,low,663900.0,24.32,no,approve_reduced,reduce to policy maximum
+C3010,2504000.0,24,78,2,medium,355900.0,14.21,no,approve_reduced,reduce to policy maximum
+C3011,2090000.0,11,63,6,high,141500.0,6.77,no,approve_reduced,approve a lower limit
+C3012,1801000.0,3,90,20,medium,174500.0,9.69,no,approve_requested,"strong score, modest request"
+C3013,474000.0,35,78,13,low,117000.0,24.68,no,approve_reduced,approve a lower limit
+C3014,2546000.0,14,55,5,low,439600.0,17.27,no,approve_reduced,reduce to policy maximum
+C3015,2405000.0,24,88,16,medium,45000.0,1.87,no,approve_requested,request within 10% of revenue
+C3016,1744000.0,31,70,22,medium,387600.0,22.22,no,approve_reduced,reduce to policy maximum
+C3017,802000.0,23,97,7,medium,145400.0,18.13,no,approve_reduced,reduce to policy maximum
+C3018,3459000.0,19,93,6,high,397600.0,11.49,no,approve_reduced,approve a lower limit
+C3019,1101000.0,19,100,0,medium,243600.0,22.13,no,approve_reduced,reduce to policy maximum
+C3020,2353000.0,26,100,0,medium,498800.0,21.2,no,approve_reduced,approve a lower limit
+C3021,1012000.0,20,60,7,high,94600.0,9.35,no,approve_reduced,approve a lower limit
+C3022,6363000.0,37,52,4,high,703100.0,11.05,no,approve_reduced,reduce to policy maximum
+C3023,963000.0,37,62,22,low,167100.0,17.35,no,approve_reduced,reduce to policy maximum
+C3024,269000.0,29,56,1,low,30600.0,11.38,no,approve_reduced,reduce to policy maximum
+C3025,618000.0,19,62,0,low,105100.0,17.01,no,approve_reduced,approve a lower limit
+C3026,607000.0,10,61,40,low,63200.0,10.41,yes,approve_reduced,reduce to policy maximum
+C3027,737000.0,33,75,0,medium,10200.0,1.38,no,approve_requested,request within 10% of revenue
+C3028,1804000.0,8,76,0,low,265900.0,14.74,yes,approve_reduced,approve a lower limit
+C3029,634000.0,32,81,19,medium,46900.0,7.4,no,approve_requested,"strong score, modest request"
+C3030,279000.0,28,72,17,low,9500.0,3.41,no,approve_requested,request within 10% of revenue
+C3031,1413000.0,34,81,18,medium,77300.0,5.47,yes,approve_requested,"strong score, modest request"
+C3032,5146000.0,3,82,24,low,1279200.0,24.86,yes,approve_reduced,reduce to policy maximum
+C3033,4094000.0,35,71,0,medium,601200.0,14.68,yes,approve_reduced,reduce to policy maximum
+C3034,4489000.0,21,33,0,low,697400.0,15.54,no,decline,poor payment history
+C3035,1257000.0,32,66,10,medium,299000.0,23.79,no,approve_reduced,reduce to policy maximum
+C3036,1314000.0,1,100,1,low,115000.0,8.75,yes,approve_requested,"strong score, modest request"
+C3037,742000.0,32,38,4,low,152800.0,20.59,no,decline,poor payment history
+C3038,575000.0,37,62,24,high,26700.0,4.64,no,approve_reduced,reduce to policy maximum
+C3039,890000.0,38,72,21,high,96600.0,10.85,no,approve_reduced,reduce to policy maximum
+C3040,6271000.0,6,63,13,medium,948600.0,15.13,no,approve_reduced,reduce to policy maximum
+C3041,1622000.0,32,75,0,high,355600.0,21.92,yes,approve_reduced,approve a lower limit
+C3042,1052000.0,35,88,0,low,217400.0,20.67,no,approve_reduced,reduce to policy maximum
+C3043,493000.0,16,72,24,high,24300.0,4.93,no,approve_requested,"strong score, modest request"
+C3044,2553000.0,22,68,22,high,573600.0,22.47,yes,approve_reduced,reduce to policy maximum
+C3045,11826000.0,40,63,0,low,2194300.0,18.55,no,approve_reduced,reduce to policy maximum
+C3046,5861000.0,3,66,0,high,588800.0,10.05,no,approve_reduced,approve a lower limit
+C3047,664000.0,1,86,26,medium,28600.0,4.31,no,approve_requested,"strong score, modest request"
+C3048,702000.0,13,63,6,low,53600.0,7.64,no,approve_reduced,reduce to policy maximum
+C3049,923000.0,1,67,17,medium,221300.0,23.98,no,approve_reduced,reduce to policy maximum
+C3050,463000.0,16,68,5,high,32000.0,6.91,no,approve_reduced,approve a lower limit
+C3051,4508000.0,31,82,27,high,916300.0,20.33,no,approve_reduced,credit committee override
+C3052,1547000.0,22,79,6,low,187800.0,12.14,no,approve_reduced,approve a lower limit
+C3053,1239000.0,14,78,11,medium,197000.0,15.9,no,approve_reduced,reduce to policy maximum
+C3054,312000.0,12,95,6,low,10900.0,3.49,no,approve_requested,"strong score, modest request"
+C3055,400000.0,8,59,17,low,50900.0,12.72,yes,approve_reduced,approve a lower limit
+C3056,2851000.0,0,54,21,high,115000.0,4.03,no,decline,young business in a high-risk industry without guarantee
+C3057,1233000.0,14,71,20,low,30300.0,2.46,no,approve_requested,"strong score, modest request"
+C3058,1046000.0,21,79,0,medium,261200.0,24.97,no,approve_reduced,approve a lower limit
+C3059,1535000.0,28,85,31,medium,273800.0,17.84,no,approve_reduced,approve a lower limit
+C3060,1289000.0,0,58,0,high,33600.0,2.61,no,decline,young business in a high-risk industry without guarantee
+C3061,1261000.0,35,78,15,low,217100.0,17.22,yes,approve_reduced,approve a lower limit
+C3062,3593000.0,33,52,10,medium,801000.0,22.29,yes,approve_reduced,approve a lower limit
+C3063,1419000.0,29,80,0,medium,298200.0,21.01,no,approve_reduced,approve a lower limit
+C3064,1472000.0,38,74,3,low,325100.0,22.09,no,approve_reduced,reduce to policy maximum
+C3065,1340000.0,32,100,7,medium,214800.0,16.03,yes,approve_reduced,reduce to policy maximum
+C3066,749000.0,21,55,34,medium,148400.0,19.81,yes,approve_reduced,approve a lower limit
+C3067,3810000.0,17,43,43,medium,172800.0,4.54,no,decline,too many days beyond terms
+C3068,3705000.0,22,72,0,low,233200.0,6.29,no,approve_requested,"strong score, modest request"
+C3069,393000.0,28,55,2,high,29000.0,7.38,no,approve_reduced,approve a lower limit
+C3070,1653000.0,26,61,10,medium,153200.0,9.27,no,decline,credit committee override
+C3071,805000.0,16,85,0,low,21200.0,2.63,yes,approve_requested,request within 10% of revenue
+C3072,173000.0,36,59,27,high,2200.0,1.27,no,approve_reduced,reduce to policy maximum
+C3073,546000.0,8,69,7,medium,70800.0,12.97,no,approve_reduced,approve a lower limit
+C3074,2186000.0,2,76,12,high,199900.0,9.14,no,approve_requested,request within 10% of revenue
+C3075,1565000.0,30,79,14,low,216600.0,13.84,no,approve_reduced,approve a lower limit
+C3076,6577000.0,22,74,7,low,135000.0,2.05,no,approve_requested,request within 10% of revenue
+C3077,968000.0,25,92,16,low,67700.0,6.99,no,decline,credit committee override
+C3078,3043000.0,35,62,13,low,201200.0,6.61,no,approve_reduced,reduce to policy maximum
+C3079,1652000.0,38,60,0,medium,163000.0,9.87,no,decline,credit committee override
+C3080,3083000.0,18,63,25,medium,176400.0,5.72,no,approve_reduced,reduce to policy maximum
+C3081,4357000.0,21,34,2,medium,316800.0,7.27,no,decline,weak payment score
+C3082,668000.0,14,49,10,low,39300.0,5.88,yes,decline,too many days beyond terms
+C3083,3002000.0,35,67,36,low,337400.0,11.24,no,approve_reduced,reduce to policy maximum
+C3084,2080000.0,21,59,7,low,502900.0,24.18,no,approve_reduced,reduce to policy maximum
+C3085,1237000.0,7,69,26,low,246000.0,19.89,yes,approve_reduced,approve a lower limit
+C3086,2041000.0,22,52,14,medium,229900.0,11.26,no,approve_reduced,reduce to policy maximum
+C3087,504000.0,35,54,23,low,115200.0,22.86,yes,approve_reduced,approve a lower limit
+C3088,810000.0,28,83,1,low,20500.0,2.53,no,approve_requested,"strong score, modest request"
+C3089,802000.0,21,70,26,low,28000.0,3.49,no,approve_requested,request within 10% of revenue
+C3090,1412000.0,34,67,22,medium,95300.0,6.75,no,approve_reduced,reduce to policy maximum
+C3091,539000.0,0,82,37,medium,116300.0,21.58,no,approve_reduced,approve a lower limit
+C3092,1301000.0,5,47,0,medium,213700.0,16.43,no,decline,too many days beyond terms
+C3093,1307000.0,29,63,29,medium,210100.0,16.07,yes,approve_reduced,approve a lower limit
+C3094,1120000.0,13,59,17,low,62800.0,5.61,no,approve_reduced,approve a lower limit
+C3095,6851000.0,25,47,0,low,92700.0,1.35,no,decline,poor payment history
+C3096,1145000.0,22,47,0,high,183800.0,16.05,no,decline,poor payment history
+C3097,265000.0,9,79,6,low,24700.0,9.32,yes,approve_requested,"strong score, modest request"
+C3098,4007000.0,40,71,3,low,508200.0,12.68,no,approve_reduced,reduce to policy maximum
+C3099,91000.0,35,69,0,medium,19000.0,20.88,yes,approve_reduced,approve a lower limit
+C3100,2954000.0,30,75,22,high,691400.0,23.41,no,approve_reduced,reduce to policy maximum
+C3101,1826000.0,37,90,18,high,433500.0,23.74,no,approve_reduced,approve a lower limit
+C3102,334000.0,40,78,6,high,18200.0,5.45,yes,approve_requested,"strong score, modest request"
+C3103,1329000.0,13,71,18,low,206500.0,15.54,yes,approve_reduced,reduce to policy maximum
+C3104,921000.0,37,99,14,low,23400.0,2.54,no,approve_requested,request within 10% of revenue
+C3105,331000.0,17,61,4,low,78500.0,23.72,yes,approve_reduced,approve a lower limit
+C3106,6064000.0,15,81,0,medium,202000.0,3.33,yes,approve_requested,"strong score, modest request"
+C3107,764000.0,12,70,14,low,91500.0,11.98,no,approve_reduced,approve a lower limit
+C3108,420000.0,6,80,0,low,32300.0,7.69,no,approve_requested,request within 10% of revenue
+C3109,6389000.0,12,68,14,high,908500.0,14.22,no,approve_reduced,reduce to policy maximum
+C3110,6344000.0,29,27,0,low,468800.0,7.39,no,decline,weak payment score
+C3111,368000.0,25,76,0,low,82400.0,22.39,no,approve_reduced,reduce to policy maximum
+C3112,347000.0,19,79,27,medium,74500.0,21.47,no,approve_reduced,reduce to policy maximum
+C3113,1490000.0,27,100,23,low,61700.0,4.14,no,approve_requested,"strong score, modest request"
+C3114,1790000.0,22,52,33,low,332100.0,18.55,no,approve_reduced,approve a lower limit
+C3115,8763000.0,31,86,3,high,1607500.0,18.34,yes,approve_reduced,approve a lower limit
+C3116,735000.0,21,69,28,low,9900.0,1.35,no,approve_requested,credit committee override
+C3117,2030000.0,6,75,14,medium,352400.0,17.36,no,approve_reduced,approve a lower limit
+C3118,804000.0,5,100,14,low,13100.0,1.63,no,approve_requested,request within 10% of revenue
+C3119,7431000.0,30,64,11,high,1488900.0,20.04,no,approve_reduced,approve a lower limit
+C3120,1566000.0,6,67,25,medium,337600.0,21.56,no,approve_reduced,reduce to policy maximum
+C3121,5369000.0,17,73,21,high,76100.0,1.42,no,approve_requested,request within 10% of revenue
+C3122,3002000.0,9,75,14,high,513200.0,17.1,no,approve_reduced,reduce to policy maximum
+C3123,490000.0,9,85,17,medium,67000.0,13.67,no,approve_reduced,approve a lower limit
+C3124,7872000.0,38,72,26,low,1370500.0,17.41,no,approve_reduced,approve a lower limit
+C3125,858000.0,23,54,8,medium,113800.0,13.26,yes,approve_reduced,reduce to policy maximum
+C3126,436000.0,28,68,10,low,30500.0,7.0,yes,approve_reduced,approve a lower limit
+C3127,1556000.0,8,60,0,high,24900.0,1.6,yes,approve_reduced,reduce to policy maximum
+C3128,5375000.0,22,59,0,low,159100.0,2.96,no,approve_reduced,reduce to policy maximum
+C3129,2879000.0,8,95,9,low,252800.0,8.78,yes,approve_requested,"strong score, modest request"
+C3130,545000.0,36,69,15,low,26200.0,4.81,no,approve_reduced,reduce to policy maximum
+C3131,484000.0,4,70,3,high,22200.0,4.59,no,approve_requested,request within 10% of revenue
+C3132,690000.0,34,72,13,low,7500.0,1.09,no,approve_requested,request within 10% of revenue
+C3133,872000.0,26,61,0,medium,175800.0,20.16,no,approve_reduced,approve a lower limit
+C3134,4068000.0,3,72,24,low,545200.0,13.4,no,approve_reduced,reduce to policy maximum
+C3135,3680000.0,7,70,28,low,651300.0,17.7,no,approve_reduced,reduce to policy maximum
+C3136,648000.0,23,71,23,medium,109600.0,16.91,no,approve_reduced,approve a lower limit
+C3137,553000.0,28,30,7,low,40200.0,7.27,no,decline,too many days beyond terms
+C3138,4000000.0,3,72,51,medium,368700.0,9.22,no,approve_requested,credit committee override
+C3139,5860000.0,20,57,18,high,1139500.0,19.45,no,approve_reduced,reduce to policy maximum
+C3140,2983000.0,5,81,16,low,121500.0,4.07,no,approve_requested,"strong score, modest request"
+C3141,529000.0,28,84,5,medium,32000.0,6.05,no,approve_requested,request within 10% of revenue
+C3142,828000.0,32,88,22,medium,155900.0,18.83,no,approve_reduced,reduce to policy maximum
+C3143,1689000.0,15,82,5,high,46800.0,2.77,no,approve_requested,request within 10% of revenue
+C3144,1895000.0,25,57,17,high,261100.0,13.78,no,approve_reduced,reduce to policy maximum
+C3145,1805000.0,14,58,6,medium,139500.0,7.73,no,approve_reduced,reduce to policy maximum
+C3146,1289000.0,28,88,7,low,151100.0,11.72,no,approve_reduced,approve a lower limit
+C3147,2094000.0,30,68,2,medium,305300.0,14.58,no,approve_reduced,reduce to policy maximum
+C3148,4407000.0,18,61,10,low,430900.0,9.78,no,approve_reduced,approve a lower limit
+C3149,56000.0,27,36,0,low,11400.0,20.36,no,decline,poor payment history
+C3150,330000.0,26,48,0,low,14900.0,4.52,no,decline,poor payment history
+C3151,331000.0,5,80,0,low,49400.0,14.92,yes,approve_reduced,reduce to policy maximum
+C3152,2139000.0,35,80,8,medium,206900.0,9.67,no,approve_requested,request within 10% of revenue
+C3153,2168000.0,6,72,0,low,158200.0,7.3,no,approve_requested,"strong score, modest request"
+C3154,662000.0,36,72,9,low,115900.0,17.51,no,approve_reduced,approve a lower limit
+C3155,241000.0,0,64,31,high,14000.0,5.81,no,decline,young business in a high-risk industry without guarantee
+C3156,1636000.0,34,72,11,low,363500.0,22.22,no,approve_reduced,approve a lower limit
+C3157,1259000.0,1,70,23,low,51500.0,4.09,no,approve_requested,"strong score, modest request"
+C3158,73000.0,0,69,21,low,3200.0,4.38,no,approve_reduced,approve a lower limit
+C3159,728000.0,5,70,0,medium,58800.0,8.08,no,approve_requested,"strong score, modest request"
+C3160,534000.0,23,58,6,high,6900.0,1.29,no,approve_reduced,reduce to policy maximum
+C3161,1100000.0,7,65,20,medium,68600.0,6.24,no,approve_reduced,approve a lower limit
+C3162,860000.0,6,89,7,low,203000.0,23.6,no,approve_reduced,reduce to policy maximum
+C3163,569000.0,38,55,15,high,60700.0,10.67,no,approve_reduced,reduce to policy maximum
+C3164,5314000.0,10,79,0,low,626400.0,11.79,yes,approve_reduced,reduce to policy maximum
+C3165,1127000.0,30,50,12,medium,49700.0,4.41,no,approve_reduced,reduce to policy maximum
+C3166,666000.0,23,73,25,low,78900.0,11.85,no,approve_reduced,approve a lower limit
+C3167,2708000.0,0,94,30,high,581700.0,21.48,no,decline,young business in a high-risk industry without guarantee
+C3168,428000.0,19,68,0,high,68700.0,16.05,yes,approve_reduced,approve a lower limit
+C3169,2202000.0,34,70,7,low,463100.0,21.03,no,approve_reduced,reduce to policy maximum
+C3170,2326000.0,31,53,10,medium,277800.0,11.94,no,approve_reduced,approve a lower limit
+C3171,1035000.0,1,49,27,low,179500.0,17.34,no,decline,poor payment history
+C3172,1058000.0,21,86,19,medium,20600.0,1.95,no,approve_requested,"strong score, modest request"
+C3173,78000.0,0,75,0,low,7600.0,9.74,no,approve_requested,request within 10% of revenue
+C3174,289000.0,23,70,24,medium,66700.0,23.08,no,approve_reduced,approve a lower limit
+C3175,1179000.0,0,85,7,low,258600.0,21.93,no,approve_reduced,reduce to policy maximum
+C3176,1469000.0,16,74,29,low,171600.0,11.68,yes,approve_reduced,approve a lower limit
+C3177,1167000.0,9,64,3,medium,186700.0,16.0,no,approve_reduced,approve a lower limit
+C3178,2339000.0,32,69,0,medium,459800.0,19.66,yes,approve_reduced,reduce to policy maximum
+C3179,2504000.0,4,71,17,medium,570500.0,22.78,no,approve_reduced,approve a lower limit
+C3180,1324000.0,15,54,7,high,118500.0,8.95,no,approve_reduced,reduce to policy maximum
+C3181,2636000.0,9,57,0,low,437000.0,16.58,no,approve_reduced,reduce to policy maximum
+C3182,404000.0,27,62,11,high,79400.0,19.65,no,approve_reduced,approve a lower limit
+C3183,307000.0,21,80,29,high,65000.0,21.17,no,approve_reduced,reduce to policy maximum
+C3184,605000.0,32,70,3,high,92000.0,15.21,no,approve_reduced,approve a lower limit
+C3185,570000.0,17,77,4,low,39500.0,6.93,yes,approve_requested,request within 10% of revenue
+C3186,252000.0,39,73,25,low,17700.0,7.02,no,approve_requested,request within 10% of revenue
+C3187,1277000.0,1,67,21,low,105500.0,8.26,yes,approve_reduced,approve a lower limit
+C3188,1118000.0,26,37,0,high,266600.0,23.85,yes,decline,poor payment history
+C3189,865000.0,9,71,0,medium,214000.0,24.74,no,decline,credit committee override
+C3190,1629000.0,37,52,0,low,204300.0,12.54,no,approve_reduced,approve a lower limit
+C3191,3900000.0,37,65,14,low,633000.0,16.23,no,approve_reduced,approve a lower limit
+C3192,2841000.0,9,80,0,high,318600.0,11.21,no,approve_reduced,approve a lower limit
+C3193,473000.0,20,58,24,high,56200.0,11.88,yes,approve_reduced,approve a lower limit
+C3194,2136000.0,34,83,0,low,297800.0,13.94,yes,approve_reduced,approve a lower limit
+C3195,431000.0,20,45,29,medium,24700.0,5.73,no,decline,poor payment history
+C3196,1089000.0,28,63,0,low,226900.0,20.84,no,approve_reduced,approve a lower limit
+C3197,301000.0,38,66,0,low,34700.0,11.53,no,approve_reduced,approve a lower limit
+C3198,1498000.0,35,45,0,low,253600.0,16.93,no,approve_requested,credit committee override
+C3199,414000.0,25,70,11,low,31700.0,7.66,yes,approve_requested,"strong score, modest request"
+C3200,425000.0,0,78,0,low,26500.0,6.24,yes,approve_requested,"strong score, modest request"
+C3201,985000.0,23,80,27,low,107900.0,10.95,no,approve_reduced,approve a lower limit
+C3202,1527000.0,38,60,24,high,27300.0,1.79,no,approve_reduced,reduce to policy maximum
+C3203,537000.0,35,73,25,low,121700.0,22.66,no,approve_reduced,approve a lower limit
+C3204,973000.0,38,75,27,medium,106700.0,10.97,no,approve_reduced,reduce to policy maximum
+C3205,176000.0,32,97,0,medium,38600.0,21.93,no,decline,credit committee override
+C3206,5254000.0,36,65,0,medium,814200.0,15.5,no,approve_reduced,approve a lower limit
+C3207,444000.0,13,50,3,low,61200.0,13.78,no,approve_reduced,approve a lower limit
+C3208,746000.0,0,77,20,high,99400.0,13.32,no,decline,young business in a high-risk industry without guarantee
+C3209,3457000.0,12,62,29,medium,138900.0,4.02,no,approve_reduced,approve a lower limit
+C3210,697000.0,13,75,12,medium,160100.0,22.97,yes,approve_reduced,reduce to policy maximum
+C3211,1261000.0,5,37,0,medium,13100.0,1.04,no,decline,too many days beyond terms
+C3212,1702000.0,7,48,0,high,225500.0,13.25,no,decline,weak payment score
+C3213,485000.0,36,93,46,high,120900.0,24.93,no,decline,weak payment score
+C3214,1536000.0,0,77,17,low,197200.0,12.84,no,approve_reduced,approve a lower limit
+C3215,654000.0,27,65,0,low,161400.0,24.68,no,approve_reduced,credit committee override
+C3216,2058000.0,2,54,0,high,287100.0,13.95,no,approve_reduced,approve a lower limit
+C3217,1060000.0,20,59,28,medium,96800.0,9.13,no,approve_reduced,reduce to policy maximum
+C3218,494000.0,22,86,0,medium,16000.0,3.24,yes,approve_requested,"strong score, modest request"
+C3219,254000.0,2,58,20,low,51000.0,20.08,no,approve_reduced,reduce to policy maximum
+C3220,1053000.0,2,69,18,medium,179600.0,17.06,no,approve_reduced,approve a lower limit
+C3221,309000.0,3,67,0,high,69900.0,22.62,no,approve_reduced,approve a lower limit
+C3222,949000.0,21,85,2,high,150600.0,15.87,no,approve_reduced,reduce to policy maximum
+C3223,314000.0,34,62,0,low,44200.0,14.08,no,approve_reduced,credit committee override
+C3224,280000.0,25,71,16,low,50800.0,18.14,no,approve_reduced,reduce to policy maximum
+C3225,1025000.0,16,83,27,low,82900.0,8.09,no,approve_requested,"strong score, modest request"
+C3226,3751000.0,0,82,0,low,661100.0,17.62,yes,approve_reduced,reduce to policy maximum
+C3227,650000.0,11,82,19,low,122300.0,18.82,no,approve_reduced,approve a lower limit
+C3228,1864000.0,16,74,35,low,49100.0,2.63,no,approve_requested,"strong score, modest request"
+C3229,200000.0,31,65,0,low,46500.0,23.25,no,approve_reduced,approve a lower limit
+C3230,500000.0,14,66,6,low,90400.0,18.08,yes,approve_reduced,approve a lower limit
+C3231,3387000.0,12,80,12,medium,578300.0,17.07,yes,approve_reduced,reduce to policy maximum
+C3232,1046000.0,32,70,0,low,192300.0,18.38,yes,approve_reduced,approve a lower limit
+C3233,1717000.0,39,78,34,low,405700.0,23.63,no,approve_reduced,reduce to policy maximum
+C3234,2028000.0,15,43,9,low,351500.0,17.33,no,decline,poor payment history
+C3235,927000.0,26,72,18,medium,145900.0,15.74,no,approve_reduced,reduce to policy maximum
+C3236,547000.0,17,75,15,medium,46800.0,8.56,no,approve_requested,"strong score, modest request"
+C3237,1099000.0,12,66,0,low,84800.0,7.72,yes,approve_reduced,approve a lower limit
+C3238,10230000.0,31,61,6,low,639400.0,6.25,no,approve_requested,credit committee override
+C3239,1589000.0,0,87,7,medium,116600.0,7.34,yes,approve_requested,"strong score, modest request"
+C3240,2158000.0,5,69,0,low,434600.0,20.14,no,approve_reduced,reduce to policy maximum
+C3241,1311000.0,32,79,11,low,307000.0,23.42,yes,approve_reduced,reduce to policy maximum
+C3242,327000.0,34,65,0,medium,23200.0,7.09,no,approve_reduced,approve a lower limit
+C3243,187000.0,39,76,46,medium,44500.0,23.8,no,decline,poor payment history
+C3244,481000.0,35,80,19,low,27400.0,5.7,no,approve_requested,request within 10% of revenue
+C3245,481000.0,39,65,14,medium,9700.0,2.02,no,approve_reduced,approve a lower limit
+C3246,591000.0,22,66,20,medium,64400.0,10.9,no,approve_reduced,reduce to policy maximum
+C3247,1634000.0,0,70,3,high,387400.0,23.71,no,decline,young business in a high-risk industry without guarantee
+C3248,3514000.0,31,66,3,medium,546100.0,15.54,no,approve_reduced,approve a lower limit
+C3249,3143000.0,7,50,0,medium,461200.0,14.67,no,approve_reduced,reduce to policy maximum
+C3250,344000.0,1,50,23,high,9200.0,2.67,no,decline,young business in a high-risk industry without guarantee
+C3251,728000.0,40,67,22,medium,74500.0,10.23,no,approve_reduced,approve a lower limit
+C3252,569000.0,15,72,0,high,126400.0,22.21,no,approve_reduced,approve a lower limit
+C3253,1304000.0,26,75,0,high,294800.0,22.61,no,approve_reduced,approve a lower limit
+C3254,860000.0,6,86,17,low,123600.0,14.37,yes,approve_reduced,reduce to policy maximum
+C3255,1217000.0,36,73,13,low,42000.0,3.45,yes,approve_requested,"strong score, modest request"
+C3256,1768000.0,5,64,29,low,409200.0,23.14,no,approve_reduced,approve a lower limit
+C3257,1080000.0,38,99,13,medium,122500.0,11.34,no,approve_reduced,approve a lower limit
+C3258,4915000.0,3,93,14,medium,990900.0,20.16,no,approve_reduced,approve a lower limit
+C3259,9579000.0,9,64,14,low,303700.0,3.17,no,approve_reduced,approve a lower limit
+C3260,461000.0,8,64,11,low,75500.0,16.38,no,approve_reduced,approve a lower limit
+C3261,5357000.0,10,60,0,high,275400.0,5.14,yes,approve_reduced,approve a lower limit
+C3262,12620000.0,31,54,2,medium,1594400.0,12.63,no,approve_reduced,reduce to policy maximum
+C3263,1224000.0,35,71,11,low,117900.0,9.63,no,approve_requested,"strong score, modest request"
+C3264,304000.0,28,100,17,high,50300.0,16.55,no,approve_reduced,reduce to policy maximum
+C3265,1206000.0,33,86,18,low,42200.0,3.5,no,approve_requested,request within 10% of revenue
+C3266,332000.0,16,47,16,low,65700.0,19.79,no,decline,poor payment history
+C3267,407000.0,37,68,15,medium,18000.0,4.42,no,approve_reduced,reduce to policy maximum
+C3268,1089000.0,20,83,4,high,100400.0,9.22,no,approve_requested,request within 10% of revenue
+C3269,639000.0,20,69,7,high,28300.0,4.43,no,approve_reduced,approve a lower limit
+C3270,5997000.0,28,64,16,low,946300.0,15.78,yes,approve_reduced,approve a lower limit
+C3271,696000.0,10,54,17,medium,102900.0,14.78,no,approve_reduced,approve a lower limit
+C3272,483000.0,14,48,11,medium,107100.0,22.17,no,decline,poor payment history
+C3273,2430000.0,5,60,7,medium,200800.0,8.26,no,approve_reduced,reduce to policy maximum
+C3274,390000.0,31,94,9,high,20600.0,5.28,no,approve_requested,"strong score, modest request"
+C3275,523000.0,36,81,21,low,82600.0,15.79,no,approve_reduced,reduce to policy maximum
+C3276,1462000.0,36,80,0,medium,185700.0,12.7,yes,approve_reduced,reduce to policy maximum
+C3277,465000.0,34,75,28,medium,96500.0,20.75,no,approve_reduced,reduce to policy maximum
+C3278,762000.0,3,68,23,medium,40200.0,5.28,no,approve_reduced,approve a lower limit
+C3279,772000.0,16,100,30,low,85600.0,11.09,no,approve_reduced,approve a lower limit
+C3280,842000.0,28,79,0,high,28100.0,3.34,no,approve_requested,request within 10% of revenue
+C3281,16011000.0,39,81,15,medium,1239900.0,7.74,no,approve_requested,"strong score, modest request"
+C3282,387000.0,13,80,12,low,73800.0,19.07,yes,approve_reduced,reduce to policy maximum
+C3283,438000.0,13,54,0,high,77700.0,17.74,no,approve_reduced,approve a lower limit
+C3284,1859000.0,33,76,14,low,405000.0,21.79,no,approve_reduced,reduce to policy maximum
+C3285,1440000.0,14,68,0,medium,179200.0,12.44,no,approve_reduced,approve a lower limit
+C3286,577000.0,29,71,1,high,33900.0,5.88,no,approve_requested,request within 10% of revenue
+C3287,3453000.0,38,55,18,medium,43900.0,1.27,yes,approve_reduced,approve a lower limit
+C3288,1572000.0,16,82,0,medium,120100.0,7.64,yes,approve_requested,"strong score, modest request"
+C3289,485000.0,3,40,17,low,32200.0,6.64,no,decline,weak payment score
+C3290,3221000.0,14,98,22,medium,685100.0,21.27,no,approve_reduced,reduce to policy maximum
+C3291,1122000.0,24,60,0,low,245600.0,21.89,yes,approve_reduced,reduce to policy maximum
+C3292,97000.0,32,72,40,high,8700.0,8.97,no,approve_requested,"strong score, modest request"
+C3293,859000.0,7,75,13,medium,152300.0,17.73,yes,approve_reduced,approve a lower limit
+C3294,2022000.0,31,69,0,medium,461100.0,22.8,no,approve_reduced,approve a lower limit
+C3295,723000.0,13,68,16,low,30400.0,4.2,yes,approve_reduced,reduce to policy maximum
+C3296,498000.0,34,88,13,low,61400.0,12.33,no,approve_reduced,reduce to policy maximum
+C3297,629000.0,8,56,1,low,46700.0,7.42,no,approve_reduced,reduce to policy maximum
+C3298,1282000.0,25,60,13,low,225600.0,17.6,no,approve_reduced,reduce to policy maximum
+C3299,3023000.0,35,92,0,medium,485100.0,16.05,no,approve_reduced,approve a lower limit
+C3300,1106000.0,15,82,4,low,132600.0,11.99,no,approve_reduced,approve a lower limit
+C3301,321000.0,31,67,32,medium,10500.0,3.27,no,approve_reduced,approve a lower limit
+C3302,249000.0,18,72,17,medium,9000.0,3.61,yes,approve_requested,request within 10% of revenue
+C3303,685000.0,29,58,0,low,57100.0,8.34,no,approve_reduced,approve a lower limit
+C3304,1447000.0,26,47,18,high,148800.0,10.28,no,decline,too many days beyond terms
+C3305,2744000.0,2,80,0,medium,333300.0,12.15,no,approve_reduced,approve a lower limit
+C3306,646000.0,26,54,5,low,95300.0,14.75,no,approve_reduced,approve a lower limit
+C3307,468000.0,9,94,40,medium,107700.0,23.01,no,approve_reduced,reduce to policy maximum
+C3308,617000.0,12,87,0,medium,8100.0,1.31,no,approve_requested,request within 10% of revenue
+C3309,1163000.0,5,88,0,high,203500.0,17.5,no,approve_reduced,reduce to policy maximum
+C3310,295000.0,35,82,0,low,24100.0,8.17,no,approve_requested,request within 10% of revenue
+C3311,602000.0,31,55,2,high,7200.0,1.2,yes,approve_reduced,approve a lower limit
+C3312,1779000.0,20,71,3,low,226200.0,12.72,yes,approve_reduced,approve a lower limit
+C3313,5699000.0,17,77,21,low,901200.0,15.81,no,approve_reduced,reduce to policy maximum
+C3314,4967000.0,40,64,9,low,1071900.0,21.58,no,approve_reduced,approve a lower limit
+C3315,770000.0,20,34,5,medium,161100.0,20.92,no,decline,weak payment score
+C3316,753000.0,24,66,6,low,25800.0,3.43,no,approve_reduced,approve a lower limit
+C3317,511000.0,25,62,4,low,49800.0,9.75,yes,approve_reduced,approve a lower limit
+C3318,6729000.0,26,78,0,medium,437200.0,6.5,no,approve_requested,"strong score, modest request"
+C3319,314000.0,32,71,0,medium,10100.0,3.22,no,approve_requested,"strong score, modest request"
+C3320,741000.0,25,45,27,low,110700.0,14.94,no,decline,weak payment score
+C3321,3169000.0,21,67,22,low,178200.0,5.62,no,approve_reduced,approve a lower limit
+C3322,1729000.0,39,64,37,medium,396700.0,22.94,yes,approve_reduced,approve a lower limit
+C3323,905000.0,16,70,20,high,186100.0,20.56,yes,approve_reduced,reduce to policy maximum
+C3324,830000.0,3,92,20,low,151900.0,18.3,no,approve_reduced,reduce to policy maximum
+C3325,925000.0,31,75,27,low,130900.0,14.15,no,approve_reduced,approve a lower limit
+C3326,312000.0,34,62,12,low,72400.0,23.21,no,approve_reduced,approve a lower limit
+C3327,694000.0,28,80,6,high,159700.0,23.01,no,approve_reduced,approve a lower limit
+C3328,2278000.0,4,51,24,low,489300.0,21.48,no,approve_reduced,approve a lower limit
+C3329,1654000.0,25,99,27,medium,190000.0,11.49,no,approve_reduced,reduce to policy maximum
+C3330,685000.0,17,68,0,low,39300.0,5.74,yes,approve_reduced,approve a lower limit
+C3331,1976000.0,27,65,23,medium,442800.0,22.41,no,approve_reduced,reduce to policy maximum
+C3332,2285000.0,36,73,0,medium,500300.0,21.89,no,approve_reduced,reduce to policy maximum
+C3333,3836000.0,7,58,3,low,701500.0,18.29,yes,approve_reduced,approve a lower limit
+C3334,641000.0,20,51,22,high,9800.0,1.53,yes,approve_reduced,reduce to policy maximum
+C3335,3262000.0,7,64,11,high,425600.0,13.05,yes,approve_reduced,reduce to policy maximum
+C3336,1890000.0,31,62,12,high,185800.0,9.83,no,approve_reduced,reduce to policy maximum
+C3337,678000.0,35,85,0,high,152900.0,22.55,no,approve_reduced,approve a lower limit
+C3338,4977000.0,5,90,4,low,891200.0,17.91,no,approve_reduced,approve a lower limit
+C3339,1841000.0,18,85,2,medium,154600.0,8.4,yes,approve_requested,"strong score, modest request"
+C3340,1723000.0,37,98,0,medium,55300.0,3.21,yes,approve_requested,"strong score, modest request"
+C3341,4763000.0,10,80,8,high,561500.0,11.79,yes,approve_reduced,approve a lower limit
+C3342,689000.0,15,79,37,low,169200.0,24.56,no,approve_reduced,reduce to policy maximum
+C3343,396000.0,20,62,12,medium,42600.0,10.76,yes,approve_reduced,approve a lower limit
+C3344,1440000.0,28,51,13,low,84000.0,5.83,no,approve_reduced,reduce to policy maximum
+C3345,509000.0,4,55,1,high,120200.0,23.61,yes,approve_reduced,reduce to policy maximum
+C3346,2294000.0,1,63,0,medium,309600.0,13.5,no,approve_reduced,reduce to policy maximum
+C3347,2160000.0,36,57,0,medium,524500.0,24.28,no,approve_reduced,reduce to policy maximum
+C3348,652000.0,39,98,0,low,78300.0,12.01,no,approve_reduced,reduce to policy maximum
+C3349,903000.0,8,64,0,medium,175800.0,19.47,no,approve_reduced,reduce to policy maximum
+C3350,490000.0,22,76,20,low,106600.0,21.76,no,approve_reduced,reduce to policy maximum
+C3351,590000.0,33,97,36,medium,71000.0,12.03,no,approve_reduced,reduce to policy maximum
+C3352,4631000.0,29,56,0,low,732100.0,15.81,no,approve_reduced,credit committee override
+C3353,4332000.0,35,78,2,low,566900.0,13.09,no,decline,credit committee override
+C3354,359000.0,37,100,4,low,48700.0,13.57,no,approve_reduced,approve a lower limit
+C3355,4362000.0,31,65,3,high,496200.0,11.38,yes,approve_reduced,reduce to policy maximum
+C3356,1276000.0,35,64,4,low,189500.0,14.85,no,approve_reduced,reduce to policy maximum
+C3357,699000.0,22,73,3,low,120400.0,17.22,yes,approve_reduced,reduce to policy maximum
+C3358,2443000.0,18,88,12,medium,477700.0,19.55,no,approve_reduced,approve a lower limit
+C3359,6275000.0,12,64,22,low,1402300.0,22.35,yes,approve_reduced,approve a lower limit
+C3360,5355000.0,37,89,11,low,811500.0,15.15,yes,approve_reduced,approve a lower limit
+C3361,792000.0,17,49,5,low,179200.0,22.63,no,decline,weak payment score
+C3362,3393000.0,12,80,7,medium,768000.0,22.63,no,approve_reduced,approve a lower limit
+C3363,328000.0,0,58,0,medium,16300.0,4.97,yes,approve_reduced,approve a lower limit
+C3364,2028000.0,34,90,3,low,251700.0,12.41,yes,approve_reduced,reduce to policy maximum
+C3365,1025000.0,29,97,19,medium,95200.0,9.29,yes,approve_requested,"strong score, modest request"
+C3366,1668000.0,0,84,0,low,269800.0,16.18,no,approve_reduced,approve a lower limit
+C3367,1466000.0,11,86,29,medium,322500.0,22.0,no,approve_reduced,reduce to policy maximum
+C3368,149000.0,29,50,26,medium,20900.0,14.03,yes,approve_reduced,reduce to policy maximum
+C3369,1529000.0,15,53,32,high,344500.0,22.53,no,approve_reduced,approve a lower limit
+C3370,244000.0,34,67,23,low,12900.0,5.29,yes,approve_reduced,reduce to policy maximum
+C3371,226000.0,21,82,9,low,3100.0,1.37,yes,approve_requested,request within 10% of revenue
+C3372,2533000.0,19,69,0,medium,588100.0,23.22,no,approve_reduced,reduce to policy maximum
+C3373,721000.0,17,57,7,low,19400.0,2.69,no,approve_reduced,reduce to policy maximum
+C3374,4281000.0,2,80,0,high,388500.0,9.07,yes,approve_requested,request within 10% of revenue
+C3375,1016000.0,4,65,0,medium,174500.0,17.18,no,approve_requested,credit committee override
+C3376,426000.0,16,56,0,low,101200.0,23.76,yes,approve_reduced,reduce to policy maximum
+C3377,610000.0,1,100,2,low,111200.0,18.23,no,approve_reduced,reduce to policy maximum
+C3378,4192000.0,19,46,30,low,96200.0,2.29,no,decline,poor payment history
+C3379,2737000.0,12,57,17,medium,331700.0,12.12,no,approve_reduced,reduce to policy maximum
+C3380,1003000.0,17,92,35,low,79500.0,7.93,no,approve_requested,request within 10% of revenue
+C3381,3020000.0,22,53,19,low,366600.0,12.14,no,approve_reduced,approve a lower limit
+C3382,1566000.0,11,79,0,medium,74500.0,4.76,yes,approve_requested,"strong score, modest request"
+C3383,329000.0,32,90,20,high,29600.0,9.0,yes,approve_requested,request within 10% of revenue
+C3384,1470000.0,13,72,23,low,266000.0,18.1,yes,approve_reduced,reduce to policy maximum
+C3385,615000.0,23,85,0,low,77100.0,12.54,no,approve_reduced,approve a lower limit
+C3386,1200000.0,25,64,0,medium,31000.0,2.58,no,approve_reduced,reduce to policy maximum
+C3387,312000.0,0,88,18,high,20600.0,6.6,no,decline,young business in a high-risk industry without guarantee
+C3388,408000.0,17,81,35,high,20900.0,5.12,yes,approve_requested,"strong score, modest request"
+C3389,6490000.0,38,76,33,low,919700.0,14.17,no,approve_reduced,reduce to policy maximum
+C3390,597000.0,25,92,33,high,79300.0,13.28,no,approve_reduced,reduce to policy maximum
+C3391,491000.0,7,83,9,high,113100.0,23.03,yes,approve_reduced,approve a lower limit
+C3392,325000.0,35,75,14,low,14500.0,4.46,no,approve_requested,request within 10% of revenue
+C3393,1067000.0,24,66,13,medium,31200.0,2.92,no,approve_reduced,approve a lower limit
+C3394,2724000.0,14,75,26,low,52900.0,1.94,no,approve_requested,"strong score, modest request"
+C3395,312000.0,27,72,9,low,10200.0,3.27,yes,approve_requested,request within 10% of revenue
+C3396,1200000.0,32,66,0,high,53800.0,4.48,no,approve_reduced,reduce to policy maximum
+C3397,611000.0,9,62,32,low,80600.0,13.19,yes,approve_reduced,approve a lower limit
+C3398,2781000.0,36,72,11,medium,518800.0,18.66,no,approve_reduced,reduce to policy maximum
+C3399,584000.0,15,84,5,medium,26100.0,4.47,no,approve_requested,request within 10% of revenue
+C3400,1710000.0,33,73,3,medium,406300.0,23.76,no,approve_reduced,reduce to policy maximum
+C3401,2138000.0,0,56,24,medium,135300.0,6.33,yes,approve_reduced,approve a lower limit
+C3402,1429000.0,21,72,0,medium,175700.0,12.3,yes,approve_reduced,reduce to policy maximum
+C3403,171000.0,14,100,0,high,5400.0,3.16,yes,approve_requested,"strong score, modest request"
+C3404,1225000.0,13,79,12,medium,287000.0,23.43,no,approve_reduced,approve a lower limit
+C3405,1278000.0,2,46,0,medium,251200.0,19.66,no,decline,poor payment history
+C3406,3480000.0,18,89,0,low,292500.0,8.41,no,approve_requested,"strong score, modest request"
+C3407,4198000.0,25,34,24,low,426300.0,10.15,no,decline,too many days beyond terms
+C3408,2336000.0,8,73,0,medium,534300.0,22.87,no,approve_reduced,approve a lower limit
+C3409,61000.0,39,57,0,high,13700.0,22.46,no,approve_reduced,reduce to policy maximum
+C3410,155000.0,39,73,3,low,28000.0,18.06,no,approve_reduced,reduce to policy maximum
+C3411,1570000.0,2,72,0,low,204700.0,13.04,no,approve_reduced,reduce to policy maximum
+C3412,632000.0,37,85,1,high,75900.0,12.01,no,approve_reduced,approve a lower limit
+C3413,2260000.0,17,66,26,medium,138400.0,6.12,no,approve_reduced,approve a lower limit
+C3414,1056000.0,26,60,7,medium,70300.0,6.66,no,approve_reduced,approve a lower limit
+C3415,215000.0,25,79,5,medium,17000.0,7.91,no,approve_requested,"strong score, modest request"
+C3416,1152000.0,34,81,15,high,198100.0,17.2,no,approve_reduced,approve a lower limit
+C3417,1037000.0,39,73,30,low,87400.0,8.43,no,approve_requested,"strong score, modest request"
+C3418,1159000.0,28,81,0,low,145600.0,12.56,no,approve_reduced,reduce to policy maximum
+C3419,2750000.0,2,81,5,high,56600.0,2.06,yes,approve_requested,"strong score, modest request"
+C3420,949000.0,30,60,13,low,199300.0,21.0,no,approve_reduced,approve a lower limit
+C3421,450000.0,9,90,33,low,79900.0,17.76,no,approve_reduced,approve a lower limit
+C3422,751000.0,24,56,25,high,24600.0,3.28,no,approve_reduced,reduce to policy maximum
+C3423,1687000.0,17,63,0,medium,368700.0,21.86,no,approve_reduced,reduce to policy maximum
+C3424,2931000.0,6,82,0,medium,476500.0,16.26,no,approve_reduced,approve a lower limit
+C3425,5681000.0,25,58,19,low,302900.0,5.33,no,approve_reduced,approve a lower limit
+C3426,2314000.0,26,56,28,low,431400.0,18.64,no,approve_reduced,approve a lower limit
+C3427,3352000.0,5,84,28,high,643300.0,19.19,no,approve_reduced,approve a lower limit
+C3428,280000.0,28,77,16,high,33100.0,11.82,yes,approve_reduced,reduce to policy maximum
+C3429,527000.0,16,80,1,high,54100.0,10.27,no,approve_reduced,reduce to policy maximum
+C3430,3836000.0,17,78,6,low,199000.0,5.19,yes,approve_requested,"strong score, modest request"
+C3431,3510000.0,19,94,6,medium,826700.0,23.55,yes,approve_reduced,reduce to policy maximum
+C3432,866000.0,13,66,0,low,207800.0,24.0,no,approve_reduced,reduce to policy maximum
+C3433,1870000.0,36,65,0,low,315600.0,16.88,no,approve_reduced,approve a lower limit
+C3434,1875000.0,11,55,9,high,361100.0,19.26,no,approve_reduced,reduce to policy maximum
+C3435,3489000.0,34,69,5,low,778700.0,22.32,no,approve_reduced,approve a lower limit
+C3436,998000.0,0,32,23,high,13000.0,1.3,no,decline,too many days beyond terms
+C3437,381000.0,1,75,12,medium,51100.0,13.41,no,approve_reduced,reduce to policy maximum
+C3438,1649000.0,27,72,0,low,32000.0,1.94,no,approve_requested,request within 10% of revenue
+C3439,84000.0,11,78,0,low,2100.0,2.5,no,approve_requested,request within 10% of revenue
+C3440,1513000.0,15,82,13,medium,254400.0,16.81,no,approve_reduced,reduce to policy maximum
+C3441,631000.0,9,80,18,medium,81400.0,12.9,no,approve_reduced,reduce to policy maximum
+C3442,676000.0,1,73,20,low,132700.0,19.63,no,approve_reduced,approve a lower limit
+C3443,3304000.0,37,25,19,medium,97400.0,2.95,no,decline,poor payment history
+C3444,2217000.0,0,63,6,medium,175700.0,7.93,no,approve_reduced,reduce to policy maximum
+C3445,595000.0,23,77,33,low,13500.0,2.27,no,approve_requested,request within 10% of revenue
+C3446,336000.0,39,98,28,high,24000.0,7.14,no,approve_requested,request within 10% of revenue
+C3447,1360000.0,1,61,0,low,46700.0,3.43,yes,approve_reduced,reduce to policy maximum
+C3448,2317000.0,14,64,23,high,374700.0,16.17,no,approve_reduced,reduce to policy maximum
+C3449,561000.0,5,70,10,low,65100.0,11.6,yes,approve_reduced,reduce to policy maximum
+C3450,1510000.0,3,54,6,high,358400.0,23.74,yes,approve_reduced,reduce to policy maximum
+C3451,146000.0,12,78,0,high,3800.0,2.6,no,approve_requested,"strong score, modest request"
+C3452,370000.0,25,63,0,low,79100.0,21.38,no,approve_reduced,reduce to policy maximum
+C3453,374000.0,8,81,0,high,5000.0,1.34,yes,approve_requested,"strong score, modest request"
+C3454,2373000.0,4,60,37,low,215700.0,9.09,no,approve_reduced,approve a lower limit
+C3455,824000.0,28,75,8,low,89900.0,10.91,no,approve_reduced,reduce to policy maximum
+C3456,2729000.0,14,84,3,medium,271200.0,9.94,no,approve_requested,request within 10% of revenue
+C3457,512000.0,29,71,24,low,99100.0,19.36,no,approve_reduced,approve a lower limit
+C3458,7990000.0,17,67,7,low,360300.0,4.51,no,approve_reduced,approve a lower limit
+C3459,1301000.0,35,76,8,low,294000.0,22.6,no,approve_reduced,reduce to policy maximum
+C3460,209000.0,17,70,9,medium,24700.0,11.82,no,approve_reduced,reduce to policy maximum
+C3461,700000.0,0,27,0,low,42000.0,6.0,no,decline,too many days beyond terms
+C3462,6011000.0,40,80,27,high,256800.0,4.27,no,approve_requested,"strong score, modest request"
+C3463,404000.0,23,67,22,medium,19200.0,4.75,no,approve_reduced,approve a lower limit
+C3464,720000.0,38,100,20,medium,35600.0,4.94,no,approve_requested,request within 10% of revenue
+C3465,374000.0,25,34,7,medium,24500.0,6.55,no,decline,weak payment score
+C3466,655000.0,39,68,18,low,18400.0,2.81,no,approve_reduced,approve a lower limit
+C3467,2363000.0,33,41,0,medium,299000.0,12.65,no,decline,weak payment score
+C3468,1500000.0,3,65,11,low,210000.0,14.0,no,approve_reduced,reduce to policy maximum
+C3469,923000.0,4,61,25,high,78200.0,8.47,yes,approve_reduced,approve a lower limit
+C3470,417000.0,16,74,30,low,13200.0,3.17,no,approve_requested,request within 10% of revenue
+C3471,2879000.0,3,56,43,medium,470400.0,16.34,no,approve_reduced,approve a lower limit
+C3472,521000.0,10,78,0,low,103700.0,19.9,no,approve_reduced,reduce to policy maximum
+C3473,986000.0,34,66,39,low,75400.0,7.65,no,approve_reduced,reduce to policy maximum
+C3474,891000.0,1,53,1,medium,59300.0,6.66,no,approve_reduced,reduce to policy maximum
+C3475,2034000.0,1,79,9,low,258900.0,12.73,yes,approve_reduced,approve a lower limit
+C3476,1763000.0,30,65,12,low,378100.0,21.45,no,approve_reduced,reduce to policy maximum
+C3477,154000.0,9,72,41,high,34800.0,22.6,no,approve_reduced,approve a lower limit
+C3478,1768000.0,1,30,26,low,84800.0,4.8,no,decline,weak payment score
+C3479,2390000.0,27,73,29,low,193700.0,8.1,no,approve_requested,"strong score, modest request"
+C3480,1367000.0,7,59,11,medium,215900.0,15.79,no,approve_reduced,reduce to policy maximum
+C3481,385000.0,22,27,7,high,11500.0,2.99,no,decline,weak payment score
+C3482,9682000.0,9,70,36,low,1843600.0,19.04,no,approve_reduced,reduce to policy maximum
+C3483,1770000.0,34,96,8,medium,413400.0,23.36,yes,approve_reduced,reduce to policy maximum
+C3484,672000.0,15,77,9,low,109900.0,16.35,no,approve_reduced,approve a lower limit
+C3485,493000.0,21,69,16,low,47400.0,9.61,no,approve_reduced,approve a lower limit
+C3486,1868000.0,13,94,8,medium,105900.0,5.67,no,approve_requested,"strong score, modest request"
+C3487,5944000.0,20,46,0,low,1135300.0,19.1,no,decline,poor payment history
+C3488,2356000.0,23,72,9,medium,263400.0,11.18,yes,approve_reduced,approve a lower limit
+C3489,1028000.0,23,65,0,low,121500.0,11.82,no,approve_reduced,approve a lower limit
+C3490,655000.0,39,63,0,high,38300.0,5.85,no,approve_reduced,approve a lower limit
+C3491,430000.0,29,72,26,medium,99100.0,23.05,no,approve_reduced,approve a lower limit
+C3492,920000.0,24,62,0,low,204000.0,22.17,no,approve_reduced,reduce to policy maximum
+C3493,1582000.0,9,65,7,high,59100.0,3.74,yes,approve_reduced,approve a lower limit
+C3494,7214000.0,26,61,9,high,1514200.0,20.99,no,approve_reduced,reduce to policy maximum
+C3495,311000.0,12,64,20,low,60400.0,19.42,no,approve_reduced,approve a lower limit
+C3496,1048000.0,37,51,3,medium,242500.0,23.14,no,approve_reduced,approve a lower limit
+C3497,2113000.0,16,57,32,medium,338300.0,16.01,no,approve_reduced,reduce to policy maximum
+C3498,2460000.0,12,68,21,medium,154600.0,6.28,no,approve_reduced,approve a lower limit
+C3499,480000.0,7,65,23,medium,104600.0,21.79,no,approve_reduced,approve a lower limit
+C3500,986000.0,22,81,10,medium,107800.0,10.93,no,approve_reduced,reduce to policy maximum
+C3501,781000.0,0,89,0,low,18400.0,2.36,no,approve_requested,"strong score, modest request"
+C3502,1114000.0,13,79,0,medium,153800.0,13.81,no,approve_reduced,reduce to policy maximum
+C3503,1835000.0,3,80,4,low,218200.0,11.89,no,approve_reduced,approve a lower limit
+C3504,2886000.0,33,70,9,high,48200.0,1.67,no,approve_requested,request within 10% of revenue
+C3505,27102000.0,12,50,3,medium,2921900.0,10.78,no,approve_reduced,approve a lower limit
+C3506,503000.0,28,55,31,high,109400.0,21.75,yes,approve_reduced,reduce to policy maximum
+C3507,1179000.0,26,83,0,low,183000.0,15.52,yes,approve_reduced,credit committee override
+C3508,292000.0,7,61,0,medium,66400.0,22.74,no,approve_reduced,reduce to policy maximum
+C3509,2260000.0,19,69,0,low,61500.0,2.72,no,approve_reduced,approve a lower limit
+C3510,1257000.0,6,78,3,low,120700.0,9.6,no,approve_requested,credit committee override
+C3511,1229000.0,37,85,13,medium,32000.0,2.6,yes,approve_requested,request within 10% of revenue
+C3512,1644000.0,26,82,0,low,54100.0,3.29,no,approve_requested,"strong score, modest request"
+C3513,3300000.0,25,71,0,low,692300.0,20.98,no,approve_reduced,reduce to policy maximum
+C3514,313000.0,18,82,0,medium,68200.0,21.79,no,approve_reduced,reduce to policy maximum
+C3515,1305000.0,36,56,31,medium,74300.0,5.69,no,approve_reduced,approve a lower limit
+C3516,2246000.0,10,47,0,medium,292300.0,13.01,no,decline,poor payment history
+C3517,783000.0,28,71,0,low,131600.0,16.81,no,approve_reduced,approve a lower limit
+C3518,29000.0,37,100,15,medium,3300.0,11.38,no,approve_reduced,reduce to policy maximum
+C3519,7062000.0,18,74,22,low,501800.0,7.11,no,approve_requested,request within 10% of revenue
+C3520,904000.0,27,86,21,medium,134600.0,14.89,no,approve_reduced,approve a lower limit
+C3521,565000.0,6,66,32,medium,66500.0,11.77,no,approve_reduced,reduce to policy maximum
+C3522,715000.0,2,69,34,low,102100.0,14.28,no,approve_reduced,approve a lower limit
+C3523,1939000.0,26,84,38,low,240000.0,12.38,no,approve_reduced,approve a lower limit
+C3524,2123000.0,17,63,13,low,443800.0,20.9,no,approve_reduced,reduce to policy maximum
+C3525,1197000.0,29,63,29,low,243700.0,20.36,no,approve_reduced,approve a lower limit
+C3526,2766000.0,40,81,0,medium,126800.0,4.58,no,approve_requested,"strong score, modest request"
+C3527,1647000.0,28,73,3,medium,62200.0,3.78,no,approve_requested,"strong score, modest request"
+C3528,505000.0,31,88,43,medium,74700.0,14.79,yes,approve_reduced,reduce to policy maximum
+C3529,1883000.0,23,73,10,medium,253200.0,13.45,no,approve_reduced,reduce to policy maximum
+C3530,2418000.0,10,26,13,medium,119300.0,4.93,no,decline,weak payment score
+C3531,5702000.0,3,51,31,medium,894700.0,15.69,no,approve_reduced,approve a lower limit
+C3532,939000.0,25,70,3,high,227900.0,24.27,no,approve_reduced,approve a lower limit
+C3533,1452000.0,35,70,25,high,139100.0,9.58,no,approve_requested,request within 10% of revenue
+C3534,1855000.0,30,41,39,low,184000.0,9.92,no,decline,too many days beyond terms
+C3535,1937000.0,12,56,12,medium,459000.0,23.7,no,approve_reduced,approve a lower limit
+C3536,1228000.0,7,91,0,high,18900.0,1.54,no,approve_requested,"strong score, modest request"
+C3537,1267000.0,35,55,25,medium,229500.0,18.11,yes,approve_reduced,approve a lower limit
+C3538,1947000.0,27,61,0,medium,125300.0,6.44,no,approve_reduced,approve a lower limit
+C3539,3877000.0,8,78,17,medium,632900.0,16.32,no,approve_reduced,reduce to policy maximum
+C3540,1166000.0,39,65,31,low,244900.0,21.0,no,approve_reduced,approve a lower limit
+C3541,2434000.0,30,86,7,low,511200.0,21.0,no,approve_reduced,approve a lower limit
+C3542,344000.0,2,66,0,high,16200.0,4.71,no,approve_reduced,approve a lower limit
+C3543,255000.0,37,70,17,low,27900.0,10.94,no,approve_reduced,approve a lower limit
+C3544,1375000.0,22,93,27,low,168300.0,12.24,yes,approve_reduced,approve a lower limit
+C3545,790000.0,24,69,19,medium,134300.0,17.0,no,approve_reduced,approve a lower limit
+C3546,1131000.0,3,72,0,low,34500.0,3.05,no,approve_requested,"strong score, modest request"
+C3547,645000.0,36,75,7,medium,83900.0,13.01,yes,approve_reduced,reduce to policy maximum
+C3548,2554000.0,15,94,1,medium,92700.0,3.63,no,approve_requested,request within 10% of revenue
+C3549,563000.0,18,64,0,low,17700.0,3.14,no,approve_reduced,approve a lower limit
+C3550,3463000.0,5,59,21,medium,794300.0,22.94,no,approve_reduced,reduce to policy maximum
+C3551,15090000.0,27,78,16,low,1186000.0,7.86,no,approve_requested,request within 10% of revenue
+C3552,769000.0,21,56,23,low,11100.0,1.44,no,approve_reduced,approve a lower limit
+C3553,3644000.0,40,65,17,medium,840000.0,23.05,yes,approve_reduced,approve a lower limit
+C3554,1366000.0,19,76,25,low,156000.0,11.42,no,approve_reduced,approve a lower limit
+C3555,125000.0,15,100,6,high,15700.0,12.56,no,approve_reduced,approve a lower limit
+C3556,758000.0,20,66,28,medium,75900.0,10.01,yes,approve_reduced,approve a lower limit
+C3557,631000.0,36,49,33,low,74500.0,11.81,no,decline,weak payment score
+C3558,1034000.0,40,82,36,medium,181500.0,17.55,no,approve_reduced,reduce to policy maximum
+C3559,14056000.0,38,68,11,medium,2041500.0,14.52,no,approve_reduced,approve a lower limit
+C3560,618000.0,20,81,6,high,79500.0,12.86,no,approve_reduced,approve a lower limit
+C3561,356000.0,20,76,11,medium,49100.0,13.79,no,approve_reduced,reduce to policy maximum
+C3562,627000.0,3,49,1,low,87600.0,13.97,yes,decline,too many days beyond terms
+C3563,2126000.0,30,77,0,low,96400.0,4.53,no,approve_requested,request within 10% of revenue
+C3564,2228000.0,2,54,37,low,377000.0,16.92,no,approve_reduced,reduce to policy maximum
+C3565,2795000.0,3,50,5,high,580600.0,20.77,yes,approve_reduced,approve a lower limit
+C3566,1017000.0,20,88,33,low,16600.0,1.63,no,approve_requested,"strong score, modest request"
+C3567,926000.0,24,30,0,low,50200.0,5.42,no,decline,too many days beyond terms
+C3568,1483000.0,36,72,6,low,227100.0,15.31,yes,approve_reduced,reduce to policy maximum
+C3569,2781000.0,30,61,26,high,383100.0,13.78,no,approve_reduced,reduce to policy maximum
+C3570,1426000.0,2,66,24,low,237100.0,16.63,no,approve_reduced,approve a lower limit
+C3571,583000.0,34,73,14,medium,117500.0,20.15,yes,approve_reduced,reduce to policy maximum
+C3572,382000.0,1,60,25,medium,65700.0,17.2,yes,approve_reduced,reduce to policy maximum
+C3573,7712000.0,40,95,6,low,981900.0,12.73,no,approve_reduced,approve a lower limit
+C3574,331000.0,32,53,20,low,35200.0,10.63,no,approve_reduced,reduce to policy maximum
+C3575,351000.0,38,88,51,high,63100.0,17.98,yes,decline,poor payment history
+C3576,2203000.0,32,75,37,low,304700.0,13.83,no,approve_reduced,approve a lower limit
+C3577,501000.0,25,63,15,medium,106400.0,21.24,no,approve_reduced,approve a lower limit
+C3578,608000.0,32,66,10,medium,96900.0,15.94,yes,approve_reduced,approve a lower limit
+C3579,1712000.0,0,63,16,low,88500.0,5.17,no,approve_reduced,approve a lower limit
+C3580,2636000.0,2,55,20,low,611300.0,23.19,no,approve_reduced,approve a lower limit
+C3581,2334000.0,22,63,8,medium,380400.0,16.3,no,approve_reduced,reduce to policy maximum
+C3582,3829000.0,20,79,0,low,944200.0,24.66,yes,approve_reduced,approve a lower limit
+C3583,1380000.0,4,68,0,low,93200.0,6.75,no,approve_reduced,approve a lower limit
+C3584,526000.0,19,78,22,low,19100.0,3.63,no,approve_requested,"strong score, modest request"
+C3585,259000.0,32,86,1,medium,40200.0,15.52,yes,approve_reduced,reduce to policy maximum
+C3586,2260000.0,34,42,19,low,178800.0,7.91,yes,decline,too many days beyond terms
+C3587,92000.0,25,78,22,low,2400.0,2.61,yes,approve_requested,"strong score, modest request"
+C3588,635000.0,20,47,41,high,70100.0,11.04,no,decline,poor payment history
+C3589,438000.0,15,80,4,high,51200.0,11.69,no,approve_reduced,reduce to policy maximum
+C3590,643000.0,15,82,31,medium,13000.0,2.02,no,approve_requested,"strong score, modest request"
+C3591,7074000.0,27,82,18,low,999800.0,14.13,no,approve_reduced,reduce to policy maximum
+C3592,4188000.0,13,62,0,low,940100.0,22.45,no,approve_reduced,approve a lower limit
+C3593,3346000.0,7,66,25,low,649600.0,19.41,no,approve_reduced,approve a lower limit
+C3594,191000.0,1,52,34,high,44400.0,23.25,yes,approve_reduced,reduce to policy maximum
+C3595,198000.0,27,64,1,high,5900.0,2.98,no,approve_reduced,reduce to policy maximum
+C3596,1535000.0,11,84,13,medium,30400.0,1.98,no,approve_requested,"strong score, modest request"
+C3597,2224000.0,29,93,19,medium,175900.0,7.91,no,approve_requested,request within 10% of revenue
+C3598,2179000.0,25,92,13,high,432300.0,19.84,no,approve_reduced,reduce to policy maximum
+C3599,3762000.0,28,64,4,low,174300.0,4.63,no,approve_reduced,approve a lower limit
+C3600,383000.0,26,81,0,medium,81300.0,21.23,no,approve_reduced,reduce to policy maximum
+C3601,555000.0,4,87,5,medium,54600.0,9.84,no,approve_requested,"strong score, modest request"
+C3602,1458000.0,35,71,16,medium,64900.0,4.45,no,approve_requested,request within 10% of revenue
+C3603,1018000.0,15,65,0,low,197600.0,19.41,no,approve_reduced,approve a lower limit
+C3604,2152000.0,16,95,5,low,156500.0,7.27,yes,approve_requested,request within 10% of revenue
+C3605,3238000.0,21,52,7,high,356100.0,11.0,yes,approve_reduced,reduce to policy maximum
+C3606,962000.0,6,48,2,low,153300.0,15.94,no,decline,poor payment history
+C3607,301000.0,0,64,9,medium,70300.0,23.36,yes,approve_reduced,credit committee override
+C3608,4291000.0,30,52,28,low,328200.0,7.65,no,approve_reduced,reduce to policy maximum
+C3609,2102000.0,2,70,0,medium,323700.0,15.4,no,approve_reduced,approve a lower limit
+C3610,601000.0,11,68,3,medium,56200.0,9.35,no,approve_reduced,approve a lower limit
+C3611,1909000.0,8,68,5,low,260400.0,13.64,yes,approve_reduced,approve a lower limit
+C3612,13572000.0,38,87,15,medium,1516700.0,11.18,no,approve_reduced,reduce to policy maximum
+C3613,719000.0,35,60,15,high,73400.0,10.21,no,approve_reduced,reduce to policy maximum
+C3614,6081000.0,17,74,4,low,1344100.0,22.1,no,approve_reduced,approve a lower limit
+C3615,3222000.0,0,86,0,low,385100.0,11.95,no,approve_reduced,reduce to policy maximum
+C3616,5851000.0,35,53,15,high,1381900.0,23.62,yes,approve_reduced,reduce to policy maximum
+C3617,1444000.0,23,76,4,medium,197200.0,13.66,no,approve_reduced,reduce to policy maximum
+C3618,1270000.0,29,59,27,medium,64900.0,5.11,no,approve_reduced,approve a lower limit
+C3619,3352000.0,0,63,0,medium,239000.0,7.13,no,approve_reduced,reduce to policy maximum
+C3620,1960000.0,28,64,0,low,103700.0,5.29,yes,approve_reduced,approve a lower limit
+C3621,658000.0,18,72,11,low,136000.0,20.67,yes,approve_reduced,reduce to policy maximum
+C3622,390000.0,10,81,10,low,4900.0,1.26,no,approve_requested,request within 10% of revenue
+C3623,452000.0,31,70,17,medium,91000.0,20.13,no,approve_reduced,approve a lower limit
+C3624,2433000.0,19,93,10,low,171700.0,7.06,yes,approve_requested,"strong score, modest request"
+C3625,2669000.0,23,69,13,medium,633900.0,23.75,no,approve_reduced,reduce to policy maximum
+C3626,689000.0,19,64,0,low,165000.0,23.95,no,approve_reduced,reduce to policy maximum
+C3627,1743000.0,7,82,26,medium,57600.0,3.3,no,approve_requested,request within 10% of revenue
+C3628,1358000.0,9,79,21,high,176100.0,12.97,no,approve_reduced,reduce to policy maximum
+C3629,572000.0,11,76,19,medium,134900.0,23.58,no,approve_reduced,reduce to policy maximum
+C3630,404000.0,36,79,2,low,58500.0,14.48,yes,approve_reduced,reduce to policy maximum
+C3631,580000.0,27,67,6,low,49800.0,8.59,no,approve_reduced,reduce to policy maximum
+C3632,454000.0,34,78,0,low,104100.0,22.93,yes,approve_reduced,reduce to policy maximum
+C3633,4171000.0,37,79,26,medium,721400.0,17.3,yes,approve_reduced,approve a lower limit
+C3634,2284000.0,23,62,0,low,476900.0,20.88,yes,approve_reduced,approve a lower limit
+C3635,511000.0,20,86,12,low,122700.0,24.01,no,approve_reduced,approve a lower limit
+C3636,698000.0,12,66,21,low,158400.0,22.69,yes,approve_reduced,approve a lower limit
+C3637,733000.0,23,57,10,high,21200.0,2.89,no,approve_reduced,reduce to policy maximum
+C3638,871000.0,5,80,7,medium,10300.0,1.18,no,decline,credit committee override
+C3639,975000.0,28,48,33,medium,232000.0,23.79,no,decline,weak payment score
+C3640,668000.0,6,67,25,low,40300.0,6.03,no,approve_reduced,reduce to policy maximum
+C3641,1569000.0,28,83,19,low,194700.0,12.41,no,approve_reduced,reduce to policy maximum
+C3642,4965000.0,31,63,0,medium,954400.0,19.22,yes,approve_reduced,reduce to policy maximum
+C3643,2043000.0,16,72,1,high,422800.0,20.7,no,approve_reduced,reduce to policy maximum
+C3644,1994000.0,26,82,11,low,63200.0,3.17,no,approve_requested,request within 10% of revenue
+C3645,461000.0,32,69,12,medium,110500.0,23.97,no,approve_reduced,approve a lower limit
+C3646,4854000.0,17,77,31,low,696000.0,14.34,no,approve_reduced,credit committee override
+C3647,3448000.0,9,63,3,low,627400.0,18.2,no,approve_reduced,reduce to policy maximum
+C3648,471000.0,34,28,34,medium,97700.0,20.74,yes,decline,weak payment score
+C3649,3842000.0,4,82,18,low,810400.0,21.09,no,approve_reduced,reduce to policy maximum
+C3650,2156000.0,18,62,25,low,174700.0,8.1,no,approve_reduced,reduce to policy maximum
+C3651,481000.0,9,93,2,low,54600.0,11.35,yes,approve_reduced,reduce to policy maximum
+C3652,2913000.0,12,50,18,medium,363000.0,12.46,no,approve_reduced,reduce to policy maximum
+C3653,862000.0,18,58,6,medium,18500.0,2.15,yes,approve_reduced,reduce to policy maximum
+C3654,933000.0,0,62,21,low,44500.0,4.77,no,approve_reduced,approve a lower limit
+C3655,208000.0,25,67,0,low,4400.0,2.12,yes,approve_reduced,approve a lower limit
+C3656,1436000.0,0,71,11,high,150900.0,10.51,no,decline,young business in a high-risk industry without guarantee
+C3657,8118000.0,39,55,11,high,526400.0,6.48,no,approve_reduced,approve a lower limit
+C3658,1283000.0,20,47,28,low,179900.0,14.02,no,decline,poor payment history
+C3659,1127000.0,29,97,0,high,188300.0,16.71,no,approve_reduced,approve a lower limit
+C3660,110000.0,30,54,0,low,19200.0,17.45,yes,approve_reduced,approve a lower limit
+C3661,333000.0,3,76,0,low,82100.0,24.65,yes,approve_reduced,reduce to policy maximum
+C3662,8352000.0,11,71,0,medium,569300.0,6.82,no,approve_requested,request within 10% of revenue
+C3663,1537000.0,20,90,12,low,181000.0,11.78,no,approve_reduced,reduce to policy maximum
+C3664,3787000.0,25,89,0,medium,942500.0,24.89,no,approve_reduced,approve a lower limit
+C3665,544000.0,13,67,2,medium,47300.0,8.69,no,approve_reduced,approve a lower limit
+C3666,10275000.0,4,78,0,medium,715000.0,6.96,no,approve_requested,"strong score, modest request"
+C3667,8963000.0,8,57,13,medium,1085000.0,12.11,no,approve_reduced,reduce to policy maximum
+C3668,939000.0,19,78,21,high,70700.0,7.53,yes,approve_requested,"strong score, modest request"
+C3669,10111000.0,23,45,0,high,1601700.0,15.84,yes,decline,too many days beyond terms
+C3670,998000.0,2,64,21,medium,146700.0,14.7,no,approve_reduced,reduce to policy maximum
+C3671,702000.0,11,42,28,low,44900.0,6.4,no,decline,too many days beyond terms
+C3672,5512000.0,16,91,1,low,629800.0,11.43,no,approve_reduced,reduce to policy maximum
+C3673,928000.0,12,95,6,high,73300.0,7.9,yes,approve_requested,"strong score, modest request"
+C3674,1717000.0,15,79,25,medium,37100.0,2.16,no,approve_requested,"strong score, modest request"
+C3675,1402000.0,40,73,4,high,54300.0,3.87,no,approve_requested,"strong score, modest request"
+C3676,796000.0,0,53,29,low,112100.0,14.08,no,approve_reduced,approve a lower limit
+C3677,2000000.0,12,98,9,low,327000.0,16.35,yes,approve_reduced,approve a lower limit
+C3678,2619000.0,10,41,0,low,69600.0,2.66,yes,decline,poor payment history
+C3679,2402000.0,2,86,19,medium,24100.0,1.0,no,approve_requested,request within 10% of revenue
+C3680,1638000.0,21,49,0,medium,310700.0,18.97,no,decline,poor payment history
+C3681,2509000.0,12,65,18,high,356300.0,14.2,no,approve_reduced,approve a lower limit
+C3682,544000.0,28,71,10,low,107100.0,19.69,no,approve_reduced,approve a lower limit
+C3683,1007000.0,25,62,13,low,209100.0,20.76,yes,approve_reduced,approve a lower limit
+C3684,1179000.0,7,66,2,medium,107200.0,9.09,yes,approve_reduced,approve a lower limit
+C3685,749000.0,18,66,0,high,143700.0,19.19,yes,decline,credit committee override
+C3686,1263000.0,10,65,12,high,265400.0,21.01,yes,approve_reduced,reduce to policy maximum
+C3687,5406000.0,8,85,16,low,78300.0,1.45,yes,approve_requested,request within 10% of revenue
+C3688,847000.0,18,83,3,low,161700.0,19.09,no,approve_reduced,approve a lower limit
+C3689,755000.0,30,65,2,medium,76000.0,10.07,no,approve_reduced,reduce to policy maximum
+C3690,3152000.0,25,63,0,medium,616600.0,19.56,no,approve_reduced,approve a lower limit
+C3691,1544000.0,2,56,4,medium,196100.0,12.7,no,approve_reduced,reduce to policy maximum
+C3692,1741000.0,39,57,40,high,149400.0,8.58,yes,decline,credit committee override
+C3693,476000.0,37,62,16,medium,68100.0,14.31,no,approve_reduced,reduce to policy maximum
+C3694,3143000.0,22,74,13,low,203700.0,6.48,no,approve_requested,request within 10% of revenue
+C3695,8226000.0,6,77,23,medium,605900.0,7.37,no,approve_requested,request within 10% of revenue
+C3696,680000.0,4,71,22,low,94200.0,13.85,yes,approve_reduced,approve a lower limit
+C3697,177000.0,1,68,18,low,36400.0,20.56,no,approve_reduced,reduce to policy maximum
+C3698,1804000.0,3,62,13,low,111000.0,6.15,no,approve_reduced,reduce to policy maximum
+C3699,2820000.0,9,47,23,low,511600.0,18.14,yes,decline,too many days beyond terms
+C3700,1564000.0,16,85,0,low,114000.0,7.29,no,approve_requested,"strong score, modest request"
+C3701,808000.0,6,75,0,medium,44000.0,5.45,no,approve_requested,request within 10% of revenue
+C3702,2271000.0,31,100,21,high,299900.0,13.21,no,approve_reduced,reduce to policy maximum
+C3703,1134000.0,10,57,11,low,21100.0,1.86,no,approve_reduced,approve a lower limit
+C3704,255000.0,40,81,0,medium,59900.0,23.49,no,approve_reduced,approve a lower limit
+C3705,4310000.0,7,81,17,low,250600.0,5.81,no,approve_requested,request within 10% of revenue
+C3706,1159000.0,0,95,0,high,105500.0,9.1,no,decline,young business in a high-risk industry without guarantee
+C3707,2134000.0,40,76,0,low,509200.0,23.86,no,approve_reduced,approve a lower limit
+C3708,296000.0,34,71,27,low,9300.0,3.14,no,approve_requested,request within 10% of revenue
+C3709,1539000.0,1,67,16,high,275200.0,17.88,no,decline,young business in a high-risk industry without guarantee
+C3710,1011000.0,25,73,28,low,225300.0,22.28,no,approve_reduced,reduce to policy maximum
+C3711,2491000.0,14,77,3,medium,378900.0,15.21,no,approve_reduced,approve a lower limit
+C3712,1260000.0,31,65,16,medium,314800.0,24.98,no,approve_reduced,approve a lower limit
+C3713,787000.0,3,57,30,low,185000.0,23.51,yes,approve_reduced,reduce to policy maximum
+C3714,586000.0,17,75,5,medium,94300.0,16.09,no,approve_reduced,approve a lower limit
+C3715,4519000.0,23,73,22,medium,116000.0,2.57,no,approve_requested,"strong score, modest request"
+C3716,143000.0,2,49,36,low,22700.0,15.87,no,decline,poor payment history
+C3717,1696000.0,39,44,8,medium,93300.0,5.5,no,decline,weak payment score
+C3718,1275000.0,27,56,17,medium,97900.0,7.68,no,approve_reduced,reduce to policy maximum
+C3719,46991000.0,30,100,27,medium,10303100.0,21.93,no,approve_reduced,approve a lower limit
+C3720,362000.0,8,76,30,high,15600.0,4.31,no,approve_requested,request within 10% of revenue
+C3721,667000.0,2,56,0,low,95300.0,14.29,yes,approve_reduced,approve a lower limit
+C3722,825000.0,37,54,8,low,170000.0,20.61,no,approve_reduced,reduce to policy maximum
+C3723,361000.0,19,71,7,high,14800.0,4.1,no,approve_reduced,credit committee override
+C3724,768000.0,38,72,8,high,92700.0,12.07,no,approve_reduced,reduce to policy maximum
+C3725,698000.0,39,52,18,low,41600.0,5.96,no,approve_reduced,approve a lower limit
+C3726,1395000.0,33,51,9,low,123200.0,8.83,no,approve_reduced,reduce to policy maximum
+C3727,2446000.0,16,62,33,low,514700.0,21.04,no,approve_reduced,approve a lower limit
+C3728,340000.0,31,58,7,high,69300.0,20.38,no,approve_reduced,approve a lower limit
+C3729,104000.0,31,73,0,low,22300.0,21.44,no,approve_reduced,approve a lower limit
+C3730,2488000.0,37,83,10,high,479800.0,19.28,no,approve_reduced,approve a lower limit
+C3731,667000.0,6,75,8,medium,29100.0,4.36,no,approve_requested,request within 10% of revenue
+C3732,635000.0,32,84,0,low,131400.0,20.69,no,approve_reduced,reduce to policy maximum
+C3733,1955000.0,31,82,4,low,321700.0,16.46,no,approve_reduced,reduce to policy maximum
+C3734,1337000.0,31,44,0,high,132500.0,9.91,no,decline,weak payment score
+C3735,681000.0,25,70,11,low,55500.0,8.15,no,approve_requested,request within 10% of revenue
+C3736,4274000.0,21,73,0,high,272600.0,6.38,no,approve_requested,request within 10% of revenue
+C3737,1516000.0,29,62,10,medium,220300.0,14.53,no,approve_reduced,approve a lower limit
+C3738,338000.0,18,73,0,high,26500.0,7.84,no,approve_requested,request within 10% of revenue
+C3739,415000.0,13,65,30,high,29000.0,6.99,yes,approve_reduced,approve a lower limit
+C3740,336000.0,16,49,12,medium,83400.0,24.82,no,decline,poor payment history
+C3741,1129000.0,26,50,29,medium,206500.0,18.29,no,approve_reduced,approve a lower limit
+C3742,5033000.0,13,94,22,high,156400.0,3.11,no,approve_requested,"strong score, modest request"
+C3743,1757000.0,27,73,21,low,180500.0,10.27,no,approve_reduced,reduce to policy maximum
+C3744,779000.0,16,96,5,low,166600.0,21.39,no,approve_reduced,approve a lower limit
+C3745,691000.0,0,65,21,low,156100.0,22.59,yes,decline,credit committee override
+C3746,369000.0,1,66,19,low,52100.0,14.12,no,approve_reduced,reduce to policy maximum
+C3747,4039000.0,18,49,0,low,482200.0,11.94,yes,decline,weak payment score
+C3748,1214000.0,11,77,11,low,53800.0,4.43,no,approve_requested,"strong score, modest request"
+C3749,4311000.0,22,49,6,high,321500.0,7.46,no,decline,too many days beyond terms
+C3750,577000.0,34,94,27,medium,37000.0,6.41,yes,approve_requested,request within 10% of revenue
+C3751,1952000.0,34,81,0,low,348800.0,17.87,no,approve_reduced,reduce to policy maximum
+C3752,311000.0,28,73,0,medium,51200.0,16.46,no,approve_reduced,approve a lower limit
+C3753,518000.0,16,69,15,medium,16700.0,3.22,no,approve_reduced,approve a lower limit
+C3754,1095000.0,24,93,0,high,183400.0,16.75,yes,approve_reduced,reduce to policy maximum
+C3755,3943000.0,20,57,18,low,305800.0,7.76,no,approve_reduced,reduce to policy maximum
+C3756,1357000.0,34,68,39,medium,96900.0,7.14,no,approve_reduced,approve a lower limit
+C3757,489000.0,34,65,12,medium,36800.0,7.53,yes,approve_reduced,approve a lower limit
+C3758,411000.0,3,97,4,medium,40500.0,9.85,yes,approve_requested,request within 10% of revenue
+C3759,514000.0,39,29,13,low,55800.0,10.86,no,decline,poor payment history
+C3760,1654000.0,16,48,34,medium,260800.0,15.77,no,decline,too many days beyond terms
+C3761,2800000.0,11,52,16,medium,545000.0,19.46,yes,approve_reduced,reduce to policy maximum
+C3762,2896000.0,13,62,8,high,463600.0,16.01,no,decline,credit committee override
+C3763,751000.0,19,63,2,low,39900.0,5.31,no,approve_reduced,reduce to policy maximum
+C3764,1485000.0,35,65,0,high,244900.0,16.49,yes,approve_reduced,reduce to policy maximum
+C3765,7126000.0,14,70,17,low,879800.0,12.35,yes,approve_reduced,approve a lower limit
+C3766,4365000.0,38,62,26,medium,701500.0,16.07,no,decline,credit committee override
+C3767,1143000.0,12,57,7,high,215200.0,18.83,no,approve_reduced,reduce to policy maximum
+C3768,7459000.0,35,80,39,low,1054700.0,14.14,yes,approve_reduced,reduce to policy maximum
+C3769,161000.0,9,80,3,medium,3500.0,2.17,no,approve_requested,request within 10% of revenue
+C3770,1798000.0,12,60,14,low,334800.0,18.62,no,approve_reduced,reduce to policy maximum
+C3771,416000.0,18,81,17,high,103600.0,24.9,no,approve_reduced,reduce to policy maximum
+C3772,1842000.0,36,70,23,high,228800.0,12.42,no,approve_reduced,reduce to policy maximum
+C3773,373000.0,38,45,23,medium,69900.0,18.74,yes,decline,too many days beyond terms
+C3774,727000.0,8,82,25,low,121000.0,16.64,no,approve_reduced,reduce to policy maximum
+C3775,1062000.0,21,71,0,medium,188600.0,17.76,yes,approve_reduced,reduce to policy maximum
+C3776,2495000.0,6,94,13,medium,372800.0,14.94,no,approve_reduced,approve a lower limit
+C3777,493000.0,1,70,7,low,113500.0,23.02,no,approve_reduced,reduce to policy maximum
+C3778,629000.0,21,97,19,medium,142000.0,22.58,no,approve_reduced,approve a lower limit
+C3779,2140000.0,20,62,21,low,339700.0,15.87,no,approve_reduced,approve a lower limit
+C3780,3433000.0,17,68,16,low,405500.0,11.81,no,approve_reduced,reduce to policy maximum
+C3781,1089000.0,0,40,2,low,153000.0,14.05,no,decline,poor payment history
+C3782,661000.0,25,90,19,low,102800.0,15.55,no,approve_reduced,approve a lower limit
+C3783,2114000.0,37,69,10,medium,339400.0,16.05,no,approve_reduced,reduce to policy maximum
+C3784,880000.0,8,84,4,low,106300.0,12.08,yes,approve_reduced,reduce to policy maximum
+C3785,251000.0,1,83,14,low,60500.0,24.1,no,approve_reduced,reduce to policy maximum
+C3786,4248000.0,33,84,9,medium,877700.0,20.66,yes,approve_reduced,reduce to policy maximum
+C3787,924000.0,20,65,22,high,27400.0,2.97,no,approve_reduced,reduce to policy maximum
+C3788,905000.0,25,83,11,medium,133200.0,14.72,no,approve_reduced,reduce to policy maximum
+C3789,201000.0,22,83,6,low,46900.0,23.33,yes,approve_reduced,reduce to policy maximum
+C3790,291000.0,36,85,1,low,9800.0,3.37,no,approve_requested,"strong score, modest request"
+C3791,516000.0,3,91,14,medium,36500.0,7.07,no,approve_requested,"strong score, modest request"
+C3792,3164000.0,30,60,9,high,604500.0,19.11,no,approve_reduced,approve a lower limit
+C3793,1466000.0,2,75,0,low,72000.0,4.91,no,approve_requested,request within 10% of revenue
+C3794,840000.0,17,87,8,medium,110300.0,13.13,yes,approve_reduced,approve a lower limit
+C3795,485000.0,17,61,9,medium,118600.0,24.45,no,approve_reduced,reduce to policy maximum
+C3796,1652000.0,40,91,13,medium,187400.0,11.34,no,approve_reduced,approve a lower limit
+C3797,1391000.0,17,75,7,low,191300.0,13.75,no,approve_reduced,reduce to policy maximum
+C3798,281000.0,34,64,0,high,36000.0,12.81,no,approve_reduced,approve a lower limit
+C3799,2533000.0,21,64,26,medium,293600.0,11.59,no,approve_reduced,reduce to policy maximum
+C3800,3920000.0,15,51,0,medium,145200.0,3.7,yes,approve_reduced,approve a lower limit
+C3801,933000.0,23,60,8,low,157600.0,16.89,no,approve_reduced,approve a lower limit
+C3802,342000.0,40,77,33,medium,63600.0,18.6,no,approve_reduced,reduce to policy maximum
+C3803,4502000.0,27,90,23,low,205800.0,4.57,no,approve_requested,request within 10% of revenue
+C3804,660000.0,12,79,4,low,161900.0,24.53,yes,approve_reduced,approve a lower limit
+C3805,1093000.0,30,85,14,low,99200.0,9.08,no,approve_requested,request within 10% of revenue
+C3806,1940000.0,5,70,0,low,28200.0,1.45,no,approve_requested,"strong score, modest request"
+C3807,1814000.0,2,70,24,low,292200.0,16.11,no,approve_reduced,approve a lower limit
+C3808,930000.0,13,59,12,low,198900.0,21.39,yes,approve_reduced,approve a lower limit
+C3809,475000.0,2,57,34,medium,25400.0,5.35,no,approve_reduced,reduce to policy maximum
+C3810,5382000.0,11,67,0,low,987100.0,18.34,no,approve_reduced,reduce to policy maximum
+C3811,1583000.0,31,63,45,medium,226900.0,14.33,yes,approve_reduced,reduce to policy maximum
+C3812,513000.0,20,35,7,medium,66800.0,13.02,yes,decline,too many days beyond terms
+C3813,2078000.0,38,69,13,high,207700.0,10.0,no,approve_reduced,approve a lower limit
+C3814,10853000.0,2,75,15,low,426000.0,3.93,no,approve_requested,"strong score, modest request"
+C3815,951000.0,12,57,8,high,39700.0,4.17,no,approve_reduced,approve a lower limit
+C3816,2827000.0,17,70,20,medium,627100.0,22.18,no,approve_reduced,reduce to policy maximum
+C3817,375000.0,33,79,21,low,48100.0,12.83,no,approve_reduced,approve a lower limit
+C3818,501000.0,27,93,0,high,74100.0,14.79,yes,approve_reduced,approve a lower limit
+C3819,711000.0,35,67,0,low,139300.0,19.59,no,approve_reduced,approve a lower limit
+C3820,4004000.0,34,89,0,low,695800.0,17.38,no,approve_reduced,reduce to policy maximum
+C3821,677000.0,14,77,2,medium,21000.0,3.1,no,approve_requested,"strong score, modest request"
+C3822,1824000.0,36,71,6,low,36500.0,2.0,yes,approve_requested,"strong score, modest request"
+C3823,1045000.0,18,53,24,medium,178600.0,17.09,no,approve_reduced,approve a lower limit
+C3824,1593000.0,15,76,16,medium,370600.0,23.26,yes,approve_reduced,approve a lower limit
+C3825,436000.0,36,88,13,medium,28700.0,6.58,no,approve_requested,request within 10% of revenue
+C3826,360000.0,32,42,8,low,59800.0,16.61,yes,decline,too many days beyond terms
+C3827,3726000.0,30,60,16,low,581100.0,15.6,no,approve_reduced,reduce to policy maximum
+C3828,434000.0,35,74,0,high,63000.0,14.52,yes,approve_reduced,approve a lower limit
+C3829,492000.0,10,80,19,high,85800.0,17.44,no,approve_reduced,approve a lower limit
+C3830,1250000.0,1,85,0,medium,247600.0,19.81,no,approve_reduced,reduce to policy maximum
+C3831,3678000.0,29,68,11,low,836900.0,22.75,no,approve_reduced,approve a lower limit
+C3832,2251000.0,18,74,3,high,184800.0,8.21,no,approve_requested,request within 10% of revenue
+C3833,958000.0,40,67,17,low,40200.0,4.2,yes,approve_reduced,reduce to policy maximum
+C3834,248000.0,39,61,18,low,29400.0,11.85,no,approve_reduced,reduce to policy maximum
+C3835,593000.0,0,75,5,medium,98900.0,16.68,yes,approve_reduced,reduce to policy maximum
+C3836,1859000.0,33,77,2,medium,78600.0,4.23,no,approve_requested,request within 10% of revenue
+C3837,404000.0,32,51,5,low,73100.0,18.09,no,approve_reduced,approve a lower limit
+C3838,655000.0,1,78,42,high,157500.0,24.05,yes,approve_reduced,approve a lower limit
+C3839,4894000.0,18,47,28,low,393100.0,8.03,no,decline,poor payment history
+C3840,822000.0,8,44,0,medium,149300.0,18.16,yes,decline,weak payment score
+C3841,3146000.0,37,60,20,medium,622100.0,19.77,no,approve_reduced,approve a lower limit
+C3842,787000.0,1,71,19,medium,187600.0,23.84,no,approve_reduced,reduce to policy maximum
+C3843,602000.0,18,53,22,medium,92600.0,15.38,yes,approve_reduced,approve a lower limit
+C3844,1307000.0,28,61,0,high,231200.0,17.69,yes,approve_reduced,reduce to policy maximum
+C3845,1732000.0,17,78,0,low,329000.0,19.0,yes,approve_reduced,approve a lower limit
+C3846,1780000.0,28,76,23,low,399900.0,22.47,no,approve_reduced,reduce to policy maximum
+C3847,1042000.0,39,39,25,medium,97200.0,9.33,no,decline,poor payment history
+C3848,1181000.0,24,76,0,low,206400.0,17.48,no,approve_reduced,approve a lower limit
+C3849,1795000.0,8,98,25,medium,161400.0,8.99,no,approve_requested,request within 10% of revenue
+C3850,405000.0,23,94,10,medium,98900.0,24.42,yes,approve_reduced,approve a lower limit
+C3851,1113000.0,23,92,15,low,33000.0,2.96,yes,approve_requested,"strong score, modest request"
+C3852,1837000.0,13,70,0,low,458800.0,24.98,no,approve_reduced,reduce to policy maximum
+C3853,1145000.0,9,64,6,medium,15100.0,1.32,no,approve_reduced,reduce to policy maximum
+C3854,249000.0,12,71,34,low,35700.0,14.34,no,approve_reduced,approve a lower limit
+C3855,1275000.0,10,69,26,low,223500.0,17.53,no,approve_reduced,reduce to policy maximum
+C3856,1732000.0,21,75,2,medium,24500.0,1.41,no,approve_requested,"strong score, modest request"
+C3857,2588000.0,32,84,7,low,62100.0,2.4,yes,approve_requested,"strong score, modest request"
+C3858,312000.0,30,83,8,low,29000.0,9.29,no,approve_requested,"strong score, modest request"
+C3859,1292000.0,15,60,15,low,72700.0,5.63,no,approve_reduced,approve a lower limit
+C3860,509000.0,21,70,12,high,24400.0,4.79,no,approve_requested,request within 10% of revenue
+C3861,388000.0,5,77,23,medium,10000.0,2.58,yes,approve_requested,request within 10% of revenue
+C3862,986000.0,30,73,0,medium,12900.0,1.31,no,approve_requested,"strong score, modest request"
+C3863,1320000.0,19,68,27,high,237800.0,18.02,no,approve_reduced,approve a lower limit
+C3864,617000.0,31,61,0,low,147500.0,23.91,no,approve_reduced,approve a lower limit
+C3865,200000.0,2,58,23,low,17700.0,8.85,no,approve_reduced,approve a lower limit
+C3866,2441000.0,37,80,12,high,73800.0,3.02,no,approve_requested,request within 10% of revenue
+C3867,608000.0,10,93,11,medium,88100.0,14.49,no,approve_reduced,reduce to policy maximum
+C3868,241000.0,39,85,22,medium,20300.0,8.42,no,approve_requested,request within 10% of revenue
+C3869,1078000.0,0,100,13,high,193800.0,17.98,no,decline,young business in a high-risk industry without guarantee
+C3870,4603000.0,36,68,10,medium,78300.0,1.7,no,approve_reduced,approve a lower limit
+C3871,2391000.0,26,86,10,low,190200.0,7.95,no,approve_requested,request within 10% of revenue
+C3872,790000.0,21,83,0,medium,174600.0,22.1,no,approve_reduced,approve a lower limit
+C3873,1076000.0,23,81,23,low,111700.0,10.38,no,approve_requested,credit committee override
+C3874,2281000.0,0,58,23,low,135500.0,5.94,no,approve_reduced,approve a lower limit
+C3875,535000.0,36,73,0,low,16500.0,3.08,no,approve_requested,"strong score, modest request"
+C3876,810000.0,8,92,9,low,181700.0,22.43,no,approve_reduced,approve a lower limit
+C3877,605000.0,1,59,3,low,92700.0,15.32,no,approve_reduced,reduce to policy maximum
+C3878,745000.0,9,75,31,low,37500.0,5.03,no,approve_requested,request within 10% of revenue
+C3879,941000.0,5,75,0,medium,192700.0,20.48,yes,approve_reduced,reduce to policy maximum
+C3880,2588000.0,6,54,13,medium,619200.0,23.93,no,approve_reduced,reduce to policy maximum
+C3881,259000.0,11,57,13,medium,5000.0,1.93,no,approve_reduced,reduce to policy maximum
+C3882,572000.0,33,66,0,medium,43900.0,7.67,no,approve_reduced,reduce to policy maximum
+C3883,383000.0,20,60,4,medium,61300.0,16.01,yes,approve_reduced,approve a lower limit
+C3884,1761000.0,33,68,0,medium,376700.0,21.39,no,approve_reduced,approve a lower limit
+C3885,2638000.0,14,59,29,low,164400.0,6.23,no,approve_reduced,approve a lower limit
+C3886,5567000.0,0,74,44,medium,1054700.0,18.95,no,approve_reduced,reduce to policy maximum
+C3887,1176000.0,34,84,13,low,263600.0,22.41,no,approve_reduced,approve a lower limit
+C3888,2748000.0,5,50,35,low,654900.0,23.83,no,approve_reduced,approve a lower limit
+C3889,2802000.0,17,65,13,low,651200.0,23.24,no,approve_reduced,approve a lower limit
+C3890,439000.0,40,56,16,low,78700.0,17.93,no,approve_reduced,approve a lower limit
+C3891,1537000.0,10,65,25,low,245100.0,15.95,yes,approve_reduced,approve a lower limit
+C3892,850000.0,37,51,17,low,105800.0,12.45,yes,approve_reduced,reduce to policy maximum
+C3893,1251000.0,35,66,9,medium,207400.0,16.58,no,approve_reduced,approve a lower limit
+C3894,1109000.0,16,70,25,low,206400.0,18.61,yes,approve_reduced,reduce to policy maximum
+C3895,396000.0,26,53,26,medium,61400.0,15.51,no,approve_reduced,reduce to policy maximum
+C3896,867000.0,12,70,0,low,44100.0,5.09,no,approve_requested,"strong score, modest request"
+C3897,468000.0,39,61,7,medium,94600.0,20.21,yes,approve_reduced,approve a lower limit
+C3898,7380000.0,25,45,9,high,1445100.0,19.58,yes,decline,poor payment history
+C3899,2761000.0,38,78,17,medium,330100.0,11.96,no,approve_reduced,reduce to policy maximum
