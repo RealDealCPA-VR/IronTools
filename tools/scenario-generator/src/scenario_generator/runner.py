@@ -387,9 +387,9 @@ def _simpler(v: Any) -> list[Any]:
     if isinstance(v, bool):
         return [] if v is False else [False]
     if isinstance(v, (int, float)):
-        return [x for x in (0, 1) if x != v]
+        return [x for x in (0, 1) if abs(x) < abs(v)]
     if isinstance(v, str):
-        return [x for x in ("", "a") if x != v]
+        return [""] if v else []
     return []
 
 

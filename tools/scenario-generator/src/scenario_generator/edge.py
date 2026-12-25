@@ -362,9 +362,13 @@ def generate_edge_cases(schema: dict[str, Any] | str, seed: int | str | None = 0
                             description="exact duplicate of the baseline record", tags=["edge", "duplicate"], seed=seed))
         near = _near_duplicate(base)
         if near is not None:
+            near_errs = validate(near, root)
+            exp: dict[str, Any] = {"valid": not near_errs, "near_duplicate_of": "edge-baseline",
+                                   "handling": HANDLING["duplicate"]}
+            if near_errs:
+                exp["errors"] = near_errs[:3]
             out.append(Scenario(id="edge-duplicate-root-02", kind="edge", category="duplicate", input=near,
-                                expected={"valid": not validate(near, root), "near_duplicate_of": "edge-baseline",
-                                          "handling": HANDLING["duplicate"]},
+                                expected=exp,
                                 description="near duplicate (case/whitespace change in one string)",
                                 tags=["edge", "duplicate"], seed=seed))
     baseline = Scenario(id="edge-baseline", kind="valid", category="baseline", input=copy.deepcopy(base),

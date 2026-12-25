@@ -93,31 +93,31 @@ All generators take `--seed`, `--out`, `--format jsonl/csv/json`.
 ## Phases
 
 ### Phase 1 — core model
-- [ ] Seeded RNG with stable named sub-streams; synthetic identity helpers
-- [ ] Scenario record model + JSONL/CSV/JSON IO (CSV flattens nested fields)
-- [ ] Schema subset: types, enum/const, numeric bounds, lengths, pattern, formats, required, nested objects/arrays, local `$ref`, anyOf/oneOf
-- [ ] Subset validator (used to self-check labels)
+- [x] Seeded RNG with stable named sub-streams; synthetic identity helpers
+- [x] Scenario record model + JSONL/CSV/JSON IO (CSV flattens nested fields)
+- [x] Schema subset: types, enum/const, numeric bounds, lengths, pattern, formats, required, nested objects/arrays, local `$ref`, anyOf/oneOf
+- [x] Subset validator (used to self-check labels)
 
 ### Phase 2 — engines
-- [ ] Valid record generation (formats: date, date-time, time, email, uuid, uri, ipv4, currency)
-- [ ] Edge cases: boundaries, empty/null/missing required, type confusion, unicode (RTL, combining, emoji, zero-width), long strings, whitespace, SQL/prompt/HTML injection, dates (Feb 29, DST, 9999, tz), float precision / currency rounding, negative/zero amounts, duplicates, enum/pattern/format violations, additionalProperties, array bounds/uniqueness
-- [ ] Business packs: invoices/AP, customers/AR, bank reconciliation, payroll, expenses, orders/inventory, each internally consistent with labelled anomalies
-- [ ] Prompt scenarios: personas × ambiguous / contradictory / adversarial / multilingual / typo / over-long / missing-info with expected behaviours
-- [ ] Pairwise / t-wise generator from scratch with constraints and coverage verification
-- [ ] Mutation fuzzing operators (field drop, null, type swap, boundary, string mutations, nested)
-- [ ] Runner: callable + command targets, timeouts, crash / expect / accept-reject oracles
-- [ ] Delta-debugging minimizer for failing inputs
+- [x] Valid record generation (formats: date, date-time, time, email, uuid, uri, ipv4, currency)
+- [x] Edge cases: boundaries, empty/null/missing required, type confusion, unicode (RTL, combining, emoji, zero-width), long strings, whitespace, SQL/prompt/HTML injection, dates (Feb 29, DST, 9999, tz), float precision / currency rounding, negative/zero amounts, duplicates, enum/pattern/format violations, additionalProperties, array bounds/uniqueness
+- [x] Business packs: invoices/AP, customers/AR, bank reconciliation, payroll, expenses, orders/inventory, each internally consistent with labelled anomalies
+- [x] Prompt scenarios: personas × ambiguous / contradictory / adversarial / multilingual / typo / over-long / missing-info with expected behaviours
+- [x] Pairwise / t-wise generator from scratch with constraints and coverage verification
+- [x] Mutation fuzzing operators (field drop, null, type swap, boundary, string mutations, nested)
+- [x] Runner: callable + command targets, timeouts, crash / expect / accept-reject oracles
+- [x] Delta-debugging minimizer for failing inputs
 
 ### Phase 3 — CLI / outputs
-- [ ] CLI commands `from-schema`, `business`, `prompts`, `pairwise`, `mutate`, `run`, `packs`
-- [ ] Runner results JSONL + markdown report
+- [x] CLI commands `from-schema`, `business`, `prompts`, `pairwise`, `mutate`, `run`, `packs`
+- [x] Runner results JSONL + markdown report
 
 ### Phase 4 — tests / examples / docs
-- [ ] Unit tests per engine (determinism, label correctness via validator, pack invariants, pairwise coverage)
-- [ ] Runner tests with buggy example targets (callable and command), minimization
-- [ ] End-to-end CLI tests via `sys.executable -m scenario_generator`
-- [ ] Examples: schemas, params, records, buggy targets
-- [ ] README
+- [x] Unit tests per engine (determinism, label correctness via validator, pack invariants, pairwise coverage)
+- [x] Runner tests with buggy example targets (callable and command), minimization
+- [x] End-to-end CLI tests via `sys.executable -m scenario_generator`
+- [x] Examples: schemas, params, records, buggy targets
+- [x] README
 
 ## Test strategy
 
