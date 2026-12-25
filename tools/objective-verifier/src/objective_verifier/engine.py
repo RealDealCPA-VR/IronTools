@@ -94,7 +94,12 @@ def _evaluate(node: Node, ctx: Context, results: list[CheckResult]) -> NodeResul
         else:
             status = "unknown"
         wsum = sum(k.weight for k in known)
-        score = sum(k.score * k.weight for k in known) / wsum if wsum else None  # type: ignore[operator]
+        if wsum:
+            score = sum(k.score * k.weight for k in known) / wsum  # type: ignore[operator]
+        elif known:
+            score = sum(k.score for k in known) / len(known)  # type: ignore[misc]
+        else:
+            score = None
     elif node.mode == "any":
         if any(k.status == "pass" for k in kids):
             status = "pass"
@@ -121,19 +126,40 @@ def _effective_weights(nr: NodeResult, factor: float = 1.0) -> list[tuple[CheckR
 
 
 def _critical_failures(nr: NodeResult, negated: bool = False) -> list[str]:
-    out = []
+    out: list[str] = []
     failed = (nr.status == "pass") if negated else (nr.status == "fail")
     if nr.critical and failed:
         out.append(nr.id or nr.kind)
+    # A passing `any` (or failing `any` when negated) satisfied its disjunction, so failing alternatives did not cause failure.
+    if nr.kind == "any" and not failed:
+        return out
     for c in nr.children:
         out.extend(_critical_failures(c, negated ^ (nr.kind == "not")))
+    return out
+
+
+def _failing_leaves(nr: NodeResult, negated: bool = False) -> list[tuple[str, CheckResult]]:
+    """Collect leaf checks responsible for failure, honoring `not` and skipping satisfied `any` branches."""
+    failed = (nr.status == "pass") if negated else (nr.status == "fail")
+    if not failed:
+        return []
+    if nr.check is not None:
+        label = f"not({nr.check.id})" if negated else nr.check.id
+        return [(label, nr.check)]
+    out: list[tuple[str, CheckResult]] = []
+    for c in nr.children:
+        out.extend(_failing_leaves(c, negated ^ (nr.kind == "not")))
     return out
 
 
 def decide(tree: NodeResult, results: list[CheckResult], partial_threshold: float) -> tuple[str, float, float, float, list[str]]:
     """Return (verdict, confidence, score, coverage, reasons)."""
     weighted = _effective_weights(tree)
-    total_w = sum(w for _, w in weighted) or 1.0
+    total_w = sum(w for _, w in weighted)
+    if total_w == 0 and weighted:
+        weighted = [(r, 1.0) for r, _ in weighted]
+        total_w = float(len(weighted))
+    total_w = total_w or 1.0
     known_w = sum(w for r, w in weighted if r.known)
     coverage = known_w / total_w
     quality = (sum(w * r.reliability * r.confidence for r, w in weighted if r.known) / known_w) if known_w else 0.0
@@ -148,7 +174,8 @@ def decide(tree: NodeResult, results: list[CheckResult], partial_threshold: floa
         confidence = quality * coverage
         reasons.insert(0, "all required checks passed")
     elif tree.status == "fail":
-        failed = [r.id for r in results if r.status == "fail"]
+        failing = _failing_leaves(tree)
+        failed = [label for label, _ in failing] or [r.id for r in results if r.status == "fail"]
         if criticals:
             verdict = NOT_ACHIEVED
             reasons.insert(0, f"critical check(s) failed: {', '.join(criticals)}")
@@ -159,7 +186,7 @@ def decide(tree: NodeResult, results: list[CheckResult], partial_threshold: floa
             verdict = NOT_ACHIEVED
             reasons.insert(0, f"failed: {', '.join(failed[:5])}")
         # a failure observed by a reliable check is strong evidence even if other checks errored
-        decisive = [r for r in results if r.status == "fail"]
+        decisive = [r for _, r in failing] or [r for r in results if r.status == "fail"]
         strength = max((r.reliability * r.confidence for r in decisive), default=quality)
         confidence = (strength * 0.6 + quality * 0.4) * (0.5 + 0.5 * coverage)
         if verdict == PARTIAL:

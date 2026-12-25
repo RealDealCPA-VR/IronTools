@@ -27,6 +27,8 @@ class JsonPathError(ValueError):
 
 def tokenize(path: str) -> list[tuple[str, Any]]:
     p = path.strip()
+    if not p:
+        raise JsonPathError("empty JSONPath")
     length = False
     if p.endswith(".length()"):
         p, length = p[: -len(".length()")], True

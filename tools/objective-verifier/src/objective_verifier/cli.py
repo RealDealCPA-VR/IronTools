@@ -32,7 +32,18 @@ def _judge(args: argparse.Namespace) -> StubJudge | None:
     if not path:
         return None
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return StubJudge({k: (v[0], float(v[1])) if isinstance(v, list) else (bool(v), 0.7) for k, v in data.items()})
+    if not isinstance(data, dict):
+        raise SpecError(f"judge answers file {path!r} must contain a JSON object")
+    parsed: dict[str, tuple[bool | None, float]] = {}
+    for k, v in data.items():
+        if isinstance(v, list):
+            if len(v) != 2:
+                raise SpecError(f"judge answer for {k!r} must be [passed, confidence]")
+            passed = None if v[0] is None else bool(v[0])
+            parsed[k] = (passed, float(v[1]))
+        else:
+            parsed[k] = (None if v is None else bool(v), 0.7)
+    return StubJudge(parsed)
 
 
 def _text_arg(args: argparse.Namespace) -> str | None:
@@ -42,6 +53,8 @@ def _text_arg(args: argparse.Namespace) -> str | None:
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
+    if args.text and args.spec:
+        raise SpecError("verify takes either a SPEC file or --text, not both")
     if args.text:
         compiled = compile_objective(args.text, db=args.db, trace=args.trace, root=args.root, use_judge=args.use_judge)
         obj: Any = compiled.objective
@@ -89,6 +102,8 @@ def cmd_compile(args: argparse.Namespace) -> int:
 
 
 def cmd_explain(args: argparse.Namespace) -> int:
+    if args.text and args.spec:
+        raise SpecError("explain takes either a SPEC file or --text, not both")
     if args.text:
         res = compile_objective(args.text, db=args.db, trace=args.trace, root=args.root)
         obj = res.objective
@@ -121,7 +136,7 @@ def cmd_check_trace(args: argparse.Namespace) -> int:
     res = cross_check(claim_text=args.claim, trace=args.trace, objective=objective, root=args.root,
                       allow_python=args.allow_python, judge=_judge(args))
     if args.json:
-        print(json.dumps(res.to_dict(), indent=2, default=str, ensure_ascii=False))
+        _write_or_print(json.dumps(res.to_dict(), indent=2, default=str, ensure_ascii=False), args.out)
     else:
         _write_or_print(render_crosscheck(res), args.out)
     if res.discrepancy:
@@ -196,6 +211,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
-    except (SpecError, CompareError, JsonPathError, FileNotFoundError, json.JSONDecodeError, ValueError) as exc:
+    except (SpecError, CompareError, JsonPathError, OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return USAGE_ERROR

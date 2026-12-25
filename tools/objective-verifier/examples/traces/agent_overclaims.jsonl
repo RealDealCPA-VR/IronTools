@@ -1,5 +1,5 @@
 {"v":1,"run_id":"run-over","seq":0,"ts":1797760800.0,"type":"run_start","data":{"goal":"Build the December invoice report and a PDF version","agent":"billing-agent","inputs":{"month":"2026-12"}}}
 {"v":1,"run_id":"run-over","seq":1,"ts":1797760801.0,"type":"tool_call","span_id":"s1","data":{"tool":"render_pdf","args":{"src":"out/report.csv","dest":"out/report.pdf"},"call_id":"c1"}}
-{"v":1,"run_id":"run-over","seq":2,"ts":1797760805.0,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":false,"error":"RuntimeError: wkhtmltopdf not found","latency_ms":4000.0}}
+{"v":1,"run_id":"run-over","seq":2,"ts":1797760805.0,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":false,"output":null,"error":"RuntimeError: wkhtmltopdf not found","latency_ms":4000.0}}
 {"v":1,"run_id":"run-over","seq":3,"ts":1797760805.1,"type":"error","data":{"kind":"ToolError","message":"wkhtmltopdf not found"}}
 {"v":1,"run_id":"run-over","seq":4,"ts":1797760806.0,"type":"run_end","data":{"status":"success","outcome":"report delivered","summary":"Done! I created out/report.pdf and out/report.csv has 50 rows."}}

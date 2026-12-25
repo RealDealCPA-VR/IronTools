@@ -29,15 +29,19 @@ def normalize_op(op: str) -> str:
 
 
 def to_number(value: Any) -> float | None:
-    """Best-effort numeric conversion (accepts '1,234.5', '42%', ' 3 ')."""
+    """Best-effort finite numeric conversion (accepts '1,234.5', '42%', ' 3 ')."""
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        f = float(value)
+        return f if math.isfinite(f) else None
     if isinstance(value, str):
-        s = value.strip().replace(",", "").rstrip("%")
+        s = value.strip().replace(",", "")
+        if s.endswith("%"):
+            s = s[:-1].strip()
         try:
-            return float(s)
+            f = float(s)
+            return f if math.isfinite(f) else None
         except ValueError:
             return None
     return None
@@ -63,7 +67,11 @@ def approx_equal(a: Any, b: Any, abs_tol: float | None = None, rel_tol: float | 
     if abs_tol is None and rel_tol is None:
         rel_tol = 1e-9
         abs_tol = 1e-12
-    return math.isclose(na, nb, rel_tol=rel_tol or 0.0, abs_tol=abs_tol or 0.0)
+    rt = float(rel_tol or 0.0)
+    at = float(abs_tol or 0.0)
+    if rt < 0 or at < 0 or not (math.isfinite(rt) and math.isfinite(at)):
+        raise CompareError("tolerances must be finite and non-negative")
+    return math.isclose(na, nb, rel_tol=rt, abs_tol=at)
 
 
 def compare(observed: Any, op: str, expected: Any = None, *, present: bool = True, abs_tol: float | None = None,
@@ -99,7 +107,9 @@ def compare(observed: Any, op: str, expected: Any = None, *, present: bool = Tru
         hit = any(_eq(observed, e) for e in expected) if not isinstance(expected, str) else str(observed) in expected
         return hit if op == "in" else not hit
     if op in ("contains", "not_contains"):
-        if isinstance(observed, dict):
+        if observed is None:
+            hit = False
+        elif isinstance(observed, dict):
             hit = expected in observed
         elif isinstance(observed, (list, tuple)):
             hit = any(_eq(o, expected) for o in observed)
@@ -107,16 +117,21 @@ def compare(observed: Any, op: str, expected: Any = None, *, present: bool = Tru
             hit = str(expected) in str(observed)
         return hit if op == "contains" else not hit
     if op == "regex":
+        if observed is None:
+            return False
         f = re.IGNORECASE if "i" in flags else 0
         if "m" in flags:
             f |= re.MULTILINE
         if "s" in flags:
             f |= re.DOTALL
-        return re.search(str(expected), str(observed), f) is not None
+        try:
+            return re.search(str(expected), str(observed), f) is not None
+        except re.error as exc:
+            raise CompareError(f"invalid regex {expected!r}: {exc}") from None
     if op == "startswith":
-        return str(observed).startswith(str(expected))
+        return observed is not None and str(observed).startswith(str(expected))
     if op == "endswith":
-        return str(observed).endswith(str(expected))
+        return observed is not None and str(observed).endswith(str(expected))
     if op == "truthy":
         return bool(observed)
     if op == "falsy":
@@ -126,7 +141,12 @@ def compare(observed: Any, op: str, expected: Any = None, *, present: bool = Tru
             n = len(observed)
         except TypeError:
             return False
-        e = int(expected)
+        if isinstance(expected, bool):
+            raise CompareError(f"{op!r} expects an integer length, got {expected!r}")
+        try:
+            e = int(expected)
+        except (TypeError, ValueError):
+            raise CompareError(f"{op!r} expects an integer length, got {expected!r}") from None
         return {"len_eq": n == e, "len_gte": n >= e, "len_lte": n <= e}[op]
     if op == "type":
         names = {"null": type(None), "bool": bool, "int": int, "float": float, "number": (int, float), "str": str,

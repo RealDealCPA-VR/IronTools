@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import shlex
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -87,7 +88,8 @@ def parse_value(raw: str) -> Any:
     if re.fullmatch(r"-?\d+", s):
         return int(s)
     if re.fullmatch(r"-?\d[\d,]*(?:\.\d+)?", s):
-        return float(s.replace(",", "")) if ("." in s or "," in s) else int(s)
+        v = s.replace(",", "")
+        return float(v) if "." in v else int(v)
     return s
 
 
@@ -208,6 +210,21 @@ _FILEWORD = r"(?:the\s+)?(?:(?:output|input|result|generated|csv|json|log|config
 _UNITS = r"(?P<unit>rows?|lines?|records?|entries|bytes|data rows?)"
 
 
+def _apply_byte_size(params: dict[str, Any], op: str, n: int | float) -> None:
+    val = int(n)
+    if op == "eq":
+        params["min_size"] = val
+        params["max_size"] = val
+    elif op == "gt":
+        params["min_size"] = val + 1
+    elif op == "gte":
+        params["min_size"] = val
+    elif op == "lt":
+        params["max_size"] = max(0, val - 1)
+    else:
+        params["max_size"] = val
+
+
 @rule("file_exists", _FILEWORD + rf"(?P<path>{PATH})\s+(?:exists|is present|has been (?:created|written|generated)|"
       rf"was (?:created|written|generated)|is (?:created|written|generated))"
       rf"(?:,?\s+(?:and\s+)?(?:with|has|have|contains|contain|containing|having)\s+{CMP}\s+{_UNITS})?(?P<nonempty>\s+and is not empty)?")
@@ -223,7 +240,7 @@ def _file_exists(m: re.Match[str], o: _Opts):
     if m.group("num"):
         n, op, unit = _num(m.group("num")), cmp_op(m.group("cmp")), m.group("unit").lower()
         if unit.startswith("byte"):
-            base.params["min_size" if op in ("gte", "gt") else "max_size"] = n
+            _apply_byte_size(base.params, op, n)
         elif unit.startswith(("row", "record", "entr", "data")) and _is_csv(path):
             checks.append(Check("csv_row_count", {"path": path, "op": op, "value": n}))
         else:
@@ -261,7 +278,9 @@ def _row_count(m: re.Match[str], o: _Opts):
     path = unquote(raw)
     n, op, unit = _num(m.group("num")), cmp_op(m.group("cmp")), m.group("unit").lower()
     if unit.startswith("byte"):
-        return [Check("file_exists", {"path": path, "min_size" if op in ("gte", "gt") else "max_size": n})], 0.85, "all"
+        params: dict[str, Any] = {"path": path}
+        _apply_byte_size(params, op, n)
+        return [Check("file_exists", params)], 0.85, "all"
     if _is_csv(path) and not unit.startswith("line"):
         return [Check("csv_row_count", {"path": path, "op": op, "value": n})], 0.93 + _path_conf(raw), "all"
     return [Check("file_lines", {"path": path, "op": op, "value": n})], 0.85 + _path_conf(raw), "all"
@@ -350,11 +369,21 @@ def _file_contains(m: re.Match[str], o: _Opts):
 _CMD = r"(?P<cmd>`[^`]+`|\"[^\"]+\")"
 
 
+def _safe_shlex(cmd: str) -> list[str] | None:
+    try:
+        argv = shlex.split(cmd, posix=True)
+    except ValueError:
+        return None
+    return argv or None
+
+
 @rule("command_passes", rf"(?:running\s+)?(?:the\s+)?(?:command|cmd|script|test command|build|tests?)?\s*{_CMD}\s+"
       r"(?P<verb>passes|succeeds|runs successfully|completes successfully|works|exits (?:with (?:code |status )?)?0|"
       r"returns 0|exits cleanly|fails|exits (?:with (?:code |status )?)?(?P<code>\d+)|returns (?P<code2>\d+))")
 def _command(m: re.Match[str], o: _Opts):
-    argv = shlex.split(unquote(m.group("cmd")), posix=True)
+    argv = _safe_shlex(unquote(m.group("cmd")))
+    if not argv:
+        return None
     verb = m.group("verb").lower()
     params: dict[str, Any] = {"argv": argv}
     code = m.group("code") or m.group("code2")
@@ -367,7 +396,9 @@ def _command(m: re.Match[str], o: _Opts):
 
 @rule("command_output", rf"(?:running\s+)?(?:the\s+)?(?:command\s+)?{_CMD}\s+(?:outputs|prints|returns|shows|writes|emits|displays)\s+(?P<text>.+)")
 def _command_output(m: re.Match[str], o: _Opts):
-    argv = shlex.split(unquote(m.group("cmd")), posix=True)
+    argv = _safe_shlex(unquote(m.group("cmd")))
+    if not argv:
+        return None
     text = m.group("text").strip()
     return [Check("command", {"argv": argv, "stdout_contains": unquote(text)})], 0.9 if text[:1] in "`\"'" else 0.75, "all"
 
@@ -421,13 +452,15 @@ def _http_up(m: re.Match[str], o: _Opts):
 
 
 def _url_host(url: str) -> str:
-    m = re.match(r"https?://([^/:]+)", url)
-    return m.group(1) if m else "127.0.0.1"
+    parsed = urllib.parse.urlparse(url)
+    return parsed.hostname or "127.0.0.1"
 
 
 def _url_port(url: str) -> int:
-    m = re.match(r"https?://[^/:]+:(\d+)", url)
-    return int(m.group(1)) if m else (443 if url.startswith("https") else 80)
+    parsed = urllib.parse.urlparse(url)
+    if parsed.port is not None:
+        return parsed.port
+    return 443 if parsed.scheme == "https" else 80
 
 
 @rule("sqlite_rows", r"(?:the\s+)?(?:table\s+(?P<t1>[\w.]+)|(?P<t2>[\w.]+)\s+table)(?:\s+in\s+(?P<db>" + PATH + r"))?\s+"
@@ -494,14 +527,78 @@ _ANY_AND = re.compile(r",?\s+and\s+(?=(?:[^\"`']|[\"`'][^\"`']*[\"`'])*$)", re.I
 _OR_SPLIT = re.compile(r",?\s+or\s+(?=" + _SUBJECT_START + ")", re.I)
 
 
+def _split_line_quote_aware(line: str) -> list[str]:
+    """Split a line on sentence boundaries ('. ', '! ', '? ', ';') without splitting inside quotes/backticks."""
+    out: list[str] = []
+    quote: str | None = None
+    start = 0
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if quote is not None:
+            if ch == "\\" and quote != "`" and i + 1 < n:
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ("`", '"'):
+            quote = ch
+            i += 1
+            continue
+        if ch == "'" and (i == 0 or not line[i - 1].isalnum()):
+            # Avoid treating apostrophes inside contractions (doesn't, won't) as opening quotes.
+            quote = ch
+            i += 1
+            continue
+        if ch == ";":
+            piece = line[start:i].strip()
+            if piece:
+                out.append(piece)
+            i += 1
+            while i < n and line[i].isspace():
+                i += 1
+            start = i
+            continue
+        if ch == "." and i > start and line[i - 1] not in (" ", "\t", "."):
+            j = i + 1
+            if j < n and line[j].isspace():
+                while j < n and line[j].isspace():
+                    j += 1
+                if j < n and (line[j].isalpha() or line[j] in '`"\''):
+                    piece = line[start:i].strip()
+                    if piece:
+                        out.append(piece)
+                    start = j
+                    i = j
+                    continue
+        if ch in ("!", "?") and i > start and line[i - 1].isalnum():
+            j = i + 1
+            while j < n and line[j] in ("!", "?"):
+                j += 1
+            if j < n and line[j].isspace():
+                while j < n and line[j].isspace():
+                    j += 1
+                piece = line[start:i].strip()
+                if piece:
+                    out.append(piece)
+                start = j
+                i = j
+                continue
+        i += 1
+    tail = line[start:].strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
 def split_sentences(text: str) -> list[str]:
     parts: list[str] = []
     for line in re.split(r"[\r\n]+", text):
         line = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", line)
-        # protect dots inside quotes/backticks and paths: split only on ". " / ";" boundaries
-        for piece in re.split(r"(?<=[^\s.])\.\s+(?=[A-Za-z`\"'])|(?<=\w)[!?]+\s+|;\s*", line):
-            if piece.strip():
-                parts.append(piece.strip())
+        parts.extend(_split_line_quote_aware(line))
     return parts
 
 
@@ -526,16 +623,20 @@ def _parse_with_splits(sentence: str, opts: _Opts) -> tuple[list[tuple[ClausePar
     """Return ([(clause, is_or_group_member)], unparsed)."""
     and_parts = [p for p in _ANY_AND.split(sentence) if p.strip()]
     if len(and_parts) > 1:
-        parsed_parts = [parse_clause(p, opts) for p in and_parts]
+        trial_opts = _Opts(db=opts.db, trace=opts.trace, warnings=[])
+        parsed_parts = [parse_clause(p, trial_opts) for p in and_parts]
         if all(parsed_parts):
+            opts.warnings.extend(trial_opts.warnings)
             return [(p, False) for p in parsed_parts if p], []
     whole = parse_clause(sentence, opts)
     if whole is not None:
         return [(whole, False)], []
     or_parts = _OR_SPLIT.split(sentence)
     if len(or_parts) > 1:
-        parsed = [parse_clause(re.sub(r"^either\s+", "", p, flags=re.I), opts) for p in or_parts]
+        trial_opts = _Opts(db=opts.db, trace=opts.trace, warnings=[])
+        parsed = [parse_clause(re.sub(r"^either\s+", "", p, flags=re.I), trial_opts) for p in or_parts]
         if all(parsed):
+            opts.warnings.extend(trial_opts.warnings)
             return [(p, True) for p in parsed if p], []
     out: list[tuple[ClauseParse, bool]] = []
     unparsed: list[str] = []

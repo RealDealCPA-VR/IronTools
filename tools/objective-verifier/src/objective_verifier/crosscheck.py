@@ -24,13 +24,13 @@ FAILURE_PATTERNS = [
 ]
 _FIRST_PERSON = [
     (re.compile(r"\b(?:i|we)(?:'ve| have)?\s+(?:successfully\s+)?(?:created|wrote|written|generated|saved|produced|exported)\s+"
-                r"(?:the\s+|a\s+|an\s+)?(?:(?:output|report|csv|json|result)\s+)?(?:file\s+)?(?P<path>\S+)", re.I),
-     r"\g<path> was created"),
+                r"(?:the\s+|a\s+|an\s+)?(?:(?:output|report|csv|json|result)\s+)?(?:file\s+)?(?P<path>\S+?)(?P<punct>[.,;:!?]*)(?=\s|$)", re.I),
+     r"\g<path> was created\g<punct>"),
     (re.compile(r"\b(?:(?:i|we)(?:'ve| have)?\s+)?(?:wrote|saved|exported|written)\s+(?:the\s+|a\s+|an\s+|my\s+)?(?:[\w-]+\s+){0,3}?"
                 r"(?:to|into|in)\s+(?P<path>[\w.~/\\-]*[/\\.][\w.~/\\-]*\w)", re.I),
      r"\g<path> was written"),
-    (re.compile(r"\b(?:i|we)(?:'ve| have)?\s+(?:deleted|removed|cleaned up)\s+(?:the\s+)?(?:file\s+)?(?P<path>\S+)", re.I),
-     r"\g<path> was deleted"),
+    (re.compile(r"\b(?:i|we)(?:'ve| have)?\s+(?:deleted|removed|cleaned up)\s+(?:the\s+)?(?:file\s+)?(?P<path>\S+?)(?P<punct>[.,;:!?]*)(?=\s|$)", re.I),
+     r"\g<path> was deleted\g<punct>"),
     (re.compile(r"\b(?:i|we)(?:'ve| have)?\s+(?:started|launched)\s+(?:the\s+)?(?:server|service|app)\s+on\s+port\s+(?P<port>\d+)", re.I),
      r"port \g<port> is listening"),
 ]
@@ -69,14 +69,17 @@ class CrossCheckResult:
                 "claim_verification": self.claim_verification.to_dict() if self.claim_verification else None}
 
 
+_BENIGN_NEG = re.compile(r"\b(?:no|without|zero|0)\s+(?:errors?|failures?)\b", re.I)
+
+
 def claim_polarity(text: str) -> tuple[str, list[str]]:
     """Classify claim text as success / failure / unknown, returning the phrases that decided it."""
     succ = [m.group(0) for p in SUCCESS_PATTERNS for m in re.finditer(p, text, re.I)]
-    fail = [m.group(0) for p in FAILURE_PATTERNS for m in re.finditer(p, text, re.I)]
-    # "no errors" / "without errors" / "0 failures" are success phrases, not failure ones
-    benign = re.findall(r"\b(?:no|without|zero|0)\s+(?:errors?|failures?)\b", text, re.I)
+    # "no errors" / "without errors" / "0 failures" are success phrases; mask only those spans before failure matching
+    benign = _BENIGN_NEG.findall(text)
+    masked = _BENIGN_NEG.sub(" ", text) if benign else text
+    fail = [m.group(0) for p in FAILURE_PATTERNS for m in re.finditer(p, masked, re.I)]
     if benign:
-        fail = [f for f in fail if not re.match(r"error|fail", f, re.I)]
         succ.extend(benign)
     if fail and (not succ or len(fail) >= len(succ)):
         return "failure", fail
@@ -100,24 +103,42 @@ def claim_from_trace(path: str | Path) -> tuple[Claim, list[str]]:
     warnings: list[str] = []
     if not ends:
         return Claim("unknown", "", "trace", ["no run_end event"]), ["run has no run_end event (incomplete trace)"]
-    data = ends[-1].get("data") or {}
+    data = ends[-1].get("data")
+    data = data if isinstance(data, dict) else {}
     status = data.get("status")
     summary = str(data.get("summary") or "")
     outcome = data.get("outcome")
     text = summary or (str(outcome) if isinstance(outcome, str) else "")
     claimed = {"success": "success", "failure": "failure", "aborted": "failure"}.get(str(status), "unknown")
     errors = [e for e in events if e.get("type") == "error"]
-    failed = [e for e in events if e.get("type") == "tool_result" and (e.get("data") or {}).get("ok") is False]
+    failed = [e for e in events if e.get("type") == "tool_result" and isinstance(e.get("data"), dict) and e["data"].get("ok") is False]
     if claimed == "success" and (errors or failed):
-        last_seq = max(int(e.get("seq", 0)) for e in errors + failed)
-        later_ok = [e for e in events if e.get("type") == "tool_result" and (e.get("data") or {}).get("ok") is True
-                    and int(e.get("seq", 0)) > last_seq]
+        def _seq(ev: dict[str, Any]) -> int:
+            s = ev.get("seq", 0)
+            return int(s) if isinstance(s, (int, float)) else 0
+        last_seq = max(_seq(e) for e in errors + failed)
+        later_ok = [e for e in events if e.get("type") == "tool_result" and isinstance(e.get("data"), dict)
+                    and e["data"].get("ok") is True and _seq(e) > last_seq]
         msg = f"run_end says success but the trace has {len(errors)} error event(s) and {len(failed)} failed tool result(s)"
         warnings.append(msg + ("" if later_ok else " with no successful tool call afterwards"))
     evidence = [f"run_end.status={status!r}"]
     if outcome not in (None, ""):
         evidence.append(f"outcome={json.dumps(outcome, default=str)[:200]}")
     return Claim(claimed, text.strip(), "trace", evidence), warnings
+
+
+def _looks_like_spec_path(text: str) -> bool:
+    if "\n" in text or "\r" in text:
+        return False
+    stripped = text.strip()
+    if not stripped:
+        return False
+    try:
+        if Path(stripped).is_file():
+            return True
+    except OSError:
+        return False
+    return not any(ch.isspace() for ch in stripped) and stripped.lower().endswith(".json")
 
 
 def cross_check(*, claim_text: str | None = None, trace: str | Path | None = None,
@@ -142,7 +163,7 @@ def cross_check(*, claim_text: str | None = None, trace: str | Path | None = Non
 
     verification = None
     if objective is not None:
-        if isinstance(objective, str) and not Path(objective).suffix == ".json" and not Path(objective).exists():
+        if isinstance(objective, str) and not _looks_like_spec_path(objective):
             compiled = compile_objective(objective, trace=str(trace) if trace else None, root=root)
             verification = verify(compiled.objective, root=root, allow_python=allow_python, judge=judge)
         else:

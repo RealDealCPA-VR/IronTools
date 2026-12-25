@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -103,25 +104,21 @@ class Objective:
         base.update({k: str(v) for k, v in self.vars.items()})
         return base
 
+    def _resolve_var(self, name: str, variables: dict[str, str], stack: list[str]) -> str:
+        if name.startswith("env:"):
+            return os.environ.get(name[4:], "")
+        if name not in variables:
+            raise SpecError(f"undefined variable ${{{name}}}")
+        if name in stack:
+            cycle = " -> ".join([*stack[stack.index(name):], name])
+            raise SpecError(f"circular variable reference: {cycle}")
+        raw = variables[name]
+        return _VAR.sub(lambda m: self._resolve_var(m.group(1), variables, [*stack, name]), raw)
+
     def substitute(self, value: Any) -> Any:
         variables = self.variables()
-
-        def rep(m: re.Match[str]) -> str:
-            name = m.group(1)
-            if name.startswith("env:"):
-                return os.environ.get(name[4:], "")
-            if name not in variables:
-                raise SpecError(f"undefined variable ${{{name}}}")
-            return variables[name]
-
         if isinstance(value, str):
-            # resolve nested references (vars may reference ${root})
-            for _ in range(5):
-                new = _VAR.sub(rep, value)
-                if new == value:
-                    break
-                value = new
-            return value
+            return _VAR.sub(lambda m: self._resolve_var(m.group(1), variables, []), value)
         if isinstance(value, list):
             return [self.substitute(v) for v in value]
         if isinstance(value, dict):
@@ -142,12 +139,14 @@ def iter_checks(node: Node):
 
 
 def _num(value: Any, what: str) -> float:
+    if isinstance(value, bool):
+        raise SpecError(f"{what} must be a number, got {value!r}")
     try:
         f = float(value)
     except (TypeError, ValueError):
         raise SpecError(f"{what} must be a number, got {value!r}") from None
-    if f < 0:
-        raise SpecError(f"{what} must be >= 0")
+    if not math.isfinite(f) or f < 0:
+        raise SpecError(f"{what} must be a finite number >= 0")
     return f
 
 
@@ -157,6 +156,9 @@ def parse_node(raw: Any, path: str = "checks", counter: dict[str, int] | None = 
         raw = {"all": raw}
     if not isinstance(raw, dict):
         raise SpecError(f"{path}: expected an object or list, got {type(raw).__name__}")
+    kinds = [k for k in ("all", "any", "not", "type") if k in raw]
+    if len(kinds) > 1:
+        raise SpecError(f"{path}: ambiguous node has multiple kinds: {', '.join(kinds)}")
     for mode in ("all", "any"):
         if mode in raw:
             items = raw[mode]
@@ -177,7 +179,7 @@ def parse_node(raw: Any, path: str = "checks", counter: dict[str, int] | None = 
     n = counter.get(ctype, 0) + 1
     counter[ctype] = n
     params = {k: v for k, v in raw.items() if k not in META_KEYS}
-    conf = raw.get("confidence", 1.0)
+    conf = _num(raw.get("confidence", 1.0), f"{path}.confidence")
     return Check(
         type=ctype,
         params=params,
@@ -185,7 +187,7 @@ def parse_node(raw: Any, path: str = "checks", counter: dict[str, int] | None = 
         weight=_num(raw.get("weight", 1.0), f"{path}.weight"),
         critical=bool(raw.get("critical", False)),
         description=str(raw.get("description", "")),
-        confidence=max(0.0, min(1.0, float(conf))),
+        confidence=max(0.0, min(1.0, conf)),
         clause=raw.get("clause"),
     )
 
@@ -219,15 +221,18 @@ def parse_objective(data: dict[str, Any] | list[Any], base_dir: Path | None = No
         r = r if r.is_absolute() else base / r
     else:
         r = Path.cwd()
-    threshold = float(data.get("partial_threshold", 0.5))
+    threshold = _num(data.get("partial_threshold", 0.5), "partial_threshold")
     if not 0.0 <= threshold <= 1.0:
         raise SpecError("partial_threshold must be within [0, 1]")
     vars_ = data.get("vars", {})
     if not isinstance(vars_, dict):
         raise SpecError("vars must be an object")
+    meta = data.get("meta", {})
+    if not isinstance(meta, dict):
+        raise SpecError("meta must be an object")
     return Objective(objective=str(data.get("objective", data.get("title", "objective"))), checks=node,
                      root=r.resolve(), vars=dict(vars_), partial_threshold=threshold,
-                     meta=dict(data.get("meta", {})))
+                     meta=dict(meta))
 
 
 def load_objective(path: str | Path, root: str | Path | None = None) -> Objective:

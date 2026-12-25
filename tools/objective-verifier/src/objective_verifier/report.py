@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -79,32 +80,39 @@ def render_json(result: VerificationResult) -> str:
     return json.dumps(result.to_dict(), indent=2, default=str, ensure_ascii=False)
 
 
+_XML_BAD_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _xml_safe(text: str) -> str:
+    return _XML_BAD_CHARS.sub("", text)
+
+
 def render_junit(result: VerificationResult) -> str:
     c = result.counts
     suite = ET.Element("testsuite", {
-        "name": result.objective[:200], "tests": str(len(result.checks)), "failures": str(c["fail"]),
+        "name": _xml_safe(result.objective[:200]), "tests": str(len(result.checks)), "failures": str(c["fail"]),
         "errors": str(c["error"]), "skipped": str(c["skipped"]), "time": f"{result.duration_ms / 1000:.3f}",
         "timestamp": result.started_at,
     })
     props = ET.SubElement(suite, "properties")
     for k, v in (("verdict", result.verdict), ("confidence", result.confidence), ("score", result.score),
                  ("coverage", result.coverage)):
-        ET.SubElement(props, "property", {"name": k, "value": str(v)})
+        ET.SubElement(props, "property", {"name": k, "value": _xml_safe(str(v))})
     for r in result.checks:
-        tc = ET.SubElement(suite, "testcase", {"classname": f"objective.{r.type}", "name": r.id,
+        tc = ET.SubElement(suite, "testcase", {"classname": f"objective.{r.type}", "name": _xml_safe(r.id),
                                                "time": f"{r.duration_ms / 1000:.3f}"})
-        detail = f"expected: {r.expected}\nobserved: {json.dumps(r.observed, default=str)}\nevidence: {r.evidence}"
+        detail = _xml_safe(f"expected: {r.expected}\nobserved: {json.dumps(r.observed, default=str)}\nevidence: {r.evidence}")
         if r.status == "fail":
-            ET.SubElement(tc, "failure", {"message": (r.message or r.evidence or "check failed")[:500]}).text = detail
+            ET.SubElement(tc, "failure", {"message": _xml_safe((r.message or r.evidence or "check failed")[:500])}).text = detail
         elif r.status == "error":
-            ET.SubElement(tc, "error", {"message": r.message[:500]}).text = detail
+            ET.SubElement(tc, "error", {"message": _xml_safe(r.message[:500])}).text = detail
         elif r.status == "skipped":
-            ET.SubElement(tc, "skipped", {"message": r.message[:500]})
+            ET.SubElement(tc, "skipped", {"message": _xml_safe(r.message[:500])})
         if r.clause:
-            ET.SubElement(tc, "system-out").text = f"clause: {r.clause}"
+            ET.SubElement(tc, "system-out").text = _xml_safe(f"clause: {r.clause}")
     verdict_case = ET.SubElement(suite, "testcase", {"classname": "objective", "name": "verdict", "time": "0"})
     if result.verdict != "ACHIEVED":
-        ET.SubElement(verdict_case, "failure", {"message": f"verdict {result.verdict}"}).text = "\n".join(result.reasons)
+        ET.SubElement(verdict_case, "failure", {"message": f"verdict {result.verdict}"}).text = _xml_safe("\n".join(result.reasons))
     suite.set("tests", str(len(result.checks) + 1))
     suite.set("failures", str(c["fail"] + (result.verdict != "ACHIEVED")))
     ET.indent(suite)
@@ -139,6 +147,8 @@ def _explain_node(node: Node, obj: Objective, depth: int) -> list[str]:
     assert isinstance(node, Group)
     head = {"all": "ALL of", "any": "ANY of", "not": "NOT"}[node.mode]
     extra = f" (weight {node.weight:g})" if node.weight != 1 else ""
+    if node.critical:
+        extra += " [critical]"
     out = [f"{pad}- {head}{extra}:"]
     for c in node.children:
         out.extend(_explain_node(c, obj, depth + 1))

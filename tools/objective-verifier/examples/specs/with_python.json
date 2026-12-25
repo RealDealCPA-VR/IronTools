@@ -3,7 +3,7 @@
   "root": "../workspace",
   "checks": [
     {"id": "totals-agree", "type": "python",
-     "code": "import csv\nrows = list(csv.DictReader(open(root / 'out' / 'report.csv')))\nresult = abs(sum(float(r['amount']) for r in rows) - load_json('out/summary.json')['total']) < 0.01"},
+     "code": "import csv\nwith open(root / 'out' / 'report.csv', encoding='utf-8') as f:\n    rows = list(csv.DictReader(f))\nresult = abs(sum(float(r['amount']) for r in rows) - load_json('out/summary.json')['total']) < 0.01"},
     {"id": "count-agrees", "type": "python", "expr": "load_json('out/summary.json')['count'] == 12"}
   ]
 }

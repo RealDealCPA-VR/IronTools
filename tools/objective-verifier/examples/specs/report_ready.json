@@ -17,7 +17,7 @@
     {"id": "db-invoices", "type": "sqlite_query", "db": "data/app.db", "query": "SELECT COUNT(*) FROM invoices", "value": 12},
     {"id": "db-matches-csv", "type": "sqlite_query", "db": "data/app.db", "query": "SELECT ROUND(SUM(amount), 2) FROM invoices", "op": "approx", "value": 1234.5, "abs_tol": 0.01},
     {"id": "chart-unchanged", "type": "file_hash", "path": "${out}/charts/totals.png", "sha256": "6cac6088d0ad583ed0e09f29d4a382a6c879aa4d43cc7b7d4f652d4246a3bec5"},
-    {"id": "validator", "type": "command", "argv": ["${python}", "-c", "import csv,sys; rows=list(csv.DictReader(open('out/report.csv'))); print('rows', len(rows)); sys.exit(0 if rows else 1)"], "stdout_contains": "rows 12", "timeout": 30},
+    {"id": "validator", "type": "command", "argv": ["${python}", "-c", "import csv,sys\nwith open('out/report.csv', encoding='utf-8') as f: rows=list(csv.DictReader(f))\nprint('rows', len(rows)); sys.exit(0 if rows else 1)"], "stdout_contains": "rows 12", "timeout": 30},
     {"any": [
       {"id": "trace-success", "type": "trace_status", "trace": "../traces/agent_honest.jsonl", "status": "success"},
       {"id": "trace-wrote", "type": "trace_tool_called", "trace": "../traces/agent_honest.jsonl", "tool": "write_file", "min_count": 2, "ok": true}
