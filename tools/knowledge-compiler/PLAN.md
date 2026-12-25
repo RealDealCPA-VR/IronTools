@@ -86,45 +86,45 @@ flowchart LR
 ## Phases
 
 ### Phase 1 — core model
-- [ ] Document tree node types with line numbers
-- [ ] Markdown parser: ATX/setext headings, nested ordered/unordered lists, fenced code with language, tables, blockquotes, admonitions (`> **Warning**`, `> [!NOTE]`, `!!! warning`, `Warning:` paragraphs)
-- [ ] reStructuredText parser: underline/overline headings, `.. code-block::`, `::` literal blocks, admonition directives, enumerated/bullet lists, simple tables
-- [ ] Plain-text parser: heading heuristics, numbered steps, `$ ` command lines, indented code
-- [ ] Model dataclasses with JSON round-trip and stable content hashing
+- [x] Document tree node types with line numbers
+- [x] Markdown parser: ATX/setext headings, nested ordered/unordered lists, fenced code with language, tables, blockquotes, admonitions (`> **Warning**`, `> [!NOTE]`, `!!! warning`, `Warning:` paragraphs)
+- [x] reStructuredText parser: underline/overline headings, `.. code-block::`, `::` literal blocks, admonition directives, enumerated/bullet lists, simple tables
+- [x] Plain-text parser: heading heuristics, numbered steps, `$ ` command lines, indented code
+- [x] Model dataclasses with JSON round-trip and stable content hashing
 
 ### Phase 2 — engines
-- [ ] Placeholder detection for all five syntaxes + `${VAR:-default}` defaults + API `{param}`
-- [ ] Type inference (int, number, bool, path, url, email, string) from names, defaults, tables
-- [ ] Procedure extraction (ordered lists, `Step N` subsections, implicit shell-block sequences)
-- [ ] Inline command detection in list items; console/pycon blocks split into command + expected output
-- [ ] File-write steps ("Create a file `x.yaml` with:" + block)
-- [ ] Preconditions (sections and sentences), command-availability preconditions
-- [ ] Warnings / dangerous-operation notes attached to steps and procedures
-- [ ] Expected outcomes ("should print", "you should see", "Expected output:" blocks, exit codes)
-- [ ] Output capture variables ("save the output as `NAME`", shell assignments)
-- [ ] API endpoint extraction with parameter tables → HTTP ToolSpecs
-- [ ] CLI reference extraction (usage lines, flag tables, argparse-style help) → command ToolSpecs
-- [ ] Risk engine (critical/high/medium/low rules for shell, SQL, Python, PowerShell/cmd)
-- [ ] Validation: unbound placeholders, shlex tokenisation, shell features, python syntax, risk, step dependencies, assertions present, interactive commands, unused declared params
-- [ ] Renderer (dry-run) with bound params, defaults and unbound detection
-- [ ] Sandbox executor: temp cwd, per-step timeout, env allowlist, stop-on-failure, risk refusal, `cd`/`export` handling without a shell, opt-in shell, python via `sys.executable`, assertions, run log
-- [ ] Hashing + diff between compilations (added / removed / changed tools with changed fields)
+- [x] Placeholder detection for all five syntaxes + `${VAR:-default}` defaults + API `{param}`
+- [x] Type inference (int, number, bool, path, url, email, string) from names, defaults, tables
+- [x] Procedure extraction (ordered lists, `Step N` subsections, implicit shell-block sequences)
+- [x] Inline command detection in list items; console/pycon blocks split into command + expected output
+- [x] File-write steps ("Create a file `x.yaml` with:" + block)
+- [x] Preconditions (sections and sentences), command-availability preconditions
+- [x] Warnings / dangerous-operation notes attached to steps and procedures
+- [x] Expected outcomes ("should print", "you should see", "Expected output:" blocks, exit codes)
+- [x] Output capture variables ("save the output as `NAME`", shell assignments)
+- [x] API endpoint extraction with parameter tables → HTTP ToolSpecs
+- [x] CLI reference extraction (usage lines, flag tables, argparse-style help) → command ToolSpecs
+- [x] Risk engine (critical/high/medium/low rules for shell, SQL, Python, PowerShell/cmd)
+- [x] Validation: unbound placeholders, shlex tokenisation, shell features, python syntax, risk, step dependencies, assertions present, interactive commands, unused declared params
+- [x] Renderer (dry-run) with bound params, defaults and unbound detection
+- [x] Sandbox executor: temp cwd, per-step timeout, env allowlist, stop-on-failure, risk refusal, `cd`/`export` handling without a shell, opt-in shell, python via `sys.executable`, assertions, run log
+- [x] Hashing + diff between compilations (added / removed / changed tools with changed fields)
 
 ### Phase 3 — CLI and outputs
-- [ ] `compile`, `list`, `show`, `validate`, `render`, `run`, `export`, `diff`, `call` subcommands with `--json`
-- [ ] MCP tools JSON and OpenAI function exports
-- [ ] Generated Python module (one function per procedure; render + execute)
-- [ ] IronTrace output for runs
-- [ ] HTTP tool calling via urllib
+- [x] `compile`, `list`, `show`, `validate`, `render`, `run`, `export`, `diff`, `call` subcommands with `--json`
+- [x] MCP tools JSON and OpenAI function exports
+- [x] Generated Python module (one function per procedure; render + execute)
+- [x] IronTrace output for runs
+- [x] HTTP tool calling via urllib
 
 ### Phase 4 — tests, examples, docs
-- [ ] `examples/runbook.md` — multi-procedure runbook with cross-platform `python -c` commands
-- [ ] `examples/api_reference.md` — REST API reference
-- [ ] `examples/cli_reference.md` — CLI reference
-- [ ] `examples/guide.rst` — reStructuredText guide
-- [ ] Unit tests for parsers, params, risk, extraction, validation, render, executor, exporters, diff, HTTP calling
-- [ ] End-to-end CLI tests via `python -m knowledge_compiler`
-- [ ] README with quickstart, CLI reference, Python API, architecture, interop
+- [x] `examples/runbook.md` — multi-procedure runbook with cross-platform `python -c` commands
+- [x] `examples/api_reference.md` — REST API reference
+- [x] `examples/cli_reference.md` — CLI reference
+- [x] `examples/guide.rst` — reStructuredText guide
+- [x] Unit tests for parsers, params, risk, extraction, validation, render, executor, exporters, diff, HTTP calling
+- [x] End-to-end CLI tests via `python -m knowledge_compiler`
+- [x] README with quickstart, CLI reference, Python API, architecture, interop
 
 ## Test strategy
 

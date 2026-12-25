@@ -82,9 +82,16 @@ def validate_procedure(proc: Procedure, report: Report, bindings: dict[str, Any]
     declared = {p.name for p in proc.parameters}
     # --- parameters --------------------------------------------------------------------
     for p in proc.parameters:
+        undocumented = not p.documented and not p.description and p.default is None
+        env_style = bool(p.placeholders) and all(ph.startswith("$") for ph in p.placeholders)
         if p.location == "declared-only":
             report.add("warning", "KC103", f"parameter {p.name!r} is documented but never used in a command", t)
-        elif not p.documented and not p.description and p.default is None:
+        elif undocumented and env_style:
+            # A bare shell variable that no step produces and no doc explains is most likely an
+            # environment variable the author forgot to mention; it is treated as a parameter.
+            report.add("warning", "KC131", f"variable {p.placeholders[0]} is never produced or documented; "
+                                           "treating it as a required parameter", t)
+        elif undocumented:
             report.add("info", "KC102", f"placeholder {', '.join(p.placeholders) or p.name} is not documented "
                                         "(no description, default or parameter table entry)", t)
     if bindings is not None:

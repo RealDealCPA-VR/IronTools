@@ -99,7 +99,7 @@ def find_placeholders(text: str, styles: Iterable[str] = ("angle", "mustache", "
     if "angle" in styles:
         for m in ANGLE_RE.finditer(text):
             inner = m.group(1)
-            if inner.lower() in HTML_TAGS or inner.startswith(("http", "mailto")):
+            if (inner.lower() in HTML_TAGS and inner == inner.lower()) or inner.startswith(("http", "mailto")):
                 continue
             add(Placeholder(m.group(0), canonical_name(inner), "angle", None, m.start(), m.end()))
     if "bracket" in styles:

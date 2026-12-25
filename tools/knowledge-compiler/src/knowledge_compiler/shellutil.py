@@ -41,7 +41,7 @@ def mask_placeholders(text: str) -> tuple[str, dict[str, str]]:
     mapping: dict[str, str] = {}
 
     def repl(m: re.Match) -> str:
-        if m.re is ANGLE_RE and m.group(1).lower() in HTML_TAGS:
+        if m.re is ANGLE_RE and m.group(1) in HTML_TAGS:
             return m.group(0)
         key = f"KCPH{len(mapping)}X"
         mapping[key] = m.group(0)
@@ -82,9 +82,9 @@ def logical_lines(code: str) -> list[tuple[str, int]]:
             if not line.strip() or line.strip().startswith("#"):
                 continue
         if line.endswith("\\") and not line.endswith("\\\\"):
-            buf += line[:-1] + " "
+            buf += (line[:-1].lstrip() if buf else line[:-1]) + " "
             continue
-        buf += line
+        buf += line.lstrip() if buf else line
         m = re.search(r"<<-?\s*['\"]?(\w+)['\"]?\s*$", buf)
         if m:
             heredoc = m.group(1)

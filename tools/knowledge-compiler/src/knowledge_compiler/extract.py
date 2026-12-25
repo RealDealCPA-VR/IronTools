@@ -1140,6 +1140,12 @@ def _option(spec: str, desc: str) -> tuple[Parameter, dict]:
     em = _ENUM_IN_TEXT.search(desc)
     if em and not enum:
         enum = re.findall(r"`([^`]+)`", em.group(1))
+    if default is not None and t in ("integer", "number", "boolean"):
+        from .params import BindingError, coerce
+        try:
+            default = coerce(default, t, name)
+        except BindingError:
+            pass
     p = Parameter(name=name, type=t, format=f, description=desc, default=default, required=False,
                   enum=enum, location="option", documented=bool(desc))
     meta = {"flag": flag, "flags": flags, "takes_value": takes_value}

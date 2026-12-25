@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from .model import Bundle, Procedure, ToolSpec, _semantic
+from .model import Bundle, Procedure, ToolSpec, _semantic, stable_hash
 
 PROC_FIELDS = ("title", "description", "parameters", "preconditions", "warnings", "risk")
 TOOL_FIELDS = ("description", "parameters", "risk", "http", "cli", "kind")
@@ -96,6 +96,14 @@ def _field_changes(a: dict, b: dict, names: tuple[str, ...]) -> list[str]:
     return [f for f in names if _semantic(a.get(f)) != _semantic(b.get(f))]
 
 
+def _content_hash(obj: Procedure | ToolSpec) -> str:
+    """Hash without identity fields (name/id/title/section path) for rename detection."""
+    d = _semantic(obj.to_dict())
+    for k in ("id", "name", "title", "section_path", "procedure_id"):
+        d.pop(k, None)
+    return stable_hash(d)
+
+
 def diff_bundles(old: Bundle, new: Bundle) -> BundleDiff:
     d = BundleDiff()
     old_tools = {t.name: t for t in old.tools}
@@ -108,13 +116,11 @@ def diff_bundles(old: Bundle, new: Bundle) -> BundleDiff:
     old_by_hash = {}
     for n in removed:
         t = old_tools[n]
-        h = old_procs[n].hash if n in old_procs else t.hash
-        old_by_hash.setdefault((t.kind, h), n)
+        old_by_hash.setdefault((t.kind, _content_hash(old_procs[n] if n in old_procs else t)), n)
     renamed: dict[str, str] = {}
     for n in added:
         t = new_tools[n]
-        h = new_procs[n].hash if n in new_procs else t.hash
-        src = old_by_hash.get((t.kind, h))
+        src = old_by_hash.get((t.kind, _content_hash(new_procs[n] if n in new_procs else t)))
         if src and src not in renamed.values():
             renamed[n] = src
     for name in sorted(set(old_tools) | set(new_tools)):

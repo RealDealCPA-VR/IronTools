@@ -109,7 +109,7 @@ def build_cli_argv(tool: ToolSpec, args: dict[str, Any]) -> list[str]:
         if name not in values or values[name] is None:
             continue
         v = values[name]
-        if name in args or v != defaults.get(name):
+        if v != defaults.get(name):
             if meta.get("takes_value"):
                 vals = v if isinstance(v, list) else [v]
                 for item in vals:

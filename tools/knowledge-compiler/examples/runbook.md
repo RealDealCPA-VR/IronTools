@@ -116,16 +116,16 @@ You should see `owner: <OWNER>`.
 
 > **Danger:** This permanently deletes every rotated log file. It cannot be undone.
 
-1. Remove the rotated logs:
+1. Remove the rotated logs (paths are relative to the service data directory):
 
    ```bash
-   rm -rf /var/log/inventory/archive
+   rm -rf logs/archive
    ```
 
 2. Confirm the directory is gone. You should see `purged`.
 
    ```bash
-   python -c "import os; print('purged' if not os.path.exists('/var/log/inventory/archive') else 'still there')"
+   python -c "import os; print('purged' if not os.path.exists('logs/archive') else 'still there')"
    ```
 
 ## Back up the database
