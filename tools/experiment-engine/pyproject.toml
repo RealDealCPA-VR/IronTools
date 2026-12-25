@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-experiment-engine"
+version = "0.1.0"
+description = "Parallel Experiment Engine: run competing implementations on identical benchmarks and pick the statistically superior one."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+psutil = ["psutil>=5"]
+test = ["pytest>=7"]
+
+[project.scripts]
+irontools-experiment-engine = "experiment_engine.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

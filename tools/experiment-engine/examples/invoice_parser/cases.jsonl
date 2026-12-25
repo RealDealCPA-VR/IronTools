@@ -1,0 +1,15 @@
+{"id": "line-00", "input": "SKU-7639 | Blue widget, large | 5 x $0.85", "expected": {"sku": "SKU-7639", "description": "Blue widget, large", "quantity": 5, "unit_price": 0.85, "total": 4.25}}
+{"id": "line-01", "input": "SKU-9633 | Shipping | 5 x $0.85", "expected": {"sku": "SKU-9633", "description": "Shipping", "quantity": 5, "unit_price": 0.85, "total": 4.25}}
+{"id": "line-02", "input": "SKU-8397 | Consulting hours | 2 x $89.00", "expected": {"sku": "SKU-8397", "description": "Consulting hours", "quantity": 2, "unit_price": 89.0, "total": 178.0}}
+{"id": "line-03", "input": "SKU-1552 | USB-C cable | 5 x $89.00", "expected": {"sku": "SKU-1552", "description": "USB-C cable", "quantity": 5, "unit_price": 89.0, "total": 445.0}}
+{"id": "line-04", "input": "SKU-2333 | Annual licence | 5 x $1,250.00", "expected": {"sku": "SKU-2333", "description": "Annual licence", "quantity": 5, "unit_price": 1250.0, "total": 6250.0}}
+{"id": "line-05", "input": "SKU-696 | Desk lamp | 1 x $0.85", "expected": {"sku": "SKU-696", "description": "Desk lamp", "quantity": 1, "unit_price": 0.85, "total": 0.85}}
+{"id": "line-06", "input": "SKU-7431 | Paper (A4, 5 reams) | 10 x $12.75", "expected": {"sku": "SKU-7431", "description": "Paper (A4, 5 reams)", "quantity": 10, "unit_price": 12.75, "total": 127.5}}
+{"id": "line-07", "input": "SKU-255 | Server rack | 12 x $89.00", "expected": {"sku": "SKU-255", "description": "Server rack", "quantity": 12, "unit_price": 89.0, "total": 1068.0}}
+{"id": "line-08", "input": "SKU-1044 | Onboarding session | 25 x $0.85", "expected": {"sku": "SKU-1044", "description": "Onboarding session", "quantity": 25, "unit_price": 0.85, "total": 21.25}}
+{"id": "line-09", "input": "SKU-3126 | Spare parts kit | 1 x $4.99", "expected": {"sku": "SKU-3126", "description": "Spare parts kit", "quantity": 1, "unit_price": 4.99, "total": 4.99}}
+{"id": "line-10", "input": "SKU-7611 | Monitor arm | 2 x $4.99", "expected": {"sku": "SKU-7611", "description": "Monitor arm", "quantity": 2, "unit_price": 4.99, "total": 9.98}}
+{"id": "line-11", "input": "SKU-9692 | Travel expenses | 3 x $18,500.00", "expected": {"sku": "SKU-9692", "description": "Travel expenses", "quantity": 3, "unit_price": 18500.0, "total": 55500.0}}
+{"id": "line-12", "input": "SKU-8515 | Coffee beans 1kg | 25 x $249.99", "expected": {"sku": "SKU-8515", "description": "Coffee beans 1kg", "quantity": 25, "unit_price": 249.99, "total": 6249.75}}
+{"id": "line-13", "input": "SKU-8198 | Laptop stand | 2 x $1,250.00", "expected": {"sku": "SKU-8198", "description": "Laptop stand", "quantity": 2, "unit_price": 1250.0, "total": 2500.0}}
+{"id": "line-14", "input": "SKU-7502 | Support plan - gold | 1 x $15.50", "expected": {"sku": "SKU-7502", "description": "Support plan - gold", "quantity": 1, "unit_price": 15.5, "total": 15.5}}

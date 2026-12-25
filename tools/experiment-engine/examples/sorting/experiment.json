@@ -1,0 +1,25 @@
+{
+  "name": "sorting-shootout",
+  "description": "Five sorting algorithms on random, sorted, reversed and duplicate-heavy lists. The engine should crown the built-in Timsort and show that insertion sort only wins on already-sorted input.",
+  "seed": 42,
+  "trials": 7,
+  "warmup": 1,
+  "timeout": 20,
+  "candidates": [
+    {"name": "builtin_sorted", "callable": "sorters:builtin_sorted"},
+    {"name": "merge_sort", "callable": "sorters:merge_sort"},
+    {"name": "quick_sort", "callable": "sorters:quick_sort"},
+    {"name": "heap_sort", "callable": "sorters:heap_sort"},
+    {"name": "insertion_sort", "callable": "sorters:insertion_sort"}
+  ],
+  "benchmark": {"generator": "sorters:make_cases", "generator_args": {"sizes": [50, 300, 1200]}, "compare": "exact"},
+  "metrics": ["correctness", "wall_time", "cpu_time", "peak_memory"],
+  "execution": {"mode": "process", "workers": 4},
+  "selection": {
+    "correctness_threshold": 1.0,
+    "mode": "lexicographic",
+    "objectives": [{"metric": "wall_time", "goal": "min"}, {"metric": "peak_memory", "goal": "min"}],
+    "alpha": 0.05
+  },
+  "tournament": {"enabled": false, "rounds": 3, "keep": 0.5}
+}

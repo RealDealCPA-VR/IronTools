@@ -1,0 +1,19 @@
+{
+  "name": "invoice-line-parser-shootout",
+  "description": "Three parsers for vendor invoice lines. parse_buggy mishandles thousands separators and must be excluded by the correctness gate before speed is even considered.",
+  "seed": 7,
+  "trials": 15,
+  "warmup": 2,
+  "timeout": 5,
+  "candidates": [
+    {"name": "regex", "callable": "parsers:parse_regex"},
+    {"name": "split", "callable": "parsers:parse_split"},
+    {"name": "buggy", "callable": "parsers:parse_buggy"}
+  ],
+  "benchmark": {"cases_file": "cases.jsonl", "compare": {"mode": "float", "tolerance": 0.005}},
+  "metrics": ["correctness", "wall_time", "output_size",
+              {"name": "description_chars", "function": "metrics:description_chars", "goal": "max"}],
+  "execution": {"mode": "process", "workers": 3},
+  "selection": {"correctness_threshold": 1.0, "mode": "weighted",
+                "objectives": [{"metric": "wall_time", "goal": "min", "weight": 1.0}]}
+}

@@ -1,0 +1,19 @@
+{
+  "name": "word-frequency-external",
+  "description": "In-process Python functions versus the same algorithm as an external command (stdin and file input). Commands are launched with the current interpreter via the {python} placeholder, so this works on Windows, macOS and Linux. Process start-up dominates, so the in-process candidates should win.",
+  "seed": 3,
+  "trials": 5,
+  "warmup": 1,
+  "timeout": 30,
+  "candidates": [
+    {"name": "counter_inproc", "callable": "wordfreq:count_counter"},
+    {"name": "dict_inproc", "callable": "wordfreq:count_dict"},
+    {"name": "cli_stdin", "command": ["{python}", "{candidate_dir}/count_words.py"], "input": "stdin", "parse": "json"},
+    {"name": "cli_file", "command": ["{python}", "{candidate_dir}/count_words.py", "--file", "{input_file}"], "input": "file", "parse": "json"}
+  ],
+  "benchmark": {"generator": "wordfreq:make_cases", "generator_args": {"n": 6}, "compare": "json"},
+  "metrics": ["correctness", "wall_time", "cpu_time", "peak_memory", "output_size"],
+  "execution": {"mode": "process", "workers": 4},
+  "selection": {"correctness_threshold": 1.0, "mode": "lexicographic",
+                "objectives": [{"metric": "wall_time", "goal": "min"}, {"metric": "cpu_time", "goal": "min"}]}
+}
