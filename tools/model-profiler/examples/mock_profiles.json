@@ -1,0 +1,15 @@
+{
+  "careful-2b": {
+    "skills": {"support": 0.9, "math": 0.4, "code": 0.2},
+    "default_skill": 0.6,
+    "base_latency_ms": 80,
+    "ms_per_token": 3
+  },
+  "flaky-7b": {
+    "skills": {"support": 0.8},
+    "default_skill": 0.75,
+    "base_latency_ms": 300,
+    "ms_per_token": 10,
+    "failure_rate": 0.2
+  }
+}

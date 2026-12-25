@@ -1,0 +1,8 @@
+{
+  "default": {"per_hour": 0.12},
+  "models": {
+    "mock:sage-14b": {"per_hour": 0.45},
+    "mock:atlas-8b": {"per_hour": 0.25},
+    "mock:swift-3b": {"per_hour": 0.08}
+  }
+}

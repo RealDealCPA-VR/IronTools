@@ -105,35 +105,35 @@ irontools-model-profiler compare  RUN_DIR MODEL_A MODEL_B [--category C] [--json
 ## Phases
 
 ### Phase 1 — core model
-- [ ] `Item` / `Suite` dataclasses, JSONL load/save
-- [ ] `GenerationResult`, `Provider` protocol, `ProviderError`
-- [ ] model-spec parsing and provider factory
-- [ ] scorer registry with exact, normalized exact, regex, numeric tolerance, JSON schema-lite + field match, contains-all/any, constraints, code-exec, custom (`module:function`)
+- [x] `Item` / `Suite` dataclasses, JSONL load/save
+- [x] `GenerationResult`, `Provider` protocol, `ProviderError`
+- [x] model-spec parsing and provider factory
+- [x] scorer registry with exact, normalized exact, regex, numeric tolerance, JSON schema-lite + field match, contains-all/any, constraints, code-exec, custom (`module:function`)
 
 ### Phase 2 — engines
-- [ ] Ollama provider (`/api/tags`, `/api/chat`, `/api/generate`, streaming off) via urllib with timeouts
-- [ ] OpenAI-compatible provider (`/v1/models`, `/v1/chat/completions`) with optional bearer token
-- [ ] deterministic mock provider with per-category skill profiles, simulated latency and failure injection
-- [ ] eight built-in suites (≥ 15 items each, seeded generators where possible) with references that pass and corruptions that fail
-- [ ] sandboxed code execution (subprocess, `-I`, temp dir, timeout)
-- [ ] runner: thread-pool concurrency, retries with backoff, per-call timeout, warmup, item limit
-- [ ] result store: JSONL + SQLite, resume of interrupted runs
-- [ ] stats: percentile, bootstrap CI, paired bootstrap, exact sign test
-- [ ] metrics: accuracy + CI, mean score, latency p50/p95, tokens/sec, failure rate, cost model
-- [ ] routing: Pareto front (quality vs latency), weighted scalarisation, min-accuracy gate, default model
+- [x] Ollama provider (`/api/tags`, `/api/chat`, `/api/generate`, streaming off) via urllib with timeouts
+- [x] OpenAI-compatible provider (`/v1/models`, `/v1/chat/completions`) with optional bearer token
+- [x] deterministic mock provider with per-category skill profiles, simulated latency and failure injection
+- [x] eight built-in suites (≥ 15 items each, seeded generators where possible) with references that pass and corruptions that fail
+- [x] sandboxed code execution (subprocess, `-I`, temp dir, timeout)
+- [x] runner: thread-pool concurrency, retries with backoff, per-call timeout, warmup, item limit
+- [x] result store: JSONL + SQLite, resume of interrupted runs
+- [x] stats: percentile, bootstrap CI, paired bootstrap, exact sign test
+- [x] metrics: accuracy + CI, mean score, latency p50/p95, tokens/sec, failure rate, cost model
+- [x] routing: Pareto front (quality vs latency), weighted scalarisation, min-accuracy gate, default model
 
 ### Phase 3 — CLI and outputs
-- [ ] `models`, `suites`, `run`, `report`, `route`, `compare` subcommands with `--json`
-- [ ] Markdown report
-- [ ] self-contained HTML report with inline SVG bar charts
-- [ ] routing export: JSON and standalone Python `route(category)` helper module
+- [x] `models`, `suites`, `run`, `report`, `route`, `compare` subcommands with `--json`
+- [x] Markdown report
+- [x] self-contained HTML report with inline SVG bar charts
+- [x] routing export: JSON and standalone Python `route(category)` helper module
 
 ### Phase 4 — tests, examples, docs
-- [ ] unit tests for scorers, suites (reference passes / corruption fails), stats, metrics, routing, store, runner
-- [ ] HTTP client tests against a localhost fake Ollama/OpenAI server
-- [ ] end-to-end CLI tests via `python -m model_profiler`
-- [ ] examples: custom suite JSONL, mock profiles, cost model, demo script
-- [ ] README with quickstart, CLI reference, Python API, architecture
+- [x] unit tests for scorers, suites (reference passes / corruption fails), stats, metrics, routing, store, runner
+- [x] HTTP client tests against a localhost fake Ollama/OpenAI server
+- [x] end-to-end CLI tests via `python -m model_profiler`
+- [x] examples: custom suite JSONL, mock profiles, cost model, demo script
+- [x] README with quickstart, CLI reference, Python API, architecture
 
 ## Test strategy
 
