@@ -718,3 +718,110 @@ def test_json_flag_backwards_compatible_and_cp1252_safe(workdir):
         format_cycles([], "invalid-fmt")
     with pytest.raises(ValueError):
         format_dead([], "invalid-fmt")
+
+
+# ========================================================================================
+# 5. Adversarial regression tests (generics, closures, gitignore char classes, XML ctrl)
+# ========================================================================================
+
+def test_rust_generic_impl_and_trait_impl_preserve_type_and_bases():
+    src = """
+pub trait Repo<V> {
+    fn get(&self) -> V;
+}
+
+pub struct Store<T> {
+    items: Vec<T>,
+}
+
+impl<T> Store<T> {
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+}
+
+impl<T: Clone> Repo<String> for Store<T> {
+    fn get(&self) -> String {
+        String::new()
+    }
+}
+"""
+    fi = parse_rust(src, "src/store.rs")
+    by_qual = {s.qualname: s for s in fi.symbols if s.kind != "module"}
+    assert "Store.len" in by_qual and by_qual["Store.len"].parent == "Store"
+    assert "Store.get" in by_qual and by_qual["Store.get"].parent == "Store"
+    assert "T.len" not in by_qual and "T.get" not in by_qual
+    assert "Repo" in by_qual["Store"].bases
+
+
+def test_go_var_closure_and_anonymous_func_no_bogus_methods():
+    src = """package demo
+
+var handler = func(a int) func(b int) {
+    type innerLocal struct{}
+    return nil
+}
+
+func RealFunc() int {
+    return 1
+}
+"""
+    fi = parse_go(src, "demo.go")
+    by_qual = {s.qualname: s for s in fi.symbols if s.kind != "module"}
+    assert "handler" in by_qual and by_qual["handler"].kind == "variable"
+    assert "RealFunc" in by_qual and by_qual["RealFunc"].kind == "function"
+    assert "int.func" not in by_qual
+    assert "innerLocal" not in by_qual
+
+
+def test_gitignore_char_class_no_slash_malformed_range_and_backslash_parity(tmp_path: Path):
+    from code_indexer.gitignore import parse_line
+
+    r_neg = parse_line("foo[!a]bar")
+    assert r_neg is not None
+    assert r_neg.matches("foobbar", False) is True
+    assert r_neg.matches("fooabar", False) is False
+    assert r_neg.matches("foo/bar", False) is False  # MUST NOT cross '/'
+
+    r_rng = parse_line("foo[.-0]bar")
+    assert r_rng is not None
+    assert r_rng.matches("foo.bar", False) is True
+    assert r_rng.matches("foo/bar", False) is False  # ASCII 47 '/' excluded
+
+    # Malformed range [z-a] returns None cleanly (never crashes indexing!)
+    assert parse_line("[z-a]") is None
+
+    # Backslash parity before trailing '/'
+    r_even = parse_line(r"a\\/")
+    assert r_even is not None and r_even.dir_only is True
+    r_odd = parse_line(r"a\/")
+    assert r_odd is not None and r_odd.dir_only is False
+
+    repo = tmp_path / "malformed_gi"
+    repo.mkdir()
+    (repo / ".gitignore").write_text("[z-a]\nfoo[!a]bar\n", encoding="utf-8")
+    m = GitIgnoreMatcher(repo)
+    assert m.is_ignored("foo/bar", is_dir=False) is False
+    assert m.is_ignored("foobbar", is_dir=False) is True
+
+
+def test_formats_junit_strips_control_chars_and_md_escapes_backticks_and_angles():
+    dead_item = [{
+        "repo": "r\x07\x1b[31m",
+        "path": "a\x00b.py",
+        "module": "m",
+        "line": 1,
+        "end_line": 2,
+        "display": "fn`<T>`",
+        "qualname": "fn`<T>`",
+        "kind": "function",
+        "location": "r:a.py:1",
+    }]
+    xml_out = format_dead(dead_item, "junit")
+    ET.fromstring(xml_out)  # valid XML 1.0 even with control chars!
+    assert "\x07" not in xml_out and "\x1b" not in xml_out
+
+    md_out = format_dead(dead_item, "md")
+    gh_out = format_dead(dead_item, "github-summary")
+    assert "&lt;T&gt;" in md_out and "&lt;T&gt;" in gh_out
+    assert "``" not in md_out and "``" not in gh_out

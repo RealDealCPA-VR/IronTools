@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html as _html
 import json
 import os
+import re
 import socket
 import ssl
 import struct
@@ -150,8 +152,10 @@ _CDP_ROLE_MAP: dict[str, str] = {
 
 _HIDDEN_IGNORED_REASONS = frozenset({
     "hidden", "ariahidden", "ariahiddenroot", "notrendered", "inert",
-    "displaynone", "visibilityhidden", "uninteresting",
+    "displaynone", "visibilityhidden",
 })
+
+_TAG_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9:-]*$")
 
 
 class _CDPMethodError(CaptureError):
@@ -185,6 +189,8 @@ def parse_cdp_url(url: str, target: str | None = None) -> CDPEndpoint:
     raw = url.strip()
     if not raw:
         raise CaptureError("empty CDP URL")
+    if any(c in raw for c in ("\r", "\n", "\x00")):
+        raise CaptureError("CDP URL contains illegal CR/LF or NUL characters")
     parsed = urllib.parse.urlparse(raw)
     scheme = parsed.scheme.lower()
     if scheme not in ("cdp", "ws", "wss", "http", "https"):
@@ -312,6 +318,19 @@ def _compute_accept_key(sec_key: str) -> str:
     return base64.b64encode(digest).decode("ascii")
 
 
+def _truncate_utf8(text: str, max_bytes: int = 123) -> bytes:
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return encoded
+    out = bytearray()
+    for ch in text:
+        ch_b = ch.encode("utf-8")
+        if len(out) + len(ch_b) > max_bytes:
+            break
+        out.extend(ch_b)
+    return bytes(out)
+
+
 class WebSocketClient:
     """Minimal, RFC 6455-compliant WebSocket client using only the Python standard library."""
 
@@ -331,6 +350,8 @@ class WebSocketClient:
         self.close()
 
     def connect(self) -> None:
+        if any(c in self.ws_url for c in ("\r", "\n", "\x00")):
+            raise CaptureError("WebSocket URL contains illegal CR/LF characters")
         parsed = urllib.parse.urlparse(self.ws_url)
         scheme = parsed.scheme.lower()
         if scheme not in ("ws", "wss"):
@@ -338,10 +359,15 @@ class WebSocketClient:
         host = parsed.hostname
         if not host:
             raise CaptureError(f"WebSocket URL missing host: {self.ws_url!r}")
-        port = parsed.port or (443 if scheme == "wss" else 80)
+        try:
+            port = parsed.port or (443 if scheme == "wss" else 80)
+        except ValueError as exc:
+            raise CaptureError(f"invalid port in WebSocket URL {self.ws_url!r}: {exc}") from exc
         resource = parsed.path or "/"
         if parsed.query:
             resource += f"?{parsed.query}"
+        if any(c in host for c in ("\r", "\n", " ", "\t")) or any(c in resource for c in ("\r", "\n", " ", "\t")):
+            raise CaptureError("WebSocket URL contains illegal CR/LF or whitespace characters")
 
         raw_sock: socket.socket | None = None
         try:
@@ -431,16 +457,23 @@ class WebSocketClient:
             raise CaptureError("WebSocket is closed")
         return self._sock
 
-    def _recv_exact(self, n: int) -> bytes:
+    def _recv_exact(self, n: int, *, deadline: float | None = None) -> bytes:
         if n == 0:
             return b""
         sock = self._require_sock()
         try:
             while len(self._buf) < n:
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise CaptureError("WebSocket timed out while reading")
+                    sock.settimeout(remaining)
                 chunk = sock.recv(max(4096, n - len(self._buf)))
                 if not chunk:
                     raise CaptureError("WebSocket connection closed unexpectedly")
                 self._buf.extend(chunk)
+        except CaptureError:
+            raise
         except (TimeoutError, socket.timeout) as exc:
             raise CaptureError(f"WebSocket timed out while reading: {exc}") from exc
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError) as exc:
@@ -472,26 +505,29 @@ class WebSocketClient:
         except OSError as exc:
             raise CaptureError(f"WebSocket send error: {exc}") from exc
 
-    def _recv_frame(self) -> tuple[bool, int, bytes]:
-        b0, b1 = self._recv_exact(2)
+    def _recv_frame(self, *, deadline: float | None = None) -> tuple[bool, int, bytes]:
+        b0, b1 = self._recv_exact(2, deadline=deadline)
         if b0 & 0x70:
+            self._force_close()
             raise CaptureError("WebSocket frame contains unsupported RSV bits")
         fin = bool(b0 & 0x80)
         opcode = b0 & 0x0F
         masked = bool(b1 & 0x80)
+        if masked:
+            self._force_close()
+            raise CaptureError("WebSocket protocol error: server sent a masked frame")
         length = b1 & 0x7F
         if length == 126:
-            (length,) = struct.unpack("!H", self._recv_exact(2))
+            (length,) = struct.unpack("!H", self._recv_exact(2, deadline=deadline))
         elif length == 127:
-            (length,) = struct.unpack("!Q", self._recv_exact(8))
+            (length,) = struct.unpack("!Q", self._recv_exact(8, deadline=deadline))
         if opcode >= 0x8 and (not fin or length > 125):
+            self._force_close()
             raise CaptureError("invalid WebSocket control frame")
         if length > _MAX_FRAME_BYTES:
+            self._force_close()
             raise CaptureError(f"WebSocket frame too large ({length} bytes)")
-        mask_key = self._recv_exact(4) if masked else b""
-        payload = self._recv_exact(length)
-        if masked:
-            payload = _mask_bytes(payload, mask_key)
+        payload = self._recv_exact(length, deadline=deadline)
         return fin, opcode, payload
 
     def send_text(self, text: str) -> None:
@@ -503,51 +539,67 @@ class WebSocketClient:
     def recv_text(self, *, deadline: float | None = None) -> str:
         """Receive one complete UTF-8 text message (handling fragmentation & ping/pong/close)."""
         fragments: list[bytes] = []
+        total_bytes = 0
         in_fragment = False
         sock = self._require_sock()
 
-        while True:
-            if deadline is not None:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    raise CaptureError("WebSocket timed out waiting for message")
-                sock.settimeout(remaining)
+        try:
+            while True:
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise CaptureError("WebSocket timed out waiting for message")
+                    sock.settimeout(remaining)
 
-            fin, opcode, payload = self._recv_frame()
+                fin, opcode, payload = self._recv_frame(deadline=deadline)
 
-            if opcode == _OP_PING:
-                self._send_frame(_OP_PONG, payload[:125], fin=True)
-                continue
-            if opcode == _OP_PONG:
-                continue
-            if opcode == _OP_CLOSE:
-                if not self._close_sent:
-                    self._close_sent = True
-                    try:
-                        self._send_frame(_OP_CLOSE, payload[:2] if len(payload) >= 2 else struct.pack("!H", 1000))
-                    except CaptureError:
-                        pass
-                self._force_close()
-                code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1000
-                raise CaptureError(f"WebSocket closed by peer (code {code})")
+                if opcode == _OP_PING:
+                    self._send_frame(_OP_PONG, payload[:125], fin=True)
+                    continue
+                if opcode == _OP_PONG:
+                    continue
+                if opcode == _OP_CLOSE:
+                    if not self._close_sent:
+                        self._close_sent = True
+                        try:
+                            self._send_frame(_OP_CLOSE, payload[:2] if len(payload) >= 2 else struct.pack("!H", 1000))
+                        except CaptureError:
+                            pass
+                    self._force_close()
+                    code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1000
+                    raise CaptureError(f"WebSocket closed by peer (code {code})")
 
-            if opcode == _OP_TEXT:
-                if in_fragment:
-                    raise CaptureError("received new text frame while fragmented message was incomplete")
-                fragments.append(payload)
-                if fin:
-                    break
-                in_fragment = True
-            elif opcode == _OP_CONT:
-                if not in_fragment:
-                    raise CaptureError("unexpected WebSocket continuation frame")
-                fragments.append(payload)
-                if fin:
-                    break
-            elif opcode == _OP_BIN:
-                raise CaptureError("unexpected binary WebSocket frame from CDP endpoint")
-            else:
-                raise CaptureError(f"unsupported WebSocket opcode {opcode:#x}")
+                if opcode == _OP_TEXT:
+                    if in_fragment:
+                        raise CaptureError("received new text frame while fragmented message was incomplete")
+                    total_bytes += len(payload)
+                    if total_bytes > _MAX_FRAME_BYTES:
+                        self._force_close()
+                        raise CaptureError(f"WebSocket message too large ({total_bytes} bytes)")
+                    fragments.append(payload)
+                    if fin:
+                        break
+                    in_fragment = True
+                elif opcode == _OP_CONT:
+                    if not in_fragment:
+                        raise CaptureError("unexpected WebSocket continuation frame")
+                    total_bytes += len(payload)
+                    if total_bytes > _MAX_FRAME_BYTES:
+                        self._force_close()
+                        raise CaptureError(f"WebSocket message too large ({total_bytes} bytes)")
+                    fragments.append(payload)
+                    if fin:
+                        break
+                elif opcode == _OP_BIN:
+                    raise CaptureError("unexpected binary WebSocket frame from CDP endpoint")
+                else:
+                    raise CaptureError(f"unsupported WebSocket opcode {opcode:#x}")
+        finally:
+            if deadline is not None and self._sock is not None and not self._closed:
+                try:
+                    self._sock.settimeout(self.timeout)
+                except OSError:
+                    pass
 
         try:
             return b"".join(fragments).decode("utf-8")
@@ -561,7 +613,7 @@ class WebSocketClient:
         try:
             if sock is not None and not self._close_sent:
                 self._close_sent = True
-                body = struct.pack("!H", code) + reason.encode("utf-8")[:123]
+                body = struct.pack("!H", code) + _truncate_utf8(reason, 123)
                 try:
                     self._send_frame(_OP_CLOSE, body, fin=True)
                 except CaptureError:
@@ -797,23 +849,46 @@ def parse_cdp_ax_tree(
         if bounds is None and "bounds" in props:
             bounds = Bounds.parse(props["bounds"])
 
+        # Determine before recursing whether this node is a transparent wrapper
+        is_transparent_wrapper = (
+            not is_root
+            and role in ("generic", "none")
+            and not name
+            and not automation_id
+            and not states
+            and value is None
+        )
+
+        # Reserve node budget pre-order for non-wrapper elements so deep trees respect max_nodes
+        reserved = False
+        if not is_transparent_wrapper:
+            if emitted >= max_nodes:
+                return []
+            emitted += 1
+            reserved = True
+
         # Collect children
         children: list[Element] = []
         for cid in raw_children:
+            if emitted >= max_nodes:
+                break
             children.extend(build(str(cid), depth + 1, is_root=False))
 
         # Prune redundant text nodes inside NAME_FROM_CONTENT controls (matches HTML adapter)
         if role in NAME_FROM_CONTENT and name and children:
+            before_n = len(children)
             children = [c for c in children if not (c.role == "text" and norm_space(c.name) == name)]
+            emitted -= before_n - len(children)
 
         # Flatten unlabelled generic/none wrappers
-        if not is_root and role in ("generic", "none") and not name and not automation_id and not states and value is None:
+        if is_transparent_wrapper:
             return children
 
         if role == "text" and not name and not children and not is_root:
+            if reserved:
+                emitted -= 1
             return []
 
-        emitted += 1
         actions = default_actions(role, states)
         return [Element(
             role="document" if is_root and role in ("generic", "none", "unknown") else role,
@@ -844,20 +919,29 @@ def parse_cdp_ax_tree(
 
 def _dom_node_to_html(node: dict[str, Any]) -> str:
     """Serialize a CDP ``DOM.Node`` tree into HTML so :func:`html_to_tree` can normalize it."""
-    ntype = int(node.get("nodeType", 1))
+    if not isinstance(node, dict):
+        return ""
+    raw_ntype = node.get("nodeType", 1)
+    try:
+        ntype = int(raw_ntype)
+    except (TypeError, ValueError):
+        return ""
     if ntype == 3:  # TEXT_NODE
-        return str(node.get("nodeValue") or "")
+        return _html.escape(str(node.get("nodeValue") or ""), quote=False)
     if ntype in (9, 11):  # DOCUMENT_NODE / DOCUMENT_FRAGMENT_NODE
         return "".join(_dom_node_to_html(c) for c in (node.get("children") or []) if isinstance(c, dict))
     if ntype != 1:  # ELEMENT_NODE
         return ""
-    tag = str(node.get("localName") or node.get("nodeName") or "div").lower()
+    raw_tag = str(node.get("localName") or node.get("nodeName") or "div").lower()
+    tag = raw_tag if _TAG_NAME_RE.match(raw_tag) else "div"
     raw_attrs = node.get("attributes") or []
     attr_parts: list[str] = []
     if isinstance(raw_attrs, list):
         for i in range(0, len(raw_attrs) - 1, 2):
             k = str(raw_attrs[i])
-            v = str(raw_attrs[i + 1]).replace("&", "&amp;").replace('"', "&quot;")
+            if not _TAG_NAME_RE.match(k):
+                continue
+            v = _html.escape(str(raw_attrs[i + 1]), quote=True)
             attr_parts.append(f'{k}="{v}"')
     open_tag = f"<{tag}" + (" " + " ".join(attr_parts) if attr_parts else "") + ">"
     if tag in ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"):

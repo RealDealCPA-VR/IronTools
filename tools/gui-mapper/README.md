@@ -6,7 +6,7 @@
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20deps-stdlib%20only-brightgreen)
-![tests](https://img.shields.io/badge/tests-257%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-261%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why

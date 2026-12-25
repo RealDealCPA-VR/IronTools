@@ -32,7 +32,9 @@ from gui_mapper import (
 from gui_mapper.adapters.cdp import (
     WebSocketClient,
     _compute_accept_key,
+    _dom_node_to_html,
     _mask_bytes,
+    _truncate_utf8,
     parse_cdp_url,
     select_target,
 )
@@ -661,3 +663,178 @@ def test_cdp_saved_dump_and_cli_integration(tmp_path: Path):
 
         cap_json = json.loads(cli("capture", "--platform", "cdp", "--url", srv.cdp_url, "--target", "login", "--json").stdout)
         assert cap_json["platform"] == "cdp"
+
+
+def test_cdp_uninteresting_ignored_wrapper_lifts_visible_children():
+    nodes = [
+        {"nodeId": "1", "ignored": False, "role": {"value": "RootWebArea"}, "name": {"value": "Page"}, "childIds": ["2"]},
+        {
+            "nodeId": "2",
+            "ignored": True,
+            "ignoredReasons": [{"name": "uninteresting", "value": {"type": "boolean", "value": True}}],
+            "role": {"value": "GenericContainer"},
+            "childIds": ["3", "4"],
+        },
+        {"nodeId": "3", "ignored": False, "role": {"value": "PushButton"}, "name": {"value": "Continue"}},
+        {"nodeId": "4", "ignored": False, "role": {"value": "TextField"}, "name": {"value": "Username"}},
+    ]
+    tree = parse_cdp_ax_tree({"nodes": nodes})
+    assert tree.root.find("button", "Continue") is not None
+    assert tree.root.find("textbox", "Username") is not None
+
+
+def test_cdp_max_nodes_strict_cap_on_deep_chain():
+    nodes = []
+    for i in range(15):
+        node: dict[str, Any] = {
+            "nodeId": str(i),
+            "ignored": False,
+            "role": {"value": "RootWebArea" if i == 0 else "Group"},
+            "name": {"value": f"Level {i}"},
+        }
+        if i < 14:
+            node["childIds"] = [str(i + 1)]
+        nodes.append(node)
+    tree = parse_cdp_ax_tree({"nodes": nodes}, max_nodes=3)
+    assert tree.count() == 3
+
+
+def test_cdp_dom_fallback_escapes_html_and_handles_bad_nodetype():
+    dom = {
+        "nodeType": 9,
+        "children": [{
+            "nodeType": 1,
+            "localName": "html",
+            "children": [{
+                "nodeType": 1,
+                "localName": "body",
+                "children": [
+                    {"nodeType": None, "localName": "div"},
+                    {"nodeType": "not-an-int", "localName": "div"},
+                    {
+                        "nodeType": 1,
+                        "localName": "p",
+                        "attributes": ["title", 'a <b "c"> & d'],
+                        "children": [{"nodeType": 3, "nodeValue": "Use <button>Injected</button> & more"}],
+                    },
+                ],
+            }],
+        }],
+    }
+    html_out = _dom_node_to_html(dom)
+    assert "&lt;button&gt;Injected&lt;/button&gt;" in html_out
+    assert "<button>" not in html_out
+    from gui_mapper.adapters.html import html_to_tree
+
+    tree = html_to_tree(html_out)
+    assert tree.root.find("button", "Injected") is None
+    assert "Use <button>Injected</button> & more" in tree.root.text()
+
+
+def test_cdp_ws_adversarial_slow_drip_masked_server_bad_port_crlf_frag_limit_utf8_close(monkeypatch):
+    import gui_mapper.adapters.cdp as cdp_mod
+
+    # 1. Bad port and CR/LF header injection rejected with CaptureError
+    with pytest.raises(CaptureError, match="port"):
+        WebSocketClient("ws://127.0.0.1:99999/devtools/page/1").connect()
+    with pytest.raises(CaptureError, match="CR/LF"):
+        WebSocketClient("ws://127.0.0.1:9222/foo\r\nX-Injected: 1").connect()
+
+    # 2. UTF-8 safe close reason truncation (never splits multi-byte chars mid-codepoint)
+    for ch in ("é", "🚀"):
+        trunc = _truncate_utf8(ch * 100, 123)
+        assert len(trunc) <= 123
+        trunc.decode("utf-8")  # must be valid UTF-8
+
+    # Helper one-shot raw WS server for protocol edge cases
+    def _one_shot_ws(handler):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        srv.listen(4)
+        srv.settimeout(3.0)
+
+        def run():
+            try:
+                conn, _ = srv.accept()
+                conn.settimeout(3.0)
+                try:
+                    buf = bytearray()
+                    while b"\r\n\r\n" not in buf:
+                        c = conn.recv(4096)
+                        if not c:
+                            return
+                        buf.extend(c)
+                    head = bytes(buf[: buf.index(b"\r\n\r\n")]).decode("iso-8859-1")
+                    hdrs = {}
+                    for ln in head.split("\r\n")[1:]:
+                        if ":" in ln:
+                            k, v = ln.split(":", 1)
+                            hdrs[k.strip().lower()] = v.strip()
+                    accept = _compute_accept_key(hdrs.get("sec-websocket-key", ""))
+                    conn.sendall(
+                        ("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                         f"Connection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").encode("ascii")
+                    )
+                    handler(conn)
+                finally:
+                    conn.close()
+            except OSError:
+                pass
+            finally:
+                srv.close()
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return port, t
+
+    # 3. Masked server frame MUST be rejected per RFC 6455 §5.1
+    def send_masked(conn: socket.socket):
+        mask = b"\x01\x02\x03\x04"
+        payload = _mask_bytes(b"hello", mask)
+        conn.sendall(struct.pack("!BB", 0x81, 0x80 | len(payload)) + mask + payload)
+
+    port, t = _one_shot_ws(send_masked)
+    try:
+        with WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=2.0) as ws:
+            with pytest.raises(CaptureError, match="masked"):
+                ws.recv_text()
+    finally:
+        t.join(timeout=3.0)
+
+    # 4. Slow-drip server respects overall deadline across multiple recv() calls
+    def send_slow_drip(conn: socket.socket):
+        frame = _ws_pack_server_frame(0x1, b"x" * 30, fin=True)
+        for b in frame:
+            try:
+                conn.sendall(bytes([b]))
+            except OSError:
+                return
+            time.sleep(0.08)
+
+    port, t = _one_shot_ws(send_slow_drip)
+    try:
+        with WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=5.0) as ws:
+            t0 = time.monotonic()
+            with pytest.raises(CaptureError, match="timed out"):
+                ws.recv_text(deadline=t0 + 0.25)
+            elapsed = time.monotonic() - t0
+            assert elapsed < 1.0
+            assert ws._sock is not None and ws._sock.gettimeout() == 5.0
+    finally:
+        t.join(timeout=3.0)
+
+    # 5. Cumulative fragmented message exceeding _MAX_FRAME_BYTES is rejected
+    def send_big_fragments(conn: socket.socket):
+        conn.sendall(_ws_pack_server_frame(0x1, b"a" * 30, fin=False))
+        conn.sendall(_ws_pack_server_frame(0x0, b"b" * 30, fin=True))
+
+    monkeypatch.setattr(cdp_mod, "_MAX_FRAME_BYTES", 50)
+    port, t = _one_shot_ws(send_big_fragments)
+    try:
+        with WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=2.0) as ws:
+            with pytest.raises(CaptureError, match="too large"):
+                ws.recv_text()
+    finally:
+        t.join(timeout=3.0)

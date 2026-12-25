@@ -569,6 +569,11 @@ class _BaseParser:
 # Go Parser
 # ========================================================================================
 
+_GO_KEYWORDS = frozenset(
+    "break case chan const continue default defer else fallthrough for func go goto if import "
+    "interface map package range return select struct switch type var".split()
+)
+
 _GO_CALL_EXCLUDE = frozenset(
     "if for switch select return func type case default go defer range var const struct interface map chan "
     "package import make new len cap append copy delete close panic recover print println complex real imag "
@@ -933,8 +938,18 @@ class _GoParser(_BaseParser):
                 recv_type = id_toks[0].value
             j = r_end + 1
 
-        if not self.is_id(j):
-            return j
+        if not self.is_id(j) or self.toks[j].value in _GO_KEYWORDS:
+            # Anonymous function literal (e.g. `func(a int) func(b int) { ... }`): skip its body
+            skip = j
+            while skip < self.n and not self.is_(skip, "{") and not self.is_(skip, ";"):
+                if self.toks[skip].value in "([":
+                    if skip in self.match:
+                        skip = self.match[skip] + 1
+                        continue
+                skip += 1
+            if self.is_(skip, "{") and skip in self.match:
+                return self.match[skip] + 1
+            return max(j, i + 1)
         name_tok = self.toks[j]
         name = name_tok.value
         k = _skip_square_generics(self.toks, self.match, j + 1)
@@ -1059,7 +1074,25 @@ class _GoParser(_BaseParser):
             )
             if exported:
                 self.exports[tk.value] = tk.value
-            return j + 1
+            # Advance past initializer expression / balanced blocks to the end of the var/const statement
+            k = j + 1
+            cur_line = tk.line
+            while k < self.n:
+                if self.is_(k, ";"):
+                    return k + 1
+                if self.toks[k].value in "([{" and k in self.match:
+                    end_b = self.match[k]
+                    cur_line = self.toks[end_b].line
+                    k = end_b + 1
+                    continue
+                if self.toks[k].line > cur_line:
+                    # Stay in statement only if previous token clearly continues onto next line
+                    prev_v = self.toks[k - 1].value if k > 0 else ""
+                    if prev_v not in ("=", ",", "+", "-", "*", "/", "&&", "||"):
+                        break
+                    cur_line = self.toks[k].line
+                k += 1
+            return k
         return j
 
 
@@ -1246,6 +1279,24 @@ class _RustParser(_BaseParser):
                 continue
             k += 1
         return types
+
+    def _rust_top_type_name(self, start: int, end: int) -> str | None:
+        """Extract the primary type/trait identifier in ``start..end``, ignoring ``<...>`` generics."""
+        names: list[str] = []
+        x = start
+        while x < end:
+            v = self.toks[x].value
+            if v == "<":
+                nx = _skip_angle_generics(self.toks, x, end)
+                x = nx if nx > x else x + 1
+                continue
+            if v in "([{" and x in self.match:
+                x = self.match[x] + 1
+                continue
+            if self.toks[x].kind == "id" and v not in ("dyn", "mut", "const", "unsafe", "for", "where"):
+                names.append(v)
+            x += 1
+        return names[-1] if names else None
 
     def _parse_items(
         self,
@@ -1499,7 +1550,8 @@ class _RustParser(_BaseParser):
                 hdr_start = k
                 while k < end and not self.is_(k, "{") and not self.is_(k, "where"):
                     if self.toks[k].value == "<":
-                        k = _skip_angle_generics(self.toks, k, end)
+                        nk = _skip_angle_generics(self.toks, k, end)
+                        k = nk if nk > k else k + 1
                     else:
                         k += 1
                 hdr_end = k
@@ -1507,23 +1559,25 @@ class _RustParser(_BaseParser):
                     k += 1
                 if k < end and self.is_(k, "{") and k in self.match:
                     close = self.match[k]
-                    # Check for `Trait for Type`
+                    # Check for top-level `Trait for Type` (skipping `<...>` generics and HRTB `for<'a>`)
                     for_pos = None
-                    for h in range(hdr_start, hdr_end):
-                        if self.is_(h, "for", "id"):
+                    h = hdr_start
+                    while h < hdr_end:
+                        if self.toks[h].value == "<":
+                            nh = _skip_angle_generics(self.toks, h, hdr_end)
+                            h = nh if nh > h else h + 1
+                            continue
+                        if self.is_(h, "for", "id") and not (h + 1 < hdr_end and self.is_(h + 1, "<")):
                             for_pos = h
                             break
+                        h += 1
                     trait_name: str | None = None
                     target_name: str | None = None
                     if for_pos is not None:
-                        t_ids = [self.toks[x].value for x in range(hdr_start, for_pos) if self.toks[x].kind == "id"]
-                        # Take last path segment of trait (or joined path)
-                        trait_name = t_ids[-1] if t_ids else None
-                        y_ids = [self.toks[x].value for x in range(for_pos + 1, hdr_end) if self.toks[x].kind == "id"]
-                        target_name = y_ids[-1] if y_ids else None
+                        trait_name = self._rust_top_type_name(hdr_start, for_pos)
+                        target_name = self._rust_top_type_name(for_pos + 1, hdr_end)
                     else:
-                        y_ids = [self.toks[x].value for x in range(hdr_start, hdr_end) if self.toks[x].kind == "id"]
-                        target_name = y_ids[-1] if y_ids else None
+                        target_name = self._rust_top_type_name(hdr_start, hdr_end)
                     target_qual = self._qual(prefix, target_name) if target_name else prefix
                     if trait_name and target_qual:
                         self.refs.append(Ref(name=trait_name, kind="inherit", line=tk.line, col=tk.col, scope=target_qual))

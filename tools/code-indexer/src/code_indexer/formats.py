@@ -6,6 +6,7 @@ and ``github-summary`` (GitHub Actions Job Summary Markdown).
 from __future__ import annotations
 
 import json
+import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
@@ -14,10 +15,23 @@ SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_VERSION = "2.1.0"
 TOOL_NAME = "irontools-code-indexer"
 TOOL_URI = "https://github.com/RealDealCPA-VR/IronTools"
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
+def _xml_safe(text: Any) -> str:
+    return _XML_ILLEGAL_RE.sub("", str(text))
 
 
 def _md_cell(text: str) -> str:
-    return str(text).replace("|", "\\|").replace("\r", "").replace("\n", " ")
+    return (
+        str(text)
+        .replace("|", "\\|")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("`", "'")
+        .replace("\r", "")
+        .replace("\n", " ")
+    )
 
 
 def _sarif_envelope(version: str, rules: list[dict[str, Any]], results: list[dict[str, Any]]) -> str:
@@ -168,9 +182,9 @@ def format_cycles(data: list[dict[str, Any]], fmt: str = "text", *, version: str
                 chain = " -> ".join(c.get("path") or [])
                 repos = ", ".join(sorted({m["repo"] for m in c["modules"]}))
                 tc = ET.SubElement(suite, "testcase", classname="code_indexer.cycles", name=f"cycle_{i}")
-                fail = ET.SubElement(tc, "failure", type="ImportCycle", message=f"Import cycle: {chain}")
+                fail = ET.SubElement(tc, "failure", type="ImportCycle", message=_xml_safe(f"Import cycle: {chain}"))
                 files = "\n".join(f"  - {m['repo']}:{m['path']} ({m['module']})" for m in c["modules"])
-                fail.text = f"Repos: {repos}\nPath: {chain}\nModules:\n{files}"
+                fail.text = _xml_safe(f"Repos: {repos}\nPath: {chain}\nModules:\n{files}")
         return _xml_str(root)
 
     raise ValueError(f"unknown format {fmt!r} (expected one of {', '.join(REPORT_FORMATS)})")
@@ -284,16 +298,16 @@ def format_dead(data: list[dict[str, Any]], fmt: str = "text", *, version: str =
                 tc = ET.SubElement(
                     suite,
                     "testcase",
-                    classname=f"{s['repo']}.{s['module']}",
-                    name=f"{s['display']} ({s['path']}:{s['line']})",
+                    classname=_xml_safe(f"{s['repo']}.{s['module']}"),
+                    name=_xml_safe(f"{s['display']} ({s['path']}:{s['line']})"),
                 )
                 fail = ET.SubElement(
                     tc,
                     "failure",
                     type="DeadCode",
-                    message=f"Unreferenced {s['kind']} '{s['display']}' at {s['location']}",
+                    message=_xml_safe(f"Unreferenced {s['kind']} '{s['display']}' at {s['location']}"),
                 )
-                fail.text = f"Symbol: {s['display']}\nKind: {s['kind']}\nLocation: {s['location']}"
+                fail.text = _xml_safe(f"Symbol: {s['display']}\nKind: {s['kind']}\nLocation: {s['location']}")
         return _xml_str(root)
 
     raise ValueError(f"unknown format {fmt!r} (expected one of {', '.join(REPORT_FORMATS)})")

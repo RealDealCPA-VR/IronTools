@@ -74,7 +74,8 @@ def translate_glob(pattern: str) -> str:
             if neg:
                 body = body[1:]
             body = body.replace("\\", "\\\\")
-            out.append(f"[{'^' if neg else ''}{body}]")
+            # Character classes in gitignore must never match '/'
+            out.append(f"(?!/)[{'^' if neg else ''}{body}]")
             i = j + 1
             continue
         out.append(re.escape(c))
@@ -120,9 +121,12 @@ def parse_line(line: str, base: str = "", source: str = "") -> IgnoreRule | None
     elif line.startswith("\\!") or line.startswith("\\#"):
         line = line[1:]
     dir_only = False
-    if line.endswith("/") and not line.endswith("\\/"):
-        dir_only = True
-        line = line.rstrip("/")
+    if line.endswith("/"):
+        prefix = line[:-1]
+        bs = len(prefix) - len(prefix.rstrip("\\"))
+        if bs % 2 == 0:
+            dir_only = True
+            line = prefix.rstrip("/")
     if not line:
         return None
     anchored = "/" in line
@@ -131,7 +135,10 @@ def parse_line(line: str, base: str = "", source: str = "") -> IgnoreRule | None
     if not line:
         return None
     body = translate_glob(line)
-    regex = re.compile(("^" if anchored else "^(?:.*/)?") + body + "$", re.DOTALL)
+    try:
+        regex = re.compile(("^" if anchored else "^(?:.*/)?") + body + "$", re.DOTALL)
+    except re.error:
+        return None
     return IgnoreRule(
         pattern=("!" if negated else "") + ("/" if anchored else "") + line + ("/" if dir_only else ""),
         regex=regex,

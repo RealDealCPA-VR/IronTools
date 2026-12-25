@@ -427,7 +427,7 @@ def create_clone(
     return meta
 
 
-def _copy_tree_exact(src: Path, dst: Path, link_mode: str = "auto") -> str:
+def _copy_tree_exact(src: Path, dst: Path, link_mode: str = "auto") -> tuple[str, int]:
     counts: dict[str, int] = {"reflink": 0, "clonefile": 0, "copy": 0}
 
     def copy_fn(s: str, d: str) -> None:
@@ -435,7 +435,7 @@ def _copy_tree_exact(src: Path, dst: Path, link_mode: str = "auto") -> str:
         counts[used] = counts.get(used, 0) + 1
 
     shutil.copytree(src, dst, symlinks=True, copy_function=copy_fn)
-    return _dominant_strategy(counts)
+    return _dominant_strategy(counts), counts["reflink"] + counts["clonefile"]
 
 
 def fork_clone(
@@ -465,7 +465,7 @@ def fork_clone(
         cid = new_id(base_name)
         cdir = ws.clone_dir(cid)
         try:
-            used_strat = _copy_tree_exact(parent_tree, cdir / "tree")
+            used_strat, reflinked_count = _copy_tree_exact(parent_tree, cdir / "tree")
             pcp = ws.checkpoints_dir(parent.id)
             if pcp.is_dir():
                 shutil.copytree(pcp, cdir / "checkpoints")
@@ -490,7 +490,7 @@ def fork_clone(
                 file_count=len(entries),
                 bytes=tree_bytes(entries),
                 copied_files=len(entries),
-                reflinked_files=len(entries) if used_strat in ("reflink", "clonefile") else 0,
+                reflinked_files=reflinked_count,
             )
             _store_baseline(ws, cid, cdir / "tree", entries, f"fork point of {parent.id}", cp_id="fork-point")
             if parent.venv:

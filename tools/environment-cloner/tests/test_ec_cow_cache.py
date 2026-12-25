@@ -350,3 +350,32 @@ def test_cli_link_mode_and_no_pip_cache(project: Path, tmp_path: Path):
     assert all("clone_strategy" in r for r in rows)
     insp = _run_cli(ws, "inspect", "m-auto").stdout
     assert "strategy auto (" in insp
+
+    # du text output includes (pip cache) when pip-cache is non-empty
+    (ws / "pip-cache" / "cached.whl").write_bytes(b"x" * 2048)
+    du_out = _run_cli(ws, "du").stdout
+    assert "(pip cache)" in du_out
+
+
+def test_fork_clone_partial_reflink_count_is_exact(project: Path, workspace: Workspace, monkeypatch):
+    parent = create_clone(project, workspace, name="parent", link_mode="copy")
+    assert parent.file_count == 8
+
+    n_calls = 0
+
+    def partial_ioctl(dst_fd: int, req: int, src_fd: int) -> int:
+        nonlocal n_calls
+        n_calls += 1
+        if n_calls <= 3:
+            os.lseek(src_fd, 0, os.SEEK_SET)
+            os.write(dst_fd, os.read(src_fd, 1024 * 1024))
+            return 0
+        raise OSError(errno.EXDEV, "cross-device")
+
+    monkeypatch.setattr(clone_mod.sys, "platform", "linux")
+    monkeypatch.setattr(clone_mod, "fcntl", SimpleNamespace(ioctl=partial_ioctl))
+
+    forked = fork_clone(workspace, parent.id, n=1)[0]
+    assert forked.clone_strategy == "reflink"
+    assert forked.reflinked_files == 3
+    assert forked.copied_files == parent.file_count

@@ -289,7 +289,10 @@ def cmd_gc(args: argparse.Namespace) -> int:
 def cmd_du(args: argparse.Namespace) -> int:
     du = disk_usage(_ws(args))
     lines = [f"{_fmt_bytes(c['bytes']):>10}  {c['id']}" for c in du["clones"]]
-    lines += [f"{_fmt_bytes(du['store_bytes']):>10}  (object store)", f"{_fmt_bytes(du['total_bytes']):>10}  total in {du['workspace']}"]
+    lines.append(f"{_fmt_bytes(du['store_bytes']):>10}  (object store)")
+    if du.get("pip_cache_bytes", 0) > 0:
+        lines.append(f"{_fmt_bytes(du['pip_cache_bytes']):>10}  (pip cache)")
+    lines.append(f"{_fmt_bytes(du['total_bytes']):>10}  total in {du['workspace']}")
     _out(args, du, "\n".join(lines))
     return 0
 
