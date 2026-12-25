@@ -156,6 +156,21 @@ class _ClientProxy:
             return overrides[name]
         return getattr(object.__getattribute__(self, "_target"), name)
 
+    def __enter__(self) -> Any:
+        target = object.__getattribute__(self, "_target")
+        enter = getattr(target, "__enter__", None)
+        if callable(enter):
+            entered = enter()
+            return self if entered is target else entered
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any:
+        target = object.__getattribute__(self, "_target")
+        exit_fn = getattr(target, "__exit__", None)
+        if callable(exit_fn):
+            return exit_fn(exc_type, exc, tb)
+        return False
+
     def __repr__(self) -> str:
         return f"<FlightRecorderProxy wrapping {object.__getattribute__(self, '_target')!r}>"
 

@@ -350,3 +350,247 @@ def test_import_cli_all_formats_store_stdout_and_errors(examples_dir: Path, tmp_
     assert p_bad.returncode == 2 and "error:" in p_bad.stderr and "Traceback" not in p_bad.stderr
     p_miss = cli("import", str(tmp_path / "missing.json"))
     assert p_miss.returncode == 2 and "error:" in p_miss.stderr
+
+
+def test_py310_iso_timestamp_normalization() -> None:
+    from flight_recorder.importers import _normalize_iso_ts, _parse_ts
+
+    assert _normalize_iso_ts("2026-01-01T00:00:00.5Z") == "2026-01-01T00:00:00.500000+00:00"
+    assert _normalize_iso_ts("2026-01-01T00:00:00.123456789Z") == "2026-01-01T00:00:00.123456+00:00"
+    assert _normalize_iso_ts("2026-01-01T00:00:00.12+0530") == "2026-01-01T00:00:00.120000+05:30"
+    assert _normalize_iso_ts("2026-01-01T00:00:00-0400") == "2026-01-01T00:00:00-04:00"
+    assert _normalize_iso_ts("2026-01-01 00:00:00.5+02") == "2026-01-01T00:00:00.500000+02:00"
+
+    t0 = _parse_ts("2026-01-01T00:00:00.5Z")
+    t1 = _parse_ts("2026-01-01T00:00:01.0Z")
+    assert t0 is not None and t1 is not None
+    assert round((t1 - t0) * 1000.0, 1) == 500.0
+
+    # Verify OTel span using .5Z/.0Z computes exact 500.0ms duration
+    otel_payload = [
+        {
+            "trace_id": "ts1",
+            "span_id": "s1",
+            "name": "execute_tool",
+            "start_time": "2026-01-01T00:00:00.5Z",
+            "end_time": "2026-01-01T00:00:01.0Z",
+            "attributes": {"gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "ping", "gen_ai.tool.call.result": "pong"},
+        }
+    ]
+    run, _ = import_data(otel_payload, fmt="otel")
+    assert run.of_type("tool_result")[0].data["latency_ms"] == 500.0
+
+
+def test_multiturn_cumulative_turns_openai_anthropic_gemini() -> None:
+    # 1. OpenAI 3-turn cumulative log
+    oai_turns = {
+        "turns": [
+            {
+                "request": {"model": "gpt-4o", "messages": [{"role": "user", "content": "Paris weather and time?"}]},
+                "response": {
+                    "object": "chat.completion",
+                    "model": "gpt-4o",
+                    "choices": [{
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [{"id": "c1", "function": {"name": "get_weather", "arguments": '{"city":"Paris"}'}}],
+                        }
+                    }],
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 8},
+                },
+            },
+            {
+                "request": {
+                    "model": "gpt-4o",
+                    "messages": [
+                        {"role": "user", "content": "Paris weather and time?"},
+                        {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "function": {"name": "get_weather", "arguments": '{"city":"Paris"}'}}]},
+                        {"role": "tool", "tool_call_id": "c1", "name": "get_weather", "content": '{"temp": 18}'},
+                    ],
+                },
+                "response": {
+                    "object": "chat.completion",
+                    "model": "gpt-4o",
+                    "choices": [{
+                        "message": {
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [{"id": "c2", "function": {"name": "get_time", "arguments": '{"city":"Paris"}'}}],
+                        }
+                    }],
+                    "usage": {"prompt_tokens": 25, "completion_tokens": 8},
+                },
+            },
+            {
+                "request": {
+                    "model": "gpt-4o",
+                    "messages": [
+                        {"role": "user", "content": "Paris weather and time?"},
+                        {"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "function": {"name": "get_weather", "arguments": '{"city":"Paris"}'}}]},
+                        {"role": "tool", "tool_call_id": "c1", "name": "get_weather", "content": '{"temp": 18}'},
+                        {"role": "assistant", "content": None, "tool_calls": [{"id": "c2", "function": {"name": "get_time", "arguments": '{"city":"Paris"}'}}]},
+                        {"role": "tool", "tool_call_id": "c2", "name": "get_time", "content": '"14:00"'},
+                    ],
+                },
+                "response": {
+                    "object": "chat.completion",
+                    "model": "gpt-4o",
+                    "choices": [{"message": {"role": "assistant", "content": "Paris is 18C at 14:00."}}],
+                    "usage": {"prompt_tokens": 40, "completion_tokens": 10},
+                },
+            },
+        ]
+    }
+    run_oai, fmt_oai = import_data(oai_turns)
+    assert fmt_oai == "openai"
+    assert len(run_oai.llm_calls) == 3
+    assert len(run_oai.tool_calls) == 2
+    assert [tr.data["ok"] for tr in run_oai.of_type("tool_result")] == [True, True]
+    assert len(run_oai.llm_calls[-1].data["prompt"]) == 5
+    rep_oai = validate_events((i, e.to_dict()) for i, e in enumerate(run_oai.events, start=1))
+    assert rep_oai.ok and rep_oai.errors == [] and rep_oai.warnings == [], rep_oai.render()
+
+    # 2. Anthropic 3-turn cumulative log
+    ant_turns = {
+        "turns": [
+            {
+                "request": {"model": "claude-3-5-sonnet-20241022", "messages": [{"role": "user", "content": "Check a and b"}]},
+                "response": {
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-3-5-sonnet-20241022",
+                    "content": [{"type": "tool_use", "id": "tu_1", "name": "get_a", "input": {}}],
+                    "usage": {"input_tokens": 10, "output_tokens": 5},
+                },
+            },
+            {
+                "request": {
+                    "model": "claude-3-5-sonnet-20241022",
+                    "messages": [
+                        {"role": "user", "content": "Check a and b"},
+                        {"role": "assistant", "content": [{"type": "tool_use", "id": "tu_1", "name": "get_a", "input": {}}]},
+                        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu_1", "content": "A=1"}]},
+                    ],
+                },
+                "response": {
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-3-5-sonnet-20241022",
+                    "content": [{"type": "tool_use", "id": "tu_2", "name": "get_b", "input": {}}],
+                    "usage": {"input_tokens": 20, "output_tokens": 5},
+                },
+            },
+            {
+                "request": {
+                    "model": "claude-3-5-sonnet-20241022",
+                    "messages": [
+                        {"role": "user", "content": "Check a and b"},
+                        {"role": "assistant", "content": [{"type": "tool_use", "id": "tu_1", "name": "get_a", "input": {}}]},
+                        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu_1", "content": "A=1"}]},
+                        {"role": "assistant", "content": [{"type": "tool_use", "id": "tu_2", "name": "get_b", "input": {}}]},
+                        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "tu_2", "content": "B=2"}]},
+                    ],
+                },
+                "response": {
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-3-5-sonnet-20241022",
+                    "content": [{"type": "text", "text": "A=1 and B=2."}],
+                    "usage": {"input_tokens": 30, "output_tokens": 6},
+                },
+            },
+        ]
+    }
+    run_ant, fmt_ant = import_data(ant_turns)
+    assert fmt_ant == "anthropic"
+    assert len(run_ant.llm_calls) == 3
+    assert [tc.data["call_id"] for tc in run_ant.tool_calls] == ["tu_1", "tu_2"]
+    assert [tr.data["ok"] for tr in run_ant.of_type("tool_result")] == [True, True]
+    assert len(run_ant.llm_calls[-1].data["prompt"]) == 5
+    rep_ant = validate_events((i, e.to_dict()) for i, e in enumerate(run_ant.events, start=1))
+    assert rep_ant.ok and rep_ant.errors == [] and rep_ant.warnings == [], rep_ant.render()
+
+    # 3. Gemini 3-turn cumulative log
+    gem_turns = {
+        "turns": [
+            {
+                "request": {"contents": [{"role": "user", "parts": [{"text": "FX and tax"}]}]},
+                "response": {
+                    "modelVersion": "gemini-2.0-flash",
+                    "candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": "fx", "args": {"pair": "USDEUR"}}}]}}],
+                    "usageMetadata": {"promptTokenCount": 8, "candidatesTokenCount": 4},
+                },
+            },
+            {
+                "request": {
+                    "contents": [
+                        {"role": "user", "parts": [{"text": "FX and tax"}]},
+                        {"role": "model", "parts": [{"functionCall": {"name": "fx", "args": {"pair": "USDEUR"}}}]},
+                        {"role": "user", "parts": [{"functionResponse": {"name": "fx", "response": {"rate": 0.92}}}]},
+                    ]
+                },
+                "response": {
+                    "modelVersion": "gemini-2.0-flash",
+                    "candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": "tax", "args": {"country": "DE"}}}]}}],
+                    "usageMetadata": {"promptTokenCount": 16, "candidatesTokenCount": 4},
+                },
+            },
+            {
+                "request": {
+                    "contents": [
+                        {"role": "user", "parts": [{"text": "FX and tax"}]},
+                        {"role": "model", "parts": [{"functionCall": {"name": "fx", "args": {"pair": "USDEUR"}}}]},
+                        {"role": "user", "parts": [{"functionResponse": {"name": "fx", "response": {"rate": 0.92}}}]},
+                        {"role": "model", "parts": [{"functionCall": {"name": "tax", "args": {"country": "DE"}}}]},
+                        {"role": "user", "parts": [{"functionResponse": {"name": "tax", "response": {"vat": 0.19}}}]},
+                    ]
+                },
+                "response": {
+                    "modelVersion": "gemini-2.0-flash",
+                    "candidates": [{"content": {"role": "model", "parts": [{"text": "Rate 0.92, VAT 19%."}]}}],
+                    "usageMetadata": {"promptTokenCount": 24, "candidatesTokenCount": 6},
+                },
+            },
+        ]
+    }
+    run_gem, fmt_gem = import_data(gem_turns)
+    assert fmt_gem == "gemini"
+    assert len(run_gem.llm_calls) == 3
+    assert [tc.data["tool"] for tc in run_gem.tool_calls] == ["fx", "tax"]
+    assert [tr.data["ok"] for tr in run_gem.of_type("tool_result")] == [True, True]
+    assert len(run_gem.llm_calls[-1].data["prompt"]) == 5
+    rep_gem = validate_events((i, e.to_dict()) for i, e in enumerate(run_gem.events, start=1))
+    assert rep_gem.ok and rep_gem.errors == [] and rep_gem.warnings == [], rep_gem.render()
+
+
+def test_auto_detect_openai_with_claude_model_and_codex_failed_function_call_output() -> None:
+    # OpenAI-compatible proxy serving a Claude model must detect as openai, not anthropic
+    oai_claude = {
+        "object": "chat.completion",
+        "model": "claude-3-5-sonnet-20241022",
+        "messages": [{"role": "user", "content": "hi"}],
+        "choices": [{"message": {"role": "assistant", "content": "hello from proxy"}}],
+        "usage": {"prompt_tokens": 5, "completion_tokens": 3},
+    }
+    assert detect_format(oai_claude) == "openai"
+    run_proxy, fmt_proxy = import_data(oai_claude)
+    assert fmt_proxy == "openai" and run_proxy.outcome == "hello from proxy"
+    rep_p = validate_events((i, e.to_dict()) for i, e in enumerate(run_proxy.events, start=1))
+    assert rep_p.ok and rep_p.errors == [] and rep_p.warnings == []
+
+    # Codex response_item function_call_output with error flags must emit ok=False, output=None
+    codex_err = [
+        {"type": "session_meta", "timestamp": "2026-01-15T09:00:00Z", "payload": {"id": "cx-err"}},
+        {"type": "response_item", "payload": {"type": "function_call", "call_id": "fc_err_1", "name": "run_sql", "arguments": '{"q":"DROP"}'}},
+        {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "fc_err_1", "output": "permission denied", "is_error": True}},
+        {"type": "response_item", "payload": {"type": "function_call", "call_id": "fc_err_2", "name": "fetch", "arguments": "{}"}},
+        {"type": "response_item", "payload": {"type": "function_call_output", "call_id": "fc_err_2", "output": "timeout", "status": "failed"}},
+    ]
+    run_cx, _ = import_data(codex_err, fmt="claude-code")
+    trs = run_cx.of_type("tool_result")
+    assert len(trs) == 2
+    assert trs[0].data["ok"] is False and trs[0].data["output"] is None and "permission denied" in trs[0].data["error"]
+    assert trs[1].data["ok"] is False and trs[1].data["output"] is None and "timeout" in trs[1].data["error"]
+    rep_cx = validate_events((i, e.to_dict()) for i, e in enumerate(run_cx.events, start=1))
+    assert rep_cx.ok and rep_cx.errors == [] and rep_cx.warnings == []

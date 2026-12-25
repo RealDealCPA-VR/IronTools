@@ -35,6 +35,8 @@ class _MultiProviderServer:
         self.requests: list[tuple[str, str, dict[str, str], Any]] = []
         self.delay: float = 0.0
         self.status_override: int | None = None
+        self.redirect_to: str | None = None
+        self.http200_error_echo: bool = False
         self.echo_secret_on_error: bool = False
         self.reply: str = "42"
         outer = self
@@ -57,6 +59,15 @@ class _MultiProviderServer:
             def do_GET(self) -> None:
                 hdrs = {k.lower(): v for k, v in self.headers.items()}
                 outer.requests.append(("GET", self.path, hdrs, None))
+                if outer.redirect_to is not None:
+                    try:
+                        self.send_response(302)
+                        self.send_header("Location", outer.redirect_to)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                    except OSError:
+                        pass
+                    return
                 if self.path == "/v1/models":
                     if "x-api-key" in hdrs:
                         self._send(200, {"data": [{"id": "claude-3-5-sonnet-20241022"}]})
@@ -76,6 +87,19 @@ class _MultiProviderServer:
                 outer.requests.append(("POST", self.path, hdrs, payload))
                 if outer.delay:
                     time.sleep(outer.delay)
+                if outer.redirect_to is not None:
+                    try:
+                        self.send_response(302)
+                        self.send_header("Location", outer.redirect_to)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                    except OSError:
+                        pass
+                    return
+                if outer.http200_error_echo:
+                    leaked = hdrs.get("authorization") or hdrs.get("x-api-key") or hdrs.get("x-goog-api-key") or ""
+                    self._send(200, {"error": {"message": f"bad auth {leaked}"}})
+                    return
                 if outer.status_override is not None:
                     detail = "upstream rejected"
                     if outer.echo_secret_on_error:
@@ -287,3 +311,61 @@ def test_cli_live_uri_providers_offline(multi_server: _MultiProviderServer, tmp_
     assert p_run.returncode == 0, p_run.stderr
     summary = json.loads(p_run.stdout)
     assert summary["status"] == "complete" and summary["new_results"] == 4
+
+
+def test_redirects_blocked_no_ssrf_or_key_forwarding(multi_server: _MultiProviderServer) -> None:
+    with _MultiProviderServer() as victim:
+        multi_server.redirect_to = f"{victim.url}/steal"
+        secret = "sk-mp-REDIRECTSECRET999"
+        oai = OpenAIProvider("gpt-4o-mini", base_url=multi_server.url, api_key=secret)
+        with pytest.raises(ProviderError) as exc_post:
+            oai.generate("hi")
+        assert exc_post.value.status == 302 and exc_post.value.retryable is False
+        assert exc_post.value.__cause__ is None
+
+        with pytest.raises(ProviderError) as exc_get:
+            oai.list_models()
+        assert exc_get.value.status == 302 and exc_get.value.retryable is False
+        assert victim.requests == []
+
+
+def test_exception_chain_http200_scrub_inf_timeout_and_whitespace_key(
+    multi_server: _MultiProviderServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Unsanitized URL query key must not leak via __cause__
+    secret = "sk-mp-CHAINSECRET12345"
+    multi_server.status_override = 401
+    with pytest.raises(ProviderError) as exc:
+        http_json(f"{multi_server.url}/v1/models?key={secret}")
+    assert secret not in str(exc.value)
+    assert exc.value.__cause__ is None and exc.value.__suppress_context__ is True
+
+    # HTTP 200 JSON error body echoing key must be scrubbed
+    multi_server.status_override = None
+    multi_server.http200_error_echo = True
+    for prov in (
+        OpenAIProvider("gpt-4o-mini", base_url=multi_server.url, api_key=secret),
+        AnthropicProvider("claude-3-5-sonnet-20241022", base_url=multi_server.url, api_key=secret),
+        GeminiProvider("gemini-2.0-flash", base_url=multi_server.url, api_key=secret),
+    ):
+        with pytest.raises(ProviderError) as exc200:
+            prov.generate("hi")
+        assert secret not in str(exc200.value) and "[REDACTED]" in str(exc200.value)
+
+    # Non-finite timeout rejected
+    for bad_t in (float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(ValueError, match="timeout"):
+            http_json(multi_server.url + "/v1/models", timeout=bad_t)
+
+    # Whitespace-only API keys fail fast with missing-key error
+    monkeypatch.setenv("OPENAI_API_KEY", "   ")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", " \t ")
+    monkeypatch.setenv("GEMINI_API_KEY", "\n  ")
+    for spec, env_var in [
+        ("openai://gpt-4o-mini", "OPENAI_API_KEY"),
+        ("anthropic://claude-3-5-sonnet-20241022", "ANTHROPIC_API_KEY"),
+        ("gemini://gemini-2.0-flash", "GEMINI_API_KEY"),
+    ]:
+        with pytest.raises(ProviderError, match=env_var) as exc_ws:
+            make_provider(spec, openai_url=multi_server.url, anthropic_url=multi_server.url, gemini_url=multi_server.url).generate("hi")
+        assert exc_ws.value.retryable is False

@@ -21,6 +21,8 @@ class _MockHTTPServer:
         self.calls: list[tuple[str, dict[str, str], dict[str, Any]]] = []
         self.reply = "LIVE_FALLBACK_REPLY"
         self.status_override: int | None = None
+        self.redirect_to: str | None = None
+        self.http200_error_echo: bool = False
         self.echo_secret: bool = False
         self.delay: float = 0.0
         outer = self
@@ -47,6 +49,19 @@ class _MockHTTPServer:
                 outer.calls.append((self.path, hdrs, payload))
                 if outer.delay:
                     time.sleep(outer.delay)
+                if outer.redirect_to is not None:
+                    try:
+                        self.send_response(302)
+                        self.send_header("Location", outer.redirect_to)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                    except OSError:
+                        pass
+                    return
+                if outer.http200_error_echo:
+                    leaked = hdrs.get("authorization") or hdrs.get("x-api-key") or hdrs.get("x-goog-api-key") or ""
+                    self._send(200, {"error": {"message": f"bad auth {leaked}"}})
+                    return
                 if outer.status_override is not None:
                     detail = "error"
                     if outer.echo_secret:
@@ -195,3 +210,32 @@ def test_distilled_workflow_uses_http_llm_provider_as_fallback(
     assert llm("Write a haiku about rainy Tuesdays.") == "LIVE_FALLBACK_REPLY"
     assert len(mock_srv.calls) == 1
     assert llm.stats["fallback"] == 1
+
+
+def test_redirect_blocked_http200_scrub_no_cause_inf_timeout_and_whitespace_key(
+    mock_srv: _MockHTTPServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = "sk-wd-REDIRECTSECRET777"
+    with _MockHTTPServer() as victim:
+        mock_srv.redirect_to = f"{victim.url}/steal"
+        with pytest.raises(ProviderError) as exc_r:
+            http_llm_provider("openai://gpt-4o-mini", base_url=mock_srv.url, api_key=secret)("hi")
+        assert exc_r.value.status == 302 and exc_r.value.retryable is False
+        assert exc_r.value.__cause__ is None and exc_r.value.__suppress_context__ is True
+        assert victim.calls == []
+
+    mock_srv.redirect_to = None
+    mock_srv.http200_error_echo = True
+    for spec in ("openai://gpt-4o-mini", "anthropic://claude-3-5-sonnet-20241022", "gemini://gemini-2.0-flash"):
+        with pytest.raises(ProviderError) as exc200:
+            http_llm_provider(spec, base_url=mock_srv.url, api_key=secret)("hi")
+        assert secret not in str(exc200.value) and "[REDACTED]" in str(exc200.value)
+
+    for bad_t in (float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(ValueError, match="timeout"):
+            http_llm_provider("openai://gpt-4o-mini", timeout=bad_t)
+
+    monkeypatch.setenv("OPENAI_API_KEY", "   ")
+    with pytest.raises(ProviderError, match="OPENAI_API_KEY") as exc_ws:
+        http_llm_provider("openai://gpt-4o-mini", base_url=mock_srv.url)("hi")
+    assert exc_ws.value.retryable is False

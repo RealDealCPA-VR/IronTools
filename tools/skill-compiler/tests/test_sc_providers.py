@@ -22,6 +22,8 @@ class _MockSkillLLMServer:
         self.calls: list[tuple[str, dict[str, str], dict[str, Any]]] = []
         self.reply: str | None = None
         self.status_override: int | None = None
+        self.redirect_to: str | None = None
+        self.http200_error_echo: bool = False
         self.echo_secret: bool = False
         self.delay: float = 0.0
         outer = self
@@ -60,6 +62,19 @@ class _MockSkillLLMServer:
                 outer.calls.append((self.path, hdrs, payload))
                 if outer.delay:
                     time.sleep(outer.delay)
+                if outer.redirect_to is not None:
+                    try:
+                        self.send_response(302)
+                        self.send_header("Location", outer.redirect_to)
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                    except OSError:
+                        pass
+                    return
+                if outer.http200_error_echo:
+                    leaked = hdrs.get("authorization") or hdrs.get("x-api-key") or hdrs.get("x-goog-api-key") or ""
+                    self._send(200, {"error": {"message": f"bad auth {leaked}"}})
+                    return
                 if outer.status_override is not None:
                     detail = "rejected"
                     if outer.echo_secret:
@@ -212,3 +227,32 @@ def test_compiled_skill_runs_with_http_llm_provider(
     outcome2 = mod.run({"dir": "./inv"}, tools)
     assert outcome2["total"] == pytest.approx(200.0)
     assert len(mock_srv.calls) == 3
+
+
+def test_redirect_blocked_http200_scrub_no_cause_inf_timeout_and_whitespace_key(
+    mock_srv: _MockSkillLLMServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = "sk-sc-REDIRECTSECRET777"
+    with _MockSkillLLMServer() as victim:
+        mock_srv.redirect_to = f"{victim.url}/steal"
+        with pytest.raises(ProviderError) as exc_r:
+            http_llm_provider("anthropic://claude-3-5-sonnet-20241022", base_url=mock_srv.url, api_key=secret)(prompt="hi")
+        assert exc_r.value.status == 302 and exc_r.value.retryable is False
+        assert exc_r.value.__cause__ is None and exc_r.value.__suppress_context__ is True
+        assert victim.calls == []
+
+    mock_srv.redirect_to = None
+    mock_srv.http200_error_echo = True
+    for spec in ("openai://gpt-4o-mini", "anthropic://claude-3-5-sonnet-20241022", "gemini://gemini-2.0-flash"):
+        with pytest.raises(ProviderError) as exc200:
+            http_llm_provider(spec, base_url=mock_srv.url, api_key=secret)(prompt="hi")
+        assert secret not in str(exc200.value) and "[REDACTED]" in str(exc200.value)
+
+    for bad_t in (float("inf"), float("-inf"), float("nan")):
+        with pytest.raises(ValueError, match="timeout"):
+            http_llm_provider("gemini://gemini-2.0-flash", timeout=bad_t)
+
+    monkeypatch.setenv("GEMINI_API_KEY", "  \t ")
+    with pytest.raises(ProviderError, match="GEMINI_API_KEY") as exc_ws:
+        http_llm_provider("gemini://gemini-2.0-flash", base_url=mock_srv.url)(prompt="hi")
+    assert exc_ws.value.retryable is False

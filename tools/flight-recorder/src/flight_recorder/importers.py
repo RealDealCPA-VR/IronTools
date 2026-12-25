@@ -19,6 +19,7 @@ import datetime as _dt
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,31 @@ def _nonneg_float(value: Any, default: float = 0.0) -> float:
     return max(0.0, round(float(default), 3))
 
 
+_ISO_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|z|[+-]\d{2}:?\d{2}|[+-]\d{2})?$"
+)
+
+
+def _normalize_iso_ts(s: str) -> str:
+    """Normalize ISO-8601 strings for strict Python 3.10 ``datetime.fromisoformat`` compatibility."""
+    m = _ISO_RE.match(s)
+    if not m:
+        return s[:-1] + "+00:00" if s.endswith(("Z", "z")) else s
+    date_part, time_part, frac, tz = m.groups()
+    frac_part = "." + frac[:6].ljust(6, "0") if frac else ""
+    if not tz:
+        tz_part = ""
+    elif tz in ("Z", "z"):
+        tz_part = "+00:00"
+    elif len(tz) == 3:
+        tz_part = f"{tz}:00"
+    elif len(tz) == 5:
+        tz_part = f"{tz[:3]}:{tz[3:]}"
+    else:
+        tz_part = tz
+    return f"{date_part}T{time_part}{frac_part}{tz_part}"
+
+
 def _parse_ts(value: Any) -> float | None:
     """Parse epoch (s/ms/us/ns, int/float/numeric str) or ISO-8601 timestamp into epoch seconds."""
     if value is None or isinstance(value, bool):
@@ -99,8 +125,7 @@ def _parse_ts(value: Any) -> float | None:
         except ValueError:
             pass
         try:
-            iso = s[:-1] + "+00:00" if s.endswith(("Z", "z")) else s
-            dt = _dt.datetime.fromisoformat(iso)
+            dt = _dt.datetime.fromisoformat(_normalize_iso_ts(s))
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=_dt.timezone.utc)
             return round(dt.timestamp(), 6)
@@ -260,6 +285,7 @@ class _ImportBuilder:
         self._span_seq = 0
         self._seen_calls: set[str] = set()
         self._call_aliases: dict[str, list[str]] = {}
+        self._answered_calls: set[str] = set()
         self._open_calls: dict[str, str] = {}  # actual_call_id -> tool_name
         self._open_by_tool: dict[str, list[str]] = {}
         self._emitted_spans: set[str] = set()
@@ -486,6 +512,9 @@ class _ImportBuilder:
         tname = self._open_calls.pop(actual, tool or "")
         if tname and tname in self._open_by_tool:
             self._open_by_tool[tname] = [c for c in self._open_by_tool[tname] if c != actual]
+        self._answered_calls.add(actual)
+        if call_id is not None and str(call_id).strip():
+            self._answered_calls.add(str(call_id).strip())
 
         ok_bool = bool(ok)
         data: dict[str, Any] = {
@@ -499,6 +528,18 @@ class _ImportBuilder:
         elif error:
             data["error"] = str(error)
         self._emit("tool_result", data, span_id=span_id, parent_id=parent_id, ts=ts)
+
+    def is_answered(self, call_id: str | None) -> bool:
+        """Return True if *call_id* was already answered and has no currently open call."""
+        if call_id is None:
+            return False
+        cid_s = str(call_id).strip()
+        if not cid_s or cid_s in self._open_calls:
+            return False
+        for cand in self._call_aliases.get(cid_s, ()):
+            if cand in self._open_calls:
+                return False
+        return cid_s in self._answered_calls
 
     def decision(
         self,
@@ -1055,6 +1096,8 @@ def import_openai(
 
     last_outcome: Any = None
     history: list[dict[str, Any]] = []
+    prev_req_msgs: list[Any] = []
+    prev_req_input: list[Any] = []
 
     def emit_chat_messages(messages: list[dict[str, Any]], model: str, usage: dict[str, Any] | None, latency_ms: Any, ts: float | None) -> None:
         nonlocal last_outcome
@@ -1127,21 +1170,35 @@ def import_openai(
         if resp.get("object") == "response" or (isinstance(resp.get("output"), list) and "choices" not in resp):
             inp = resp.get("input") if "input" in resp else (req.get("input") if req else None)
             if isinstance(inp, list):
-                for item in inp:
+                cumulative_in = bool(prev_req_input and len(inp) >= len(prev_req_input) and inp[:len(prev_req_input)] == prev_req_input)
+                start_in = len(prev_req_input) if cumulative_in else 0
+                for item in inp[start_in:]:
                     if isinstance(item, dict) and item.get("type") == "function_call_output":
-                        out_raw = item.get("output")
-                        is_err = bool(item.get("is_error")) or (item.get("ok") is False)
-                        b.tool_result(
-                            call_id=item.get("call_id"),
-                            ok=not is_err,
-                            output=None if is_err else out_raw,
-                            error=str(item.get("error") or out_raw) if is_err else None,
-                            ts=ts,
-                        )
-                    elif isinstance(item, dict) and "role" in item:
-                        history.append(_openai_msg_norm(item))
-                    elif isinstance(item, str):
-                        history.append({"role": "user", "content": item})
+                        cid = item.get("call_id")
+                        if not b.is_answered(cid):
+                            out_raw = item.get("output")
+                            is_err = bool(item.get("is_error")) or (item.get("ok") is False)
+                            b.tool_result(
+                                call_id=cid,
+                                ok=not is_err,
+                                output=None if is_err else out_raw,
+                                error=str(item.get("error") or out_raw) if is_err else None,
+                                ts=ts,
+                            )
+                if cumulative_in:
+                    history = []
+                    for item in inp:
+                        if isinstance(item, dict) and "role" in item:
+                            history.append(_openai_msg_norm(item))
+                        elif isinstance(item, str):
+                            history.append({"role": "user", "content": item})
+                else:
+                    for item in inp:
+                        if isinstance(item, dict) and "role" in item:
+                            history.append(_openai_msg_norm(item))
+                        elif isinstance(item, str):
+                            history.append({"role": "user", "content": item})
+                prev_req_input = list(inp)
             elif isinstance(inp, str):
                 history.append({"role": "user", "content": inp})
 
@@ -1190,20 +1247,36 @@ def import_openai(
                 ts=ts,
             )
         elif req and isinstance(req.get("messages"), list):
-            for m in req["messages"]:
-                if isinstance(m, dict):
-                    if m.get("role") in ("tool", "function"):
-                        cid = m.get("tool_call_id") or m.get("call_id")
-                        is_err = bool(m.get("is_error")) or (m.get("ok") is False)
-                        b.tool_result(
-                            call_id=cid,
-                            tool=m.get("name"),
-                            ok=not is_err,
-                            output=None if is_err else m.get("content"),
-                            error=str(m.get("error") or m.get("content")) if is_err else None,
-                            ts=ts,
-                        )
-                    history.append(_openai_msg_norm(m))
+            req_msgs = req["messages"]
+            cumulative = bool(
+                prev_req_msgs and len(req_msgs) >= len(prev_req_msgs) and req_msgs[:len(prev_req_msgs)] == prev_req_msgs
+            )
+            start_idx = len(prev_req_msgs) if cumulative else 0
+            for m in req_msgs[start_idx:]:
+                if isinstance(m, dict) and m.get("role") in ("tool", "function"):
+                    cid = m.get("tool_call_id") or m.get("call_id")
+                    if b.is_answered(cid):
+                        continue
+                    raw_content = m.get("content")
+                    parsed_out: Any = raw_content
+                    if isinstance(raw_content, str):
+                        try:
+                            parsed_out = json.loads(raw_content)
+                        except json.JSONDecodeError:
+                            parsed_out = raw_content
+                    is_err = bool(m.get("is_error")) or (m.get("ok") is False)
+                    err_txt = str(m.get("error") or (_text_of(raw_content) if is_err else "")) or None
+                    b.tool_result(
+                        call_id=cid,
+                        tool=m.get("name"),
+                        ok=not is_err,
+                        output=None if is_err else parsed_out,
+                        error=err_txt,
+                        latency_ms=m.get("latency_ms", 0.0),
+                        ts=ts,
+                    )
+            history = [_openai_msg_norm(m) for m in req_msgs if isinstance(m, dict)]
+            prev_req_msgs = list(req_msgs)
 
         if isinstance(resp.get("choices"), list) and resp["choices"]:
             choice = resp["choices"][0]
@@ -1320,11 +1393,13 @@ def import_anthropic(
 
     history: list[dict[str, Any]] = []
     last_outcome: Any = None
+    prev_req_msgs: list[Any] = []
 
-    def process_user_message(m: dict[str, Any], ts: float | None) -> None:
-        text, _, _, tresults = _anthropic_blocks_split(m.get("content"))
+    def _emit_anthropic_tool_results(tresults: list[dict[str, Any]], ts: float | None, *, skip_answered: bool = False) -> None:
         for tr in tresults:
             cid = tr.get("tool_use_id") or tr.get("id")
+            if skip_answered and b.is_answered(cid):
+                continue
             is_err = bool(tr.get("is_error"))
             raw_c = tr.get("content")
             txt_c = _text_of(raw_c)
@@ -1342,6 +1417,19 @@ def import_anthropic(
                 latency_ms=tr.get("latency_ms", 0.0),
                 ts=ts,
             )
+
+    def _norm_anthropic_msg(m: dict[str, Any]) -> dict[str, Any]:
+        role = str(m.get("role") or "user")
+        text, _, _, tresults = _anthropic_blocks_split(m.get("content"))
+        if text:
+            return {"role": role, "content": text}
+        if tresults:
+            return {"role": role, "content": _text_of([tr.get("content") for tr in tresults])}
+        return {"role": role, "content": ""}
+
+    def process_user_message(m: dict[str, Any], ts: float | None) -> None:
+        text, _, _, tresults = _anthropic_blocks_split(m.get("content"))
+        _emit_anthropic_tool_results(tresults, ts)
         if text:
             history.append({"role": "user", "content": text})
         elif tresults:
@@ -1387,11 +1475,11 @@ def import_anthropic(
             continue
 
         sys_prompt = (req or rec).get("system")
-        if sys_prompt and not any(h.get("role") == "system" for h in history):
-            history.append({"role": "system", "content": _text_of(sys_prompt)})
 
-        msgs = rec.get("messages") or (req.get("messages") if req else None)
-        if isinstance(msgs, list):
+        if isinstance(rec.get("messages"), list):
+            if sys_prompt and not any(h.get("role") == "system" for h in history):
+                history.append({"role": "system", "content": _text_of(sys_prompt)})
+            msgs = rec["messages"]
             assistant_indices = [i for i, m in enumerate(msgs) if isinstance(m, dict) and m.get("role") == "assistant"]
             last_a = assistant_indices[-1] if assistant_indices else -1
             for i, m in enumerate(msgs):
@@ -1412,6 +1500,27 @@ def import_anthropic(
                         latency_ms=m.get("latency_ms", latency_ms if i == last_a else 0.0),
                         ts=mts,
                     )
+        elif req is not None and isinstance(req.get("messages"), list):
+            # Multi-turn request/response log: emit only new tool_results from req, never re-emit prior assistant turns
+            req_msgs = req["messages"]
+            cumulative = bool(
+                prev_req_msgs and len(req_msgs) >= len(prev_req_msgs) and req_msgs[:len(prev_req_msgs)] == prev_req_msgs
+            )
+            start_idx = len(prev_req_msgs) if cumulative else 0
+            for m in req_msgs[start_idx:]:
+                if isinstance(m, dict) and str(m.get("role") or "user") == "user":
+                    mts = _parse_ts(m.get("timestamp")) or ts
+                    _, _, _, tresults = _anthropic_blocks_split(m.get("content"))
+                    _emit_anthropic_tool_results(tresults, mts, skip_answered=True)
+            history = []
+            if sys_prompt:
+                history.append({"role": "system", "content": _text_of(sys_prompt)})
+            for m in req_msgs:
+                if isinstance(m, dict):
+                    history.append(_norm_anthropic_msg(m))
+            prev_req_msgs = list(req_msgs)
+        elif sys_prompt and not any(h.get("role") == "system" for h in history):
+            history.append({"role": "system", "content": _text_of(sys_prompt)})
 
         if "content" in resp and (resp.get("role") == "assistant" or resp.get("type") == "message" or req is not None):
             process_assistant(
@@ -1493,6 +1602,41 @@ def import_gemini(
 
     history: list[dict[str, Any]] = []
     last_outcome: Any = None
+    prev_req_contents: list[Any] = []
+
+    def _norm_gemini_entry(entry: dict[str, Any]) -> dict[str, Any]:
+        role = str(entry.get("role") or "user").lower()
+        norm_role = "assistant" if role in ("model", "assistant") else role
+        parts = _gemini_parts(entry)
+        texts: list[str] = []
+        for p in parts:
+            if isinstance(p.get("text"), str):
+                texts.append(p["text"])
+            else:
+                fr = p.get("functionResponse") or p.get("function_response")
+                if isinstance(fr, dict):
+                    texts.append(json.dumps(to_jsonable(fr.get("response")), ensure_ascii=False))
+        return {"role": norm_role, "content": "\n".join(texts)}
+
+    def _emit_gemini_function_responses(entry: dict[str, Any], ts: float | None, *, skip_answered: bool = False) -> None:
+        for p in _gemini_parts(entry):
+            fr = p.get("functionResponse") or p.get("function_response")
+            if isinstance(fr, dict):
+                fid = fr.get("id")
+                if skip_answered and fid is not None and b.is_answered(fid):
+                    continue
+                tname = str(fr.get("name") or "tool")
+                resp_obj = fr.get("response")
+                err_val = resp_obj.get("error") if isinstance(resp_obj, dict) else None
+                is_err = bool(err_val)
+                b.tool_result(
+                    call_id=fid,
+                    tool=tname,
+                    ok=not is_err,
+                    output=None if is_err else resp_obj,
+                    error=str(err_val) if is_err else None,
+                    ts=ts,
+                )
 
     def process_model_parts(
         parts: list[dict[str, Any]],
@@ -1543,24 +1687,8 @@ def import_gemini(
         if role in ("model", "assistant"):
             process_model_parts(parts, model, usage, latency_ms, ts)
             return
-        texts: list[str] = []
-        for p in parts:
-            if isinstance(p.get("text"), str):
-                texts.append(p["text"])
-            fr = p.get("functionResponse") or p.get("function_response")
-            if isinstance(fr, dict):
-                tname = str(fr.get("name") or "tool")
-                resp_obj = fr.get("response")
-                err_val = resp_obj.get("error") if isinstance(resp_obj, dict) else None
-                is_err = bool(err_val)
-                b.tool_result(
-                    call_id=fr.get("id"),
-                    tool=tname,
-                    ok=not is_err,
-                    output=None if is_err else resp_obj,
-                    error=str(err_val) if is_err else None,
-                    ts=ts,
-                )
+        texts = [str(p["text"]) for p in parts if isinstance(p.get("text"), str)]
+        _emit_gemini_function_responses(entry, ts)
         if texts:
             history.append({"role": "user", "content": "\n".join(texts)})
 
@@ -1583,14 +1711,14 @@ def import_gemini(
             continue
 
         sys_inst = (req or rec).get("systemInstruction") or (req or rec).get("system_instruction")
-        if sys_inst and not any(h.get("role") == "system" for h in history):
-            stext = "\n".join(str(p["text"]) for p in _gemini_parts(sys_inst) if isinstance(p.get("text"), str))
-            if stext:
-                history.append({"role": "system", "content": stext})
-
-        contents = rec.get("contents") or (req.get("contents") if req else None)
         usage = resp.get("usageMetadata") or resp.get("usage_metadata")
-        if isinstance(contents, list):
+
+        if isinstance(rec.get("contents"), list):
+            if sys_inst and not any(h.get("role") == "system" for h in history):
+                stext = "\n".join(str(p["text"]) for p in _gemini_parts(sys_inst) if isinstance(p.get("text"), str))
+                if stext:
+                    history.append({"role": "system", "content": stext})
+            contents = rec["contents"]
             model_indices = [i for i, c in enumerate(contents) if isinstance(c, dict) and str(c.get("role", "")).lower() in ("model", "assistant")]
             last_m = model_indices[-1] if model_indices else -1
             for i, c in enumerate(contents):
@@ -1605,6 +1733,31 @@ def import_gemini(
                         latency_ms=c.get("latency_ms", latency_ms if i == last_m else 0.0),
                         ts=ts,
                     )
+        elif req is not None and isinstance(req.get("contents"), list):
+            # Multi-turn request/response log: emit only new functionResponses, never re-emit historical model turns
+            req_contents = req["contents"]
+            cumulative = bool(
+                prev_req_contents
+                and len(req_contents) >= len(prev_req_contents)
+                and req_contents[:len(prev_req_contents)] == prev_req_contents
+            )
+            start_idx = len(prev_req_contents) if cumulative else 0
+            for c in req_contents[start_idx:]:
+                if isinstance(c, dict) and str(c.get("role") or "user").lower() not in ("model", "assistant"):
+                    _emit_gemini_function_responses(c, ts, skip_answered=True)
+            history = []
+            if sys_inst:
+                stext = "\n".join(str(p["text"]) for p in _gemini_parts(sys_inst) if isinstance(p.get("text"), str))
+                if stext:
+                    history.append({"role": "system", "content": stext})
+            for c in req_contents:
+                if isinstance(c, dict):
+                    history.append(_norm_gemini_entry(c))
+            prev_req_contents = list(req_contents)
+        elif sys_inst and not any(h.get("role") == "system" for h in history):
+            stext = "\n".join(str(p["text"]) for p in _gemini_parts(sys_inst) if isinstance(p.get("text"), str))
+            if stext:
+                history.append({"role": "system", "content": stext})
 
         cands = resp.get("candidates")
         if isinstance(cands, list) and cands:
@@ -1869,10 +2022,22 @@ def import_claude_code(
                     ts=ts,
                 )
             elif ptype == "function_call_output":
+                is_err = (
+                    bool(pl.get("is_error"))
+                    or (pl.get("ok") is False)
+                    or (str(pl.get("status") or "").lower() in ("failed", "error"))
+                )
+                raw_out = pl.get("output")
+                err_msg = (
+                    str(pl.get("error") or (_text_of(raw_out) if is_err else "") or "function call failed")
+                    if is_err
+                    else None
+                )
                 b.tool_result(
                     call_id=pl.get("call_id"),
-                    ok=True,
-                    output=pl.get("output"),
+                    ok=not is_err,
+                    output=None if is_err else raw_out,
+                    error=err_msg,
                     ts=ts,
                 )
 
@@ -2203,6 +2368,8 @@ def _is_anthropic(obj: Any) -> bool:
     def check_one(d: dict[str, Any]) -> bool:
         resp = d.get("response") if isinstance(d.get("response"), dict) else d
         req = d.get("request") if isinstance(d.get("request"), dict) else d
+        if "choices" in resp or resp.get("object") in ("chat.completion", "chat.completion.chunk", "response"):
+            return False
         if resp.get("type") == "message" and resp.get("role") == "assistant" and isinstance(resp.get("content"), list):
             return True
         if "stop_reason" in resp and isinstance(resp.get("content"), list):

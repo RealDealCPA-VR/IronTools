@@ -2,7 +2,7 @@
 
 **A black box for AI agents: record every decision, tool call, LLM call and state change as IronTrace, then inspect, diff and replay it deterministically.**
 
-![python](https://img.shields.io/badge/python-3.10%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen) ![tests](https://img.shields.io/badge/tests-109%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![python](https://img.shields.io/badge/python-3.10%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen) ![tests](https://img.shields.io/badge/tests-113%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why
 

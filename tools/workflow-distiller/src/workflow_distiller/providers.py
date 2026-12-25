@@ -14,6 +14,7 @@ dependencies. Intended as a drop-in ``fallback=`` callable for generated
 from __future__ import annotations
 
 import json
+import math
 import os
 import socket
 import time
@@ -101,6 +102,26 @@ def _parse_spec(spec: str) -> tuple[str, str, str | None]:
     return provider, rest, base_url
 
 
+def _clean_key(key: str | None) -> str | None:
+    if key is None:
+        return None
+    stripped = key.strip()
+    return stripped or None
+
+
+def _scrub_key(text: str, api_key: str | None) -> str:
+    if not api_key:
+        return text
+    return _scrub(text, [api_key, f"Bearer {api_key}"])
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse all HTTP 3xx redirects to prevent SSRF and credential forwarding."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> None:
+        raise urllib.error.HTTPError(req.full_url, code, f"redirect blocked ({msg})", headers, fp)
+
+
 def _http_post_json(
     url: str,
     payload: dict[str, Any],
@@ -108,8 +129,8 @@ def _http_post_json(
     headers: dict[str, str],
     timeout: float,
 ) -> dict[str, Any]:
-    if not (isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and timeout > 0):
-        raise ValueError("timeout must be a positive number")
+    if not (isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and math.isfinite(timeout) and timeout > 0):
+        raise ValueError("timeout must be a positive finite number")
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
         raise ProviderError(f"invalid URL: {_sanitize_url(url)!r}", retryable=False)
@@ -128,11 +149,10 @@ def _http_post_json(
                 secrets.append(v[7:].strip())
     body_bytes = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=body_bytes, headers=req_headers, method="POST")
-    opener = (
-        urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        if (parsed.hostname or "").lower() in _LOCAL_HOSTS
-        else urllib.request.build_opener()
-    )
+    handlers: list[Any] = [_NoRedirect()]
+    if (parsed.hostname or "").lower() in _LOCAL_HOSTS:
+        handlers.append(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(*handlers)
     try:
         with opener.open(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
@@ -146,21 +166,21 @@ def _http_post_json(
             exc.close()
         detail = _scrub(detail, secrets)
         retryable = exc.code >= 500 or exc.code == 429
-        raise ProviderError(f"HTTP {exc.code} from {safe_url}: {detail}", retryable=retryable, status=exc.code) from exc
-    except (socket.timeout, TimeoutError) as exc:
-        raise ProviderError(f"timeout after {timeout}s calling {safe_url}", retryable=True) from exc
+        raise ProviderError(f"HTTP {exc.code} from {safe_url}: {detail}", retryable=retryable, status=exc.code) from None
+    except (socket.timeout, TimeoutError):
+        raise ProviderError(f"timeout after {timeout}s calling {safe_url}", retryable=True) from None
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, (socket.timeout, TimeoutError)):
-            raise ProviderError(f"timeout after {timeout}s calling {safe_url}", retryable=True) from exc
-        raise ProviderError(f"cannot reach {safe_url}: {_scrub(str(exc.reason), secrets)}", retryable=True) from exc
+            raise ProviderError(f"timeout after {timeout}s calling {safe_url}", retryable=True) from None
+        raise ProviderError(f"cannot reach {safe_url}: {_scrub(str(exc.reason), secrets)}", retryable=True) from None
     except (ConnectionError, OSError) as exc:
-        raise ProviderError(f"connection error calling {safe_url}: {_scrub(str(exc), secrets)}", retryable=True) from exc
+        raise ProviderError(f"connection error calling {safe_url}: {_scrub(str(exc), secrets)}", retryable=True) from None
     try:
         parsed_body = json.loads(raw) if raw.strip() else {}
-    except json.JSONDecodeError as exc:
+    except json.JSONDecodeError:
         raise ProviderError(
             f"invalid JSON from {safe_url}: {_scrub(raw[:200], secrets)!r}", retryable=False
-        ) from exc
+        ) from None
     if not isinstance(parsed_body, dict):
         raise ProviderError(f"unexpected JSON response type from {safe_url}: {type(parsed_body).__name__}", retryable=False)
     return parsed_body
@@ -214,8 +234,8 @@ class HttpLLMProvider:
         max_tokens: int | None = None,
         anthropic_version: str = DEFAULT_ANTHROPIC_VERSION,
     ) -> None:
-        if not (isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and timeout > 0):
-            raise ValueError("timeout must be a positive number")
+        if not (isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and math.isfinite(timeout) and timeout > 0):
+            raise ValueError("timeout must be a positive finite number")
         provider, model, spec_url = _parse_spec(spec)
         self.provider = provider
         self.model = model[7:] if (provider == "gemini" and model.startswith("models/")) else model
@@ -233,23 +253,23 @@ class HttpLLMProvider:
             raw_url = chosen_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_URL
             url = _validate_base_url(raw_url)
             self.base_url = url[:-3] if url.endswith("/v1") else url
-            self.api_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY")
+            self.api_key = _clean_key(api_key if api_key is not None else os.environ.get("OPENAI_API_KEY"))
         elif provider == "anthropic":
             raw_url = chosen_url or os.environ.get("ANTHROPIC_BASE_URL") or DEFAULT_ANTHROPIC_URL
             url = _validate_base_url(raw_url)
             self.base_url = url[:-3] if url.endswith("/v1") else url
-            self.api_key = api_key if api_key is not None else os.environ.get("ANTHROPIC_API_KEY")
+            self.api_key = _clean_key(api_key if api_key is not None else os.environ.get("ANTHROPIC_API_KEY"))
         elif provider == "gemini":
             raw_url = chosen_url or os.environ.get("GEMINI_BASE_URL") or DEFAULT_GEMINI_URL
             url = _validate_base_url(raw_url)
             self.base_url = url[:-7] if url.endswith("/v1beta") else url
-            self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY")
+            self.api_key = _clean_key(api_key if api_key is not None else os.environ.get("GEMINI_API_KEY"))
         else:  # ollama
             raw_url = (chosen_url or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_URL).strip()
             if "://" not in raw_url:
                 raw_url = "http://" + raw_url
             self.base_url = _validate_base_url(raw_url)
-            self.api_key = api_key
+            self.api_key = _clean_key(api_key)
 
     def _require_key(self, env_var: str) -> str:
         if not self.api_key:
@@ -296,7 +316,8 @@ class HttpLLMProvider:
             )
             if "error" in data and "choices" not in data:
                 err = data["error"]
-                raise ProviderError(f"openai error: {err.get('message', err) if isinstance(err, dict) else err}")
+                msg = str(err.get("message", err) if isinstance(err, dict) else err)
+                raise ProviderError(f"openai error: {_scrub_key(msg, key)}")
             choices = data.get("choices") or []
             if not choices or not isinstance(choices[0], dict):
                 raise ProviderError("openai response has no choices")
@@ -326,7 +347,8 @@ class HttpLLMProvider:
             )
             if data.get("type") == "error" or ("error" in data and "content" not in data):
                 err = data.get("error")
-                raise ProviderError(f"anthropic error: {err.get('message', err) if isinstance(err, dict) else err}")
+                msg = str(err.get("message", err) if isinstance(err, dict) else err)
+                raise ProviderError(f"anthropic error: {_scrub_key(msg, key)}")
             blocks = data.get("content")
             if not isinstance(blocks, list):
                 raise ProviderError("anthropic response missing 'content' blocks")
@@ -360,7 +382,8 @@ class HttpLLMProvider:
             )
             if "error" in data and "candidates" not in data:
                 err = data["error"]
-                raise ProviderError(f"gemini error: {err.get('message', err) if isinstance(err, dict) else err}")
+                msg = str(err.get("message", err) if isinstance(err, dict) else err)
+                raise ProviderError(f"gemini error: {_scrub_key(msg, key)}")
             cands = data.get("candidates") or []
             if not cands or not isinstance(cands[0], dict):
                 raise ProviderError("gemini response has no candidates")
@@ -391,7 +414,7 @@ class HttpLLMProvider:
                 timeout=tout,
             )
             if "error" in data and not (data.get("message") or {}).get("content"):
-                raise ProviderError(f"ollama error: {data['error']}")
+                raise ProviderError(f"ollama error: {_scrub_key(str(data['error']), self.api_key)}")
             text = str((data.get("message") or {}).get("content", ""))
             self.last_usage = {
                 "tokens_in": int(data.get("prompt_eval_count") or 0),

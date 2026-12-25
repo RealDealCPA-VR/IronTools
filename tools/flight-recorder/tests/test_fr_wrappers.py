@@ -294,3 +294,34 @@ def test_trace_tool_success_custom_name_and_exception(tmp_path: Path) -> None:
     assert pairs[1][1].data["ok"] is False and pairs[1][1].data["output"] is None
     assert "ZeroDivisionError" in pairs[1][1].data["error"]
     assert pairs[1][1].data["latency_ms"] >= 0.0
+
+
+def test_client_proxy_supports_context_manager(tmp_path: Path) -> None:
+    events_seen: list[str] = []
+
+    class _CMClient(_FakeOpenAIClient):
+        def __enter__(self) -> "_CMClient":
+            events_seen.append("enter")
+            return self
+
+        def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> bool:
+            events_seen.append("exit")
+            return False
+
+    raw = _CMClient()
+    raw.next_chat_resp = types.SimpleNamespace(
+        model="gpt-4o-mini",
+        choices=[types.SimpleNamespace(message=types.SimpleNamespace(role="assistant", content="cm-ok", tool_calls=[]))],
+        usage=types.SimpleNamespace(prompt_tokens=4, completion_tokens=2),
+    )
+
+    with _rec(tmp_path) as rec:
+        with wrap_openai(raw, rec) as client:
+            r = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": "hi"}])
+            assert r is raw.next_chat_resp
+
+    assert events_seen == ["enter", "exit"]
+    assert len(rec.to_run().llm_calls) == 1
+    assert rec.to_run().llm_calls[0].data["response"] == "cm-ok"
+    rep = validate_file(tmp_path / "wrapped.jsonl")
+    assert rep.ok and rep.errors == [] and rep.warnings == [], rep.render()
