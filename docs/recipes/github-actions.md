@@ -53,7 +53,7 @@ fails.
 | `check-trace` | Cross-check an agent's recorded claims against workspace evidence | `runs/agent.jsonl` |
 | `verify-spec` | Evaluate a declarative JSON objective specification (`20` check types) | `specs/release_ready.json` |
 | `code-cycles` | Index a codebase and fail if Tarjan import cycles exist | `src/` |
-| `experiment-gate` | Run an experiment spec or compare `baseline.results.json::candidate.results.json` for statistical regressions | `bench/old.results.json::bench/new.results.json` |
+| `experiment-gate` | Gate a single results file (`gate`), run an experiment spec once and gate its decision, or compare `baseline.results.json::candidate.results.json` for regressions (`compare --fail-on-regression`) | `bench/old.results.json::bench/new.results.json` |
 
 ### Action inputs reference
 
@@ -65,7 +65,7 @@ fails.
 | `format` | `github-summary` | `text`, `json`, `md`, `sarif`, `junit`, or `github-summary` |
 | `sarif-file` | `""` | Optional path to also emit SARIF 2.1.0 |
 | `python-version` | `3.12` | Python version for `actions/setup-python@v5` |
-| `irontools-ref` | `""` | Optional pip spec (e.g. `irontools[all]`); defaults to installing from the action repo |
+| `irontools-ref` | `""` | Optional pip spec (e.g. `irontools[all]` or `irontools[all]==0.1.0`); defaults to installing from the action repo |
 
 ## 3. Gate PRs on zero import cycles (`code-cycles`)
 

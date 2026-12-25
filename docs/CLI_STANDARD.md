@@ -62,7 +62,7 @@ for piping.
 |---|---|
 | `irontools verify-run` | `text`, `json`, `md`, `sarif`, `junit`, `github-summary` |
 | `irontools-objective-verifier verify` / `check-trace` | `text`, `json`, `md`, `sarif`, `junit`, `github-summary` |
-| `irontools-experiment-engine run` / `compare` | `text`, `json`, `md`, `sarif`, `junit`, `github-summary` |
+| `irontools-experiment-engine run` / `gate` / `compare` / `report` | `text`, `json`, `md`, `sarif`, `junit`, `github-summary` |
 | `irontools-exception-engine clusters` / `report` / `test-rules` | `text`, `json`, `md`, `sarif`, `junit`, `github-summary` |
 | `irontools-code-indexer cycles` / `dead` | `text`, `json`, `md`, `sarif`, `junit`, `github-summary` |
 
@@ -72,10 +72,9 @@ Running `irontools init [--dir .]` scaffolds an idempotent local workspace:
 
 ```text
 .irontools/
-├── runs/            # IronTrace JSONL recordings
-├── indexes/         # SQLite code indexes (.code-index.db)
-├── reports/         # Verification, distillation, and experiment reports
-└── exceptions.db    # Exception Engine SQLite cluster store
+├── traces/          # IronTrace JSONL recordings
+├── artifacts/       # Verification, distillation, and compiled skill outputs
+└── cache/           # SQLite indexes & cached state
 irontools.toml       # Project-level IronTools configuration
 ```
 
@@ -92,20 +91,29 @@ TOML fallback parser on Python 3.10.
 
 ```toml
 [workspace]
-dir = ".irontools"
-runs_dir = ".irontools/runs"
-reports_dir = ".irontools/reports"
+name = "workspace"
+traces_dir = ".irontools/traces"
+artifacts_dir = ".irontools/artifacts"
+cache_dir = ".irontools/cache"
 
 [verify]
-default_format = "github-summary"
-allow_python = false
+format = "text"
+fail_on_warnings = false
 
-[distill]
-min_confidence = 0.8
-threshold = 1.0
+[optimize]
+min_examples = 2
+accuracy_threshold = 1.0
 
 [context]
 default_budget = 4000
+strategy = "optimizer"
+
+[ui]
+host = "127.0.0.1"
+port = 8765
+
+[mcp]
+workspace = "."
 ```
 
 ## 5. MCP server conventions

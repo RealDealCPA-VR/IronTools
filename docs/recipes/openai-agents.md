@@ -17,7 +17,7 @@ with Recorder(
     goal="Reconcile daily invoices and write summary.json",
     agent="billing-agent",
     inputs={"date": "2026-12-25"},
-    path=".irontools/runs/billing-01.jsonl",
+    path=".irontools/traces/billing-01.jsonl",
 ) as rec:
     client = wrap_openai(OpenAI(), rec)
 
@@ -47,10 +47,10 @@ Import them directly into valid [IronTrace v1](../IRONTRACE.md):
 
 ```bash
 # Auto-detect format (otel | openai | anthropic | gemini | claude-code | langgraph)
-irontools-flight-recorder import logs/openai_run.json --format auto -o .irontools/runs/imported.jsonl
+irontools-flight-recorder import logs/openai_run.json --format auto -o .irontools/traces/imported.jsonl
 
 # Explicit OpenAI format
-irontools-flight-recorder import logs/chat_transcript.json --format openai -o .irontools/runs/openai-01.jsonl
+irontools-flight-recorder import logs/chat_transcript.json --format openai -o .irontools/traces/openai-01.jsonl
 ```
 
 ## 3. Verify claims against real workspace evidence
@@ -59,14 +59,14 @@ Cross-check the agent's recorded summary and tool calls against actual files, da
 command outputs:
 
 ```bash
-irontools verify-run .irontools/runs/billing-01.jsonl --root . --format text
+irontools verify-run .irontools/traces/billing-01.jsonl --root . --format text
 ```
 
 To inspect what happened step-by-step or compare two runs:
 
 ```bash
-irontools flight-recorder timeline .irontools/runs/billing-01.jsonl
-irontools flight-recorder diff .irontools/runs/billing-01.jsonl .irontools/runs/billing-02.jsonl
+irontools flight-recorder timeline .irontools/traces/billing-01.jsonl
+irontools flight-recorder diff .irontools/traces/billing-01.jsonl .irontools/traces/billing-02.jsonl
 ```
 
 ## 4. Distill deterministic LLM calls with a live fallback
@@ -76,18 +76,25 @@ formatting calls with generated Python while keeping a live stdlib HTTP LLM fall
 creative steps:
 
 ```bash
-irontools optimize-traces .irontools/runs/ --out-dir build/distilled/
+irontools optimize-traces .irontools/traces/ --out-dir build/
 ```
 
-In your agent, route prompts through the generated module—only non-deterministic prompts hit
+`optimize-traces` writes the distilled module to `build/distilled/distilled_workflow.py`. In your
+agent, wrap the module with `DistilledLLM(fallback=...)` so only non-deterministic prompts hit
 `openai://gpt-4o-mini` (read via `OPENAI_API_KEY` using Python's built-in `urllib.request`):
 
 ```python
-from workflow_distiller.runtime import http_llm_provider
+from workflow_distiller import http_llm_provider
 import build.distilled.distilled_workflow as wf
 
 fallback = http_llm_provider("openai://gpt-4o-mini")
-answer, source = wf.route("Add 120.50 and 79.50", fallback=fallback)
+llm = wf.DistilledLLM(fallback=fallback)
+answer = llm("Add 120.50 and 79.50")
+
+# Or inspect routing directly without calling the fallback:
+routed = wf.route("Add 120.50 and 79.50")
+if routed.distilled:
+    print(routed.site, routed.response)
 ```
 
 ## Next steps

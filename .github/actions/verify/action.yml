@@ -7,7 +7,7 @@ inputs:
     required: false
     default: "verify-run"
   target:
-    description: "Target file or directory (IronTrace JSONL, objective spec JSON, repo dir for code-cycles, or experiment spec / 'old.json new.json' for experiment-gate)."
+    description: "Target file or directory (IronTrace JSONL, objective spec JSON, repo dir for code-cycles, or experiment spec / results JSON / 'old.results.json::new.results.json' for experiment-gate)."
     required: true
   root:
     description: "Workspace root directory used to resolve relative paths."
@@ -26,7 +26,7 @@ inputs:
     required: false
     default: "3.12"
   irontools-ref:
-    description: "Optional pip requirement or VCS spec (e.g. 'irontools[all]' or 'git+https://github.com/RealDealCPA-VR/IronTools.git@main'). Defaults to installing from this action's repository."
+    description: "Optional pip requirement spec (e.g. 'irontools[all]' or 'irontools[all]==0.1.0'). Defaults to installing from this action's repository."
     required: false
     default: ""
 
@@ -105,6 +105,7 @@ runs:
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
       run: |
         python - <<'PY'
+        import json
         import os
         import shlex
         import shutil
@@ -113,6 +114,13 @@ runs:
         import tempfile
         from pathlib import Path
 
+        for _stream in (sys.stdout, sys.stderr):
+            try:
+                _stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+            except Exception:
+                pass
+
+        SUB_ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         VALID_MODES = ("verify-run", "check-trace", "verify-spec", "code-cycles", "experiment-gate")
         VALID_FORMATS = ("text", "json", "md", "sarif", "junit", "github-summary")
         EXT_BY_FORMAT = {
@@ -141,51 +149,68 @@ runs:
             exe = shutil.which(cli)
             return [exe] if exe else [sys.executable, "-m", module]
 
-        def _build_cmd(out_fmt: str, tmp_dir: Path) -> tuple[list[str], list[list[str]]]:
+        def _is_experiment_results(path: Path) -> bool:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                return False
+            return isinstance(data, dict) and "decision" in data
+
+        def _plan_commands(tmp_dir: Path) -> tuple[list[list[str]], list[str]]:
+            """Return (one_time_prep_cmds, command_prefix_accepting_--format)."""
             prep: list[list[str]] = []
             if mode == "verify-run":
-                cmd = [*_tool_argv("irontools", "irontools"), "verify-run", target, "--root", root, "--format", out_fmt]
-                return cmd, prep
+                return prep, [*_tool_argv("irontools", "irontools"), "verify-run", target, "--root", root]
             if mode == "check-trace":
-                cmd = [*_tool_argv("irontools-objective-verifier", "objective_verifier"), "check-trace", target, "--root", root, "--format", out_fmt]
-                return cmd, prep
+                return prep, [*_tool_argv("irontools-objective-verifier", "objective_verifier"), "check-trace", target, "--root", root]
             if mode == "verify-spec":
-                cmd = [*_tool_argv("irontools-objective-verifier", "objective_verifier"), "verify", target, "--root", root, "--format", out_fmt]
-                return cmd, prep
+                return prep, [*_tool_argv("irontools-objective-verifier", "objective_verifier"), "verify", target, "--root", root]
             if mode == "code-cycles":
                 db_path = str(tmp_dir / "code-index.db")
                 base = _tool_argv("irontools-code-indexer", "code_indexer")
                 prep.append([*base, "index", target, "--db", db_path])
-                cmd = [*base, "cycles", "--db", db_path, "--fail", "--format", out_fmt]
-                return cmd, prep
+                return prep, [*base, "cycles", "--db", db_path, "--fail"]
             if mode == "experiment-gate":
                 base = _tool_argv("irontools-experiment-engine", "experiment_engine")
                 if "::" in target:
                     old_p, new_p = [part.strip() for part in target.split("::", 1)]
-                    cmd = [*base, "compare", old_p, new_p, "--fail-on-regression", "--format", out_fmt]
-                elif Path(target).exists():
-                    cmd = [*base, "run", target, "--format", out_fmt]
-                else:
-                    parts = shlex.split(target, posix=(os.name != "nt"))
-                    if len(parts) == 2:
-                        cmd = [*base, "compare", parts[0], parts[1], "--fail-on-regression", "--format", out_fmt]
-                    else:
-                        cmd = [*base, "run", target, "--format", out_fmt]
-                return cmd, prep
+                    return prep, [*base, "compare", old_p, new_p, "--fail-on-regression"]
+                tpath = Path(target)
+                if tpath.is_file():
+                    if _is_experiment_results(tpath):
+                        return prep, [*base, "gate", str(tpath)]
+                    results_out = str(tmp_dir / "experiment.results.json")
+                    prep.append([*base, "run", str(tpath), "--out", results_out, "--quiet"])
+                    return prep, [*base, "gate", results_out]
+                parts = shlex.split(target, posix=(os.name != "nt"))
+                if len(parts) == 2:
+                    return prep, [*base, "compare", parts[0], parts[1], "--fail-on-regression"]
+                results_out = str(tmp_dir / "experiment.results.json")
+                prep.append([*base, "run", target, "--out", results_out, "--quiet"])
+                return prep, [*base, "gate", results_out]
             raise AssertionError(mode)
 
         base_tmp = Path(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())
         work_dir = Path(tempfile.mkdtemp(prefix="irontools-verify-", dir=str(base_tmp)))
         report_path = work_dir / f"irontools-{mode}{EXT_BY_FORMAT[fmt]}"
 
-        cmd, prep_cmds = _build_cmd(fmt, work_dir)
+        prep_cmds, cmd_prefix = _plan_commands(work_dir)
         for pcmd in prep_cmds:
-            prep_res = subprocess.run(pcmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            prep_res = subprocess.run(
+                pcmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=SUB_ENV
+            )
             if prep_res.returncode != 0:
                 sys.stderr.write(prep_res.stderr or prep_res.stdout)
                 raise SystemExit(prep_res.returncode)
 
-        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        proc = subprocess.run(
+            [*cmd_prefix, "--format", fmt],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=SUB_ENV,
+        )
         report_text = proc.stdout or proc.stderr or ""
         report_path.write_text(report_text, encoding="utf-8", newline="\n")
 
@@ -195,10 +220,18 @@ runs:
             if fmt == "sarif":
                 sarif_dest.write_text(report_text, encoding="utf-8", newline="\n")
             else:
-                sarif_cmd, _ = _build_cmd("sarif", work_dir)
-                sarif_proc = subprocess.run(sarif_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+                sarif_proc = subprocess.run(
+                    [*cmd_prefix, "--format", "sarif"],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=SUB_ENV,
+                )
                 if sarif_proc.stdout.strip():
                     sarif_dest.write_text(sarif_proc.stdout, encoding="utf-8", newline="\n")
+                elif sarif_proc.stderr:
+                    sys.stderr.write(sarif_proc.stderr)
 
         status = "pass" if proc.returncode == 0 else "fail"
         gh_output = os.environ.get("GITHUB_OUTPUT")

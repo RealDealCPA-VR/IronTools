@@ -387,7 +387,7 @@ Turnkey cross-tool pipelines:
 
 ```bash
 irontools verify-run path/to/run.jsonl --root . --format github-summary
-irontools optimize-traces .irontools/runs/ --out-dir build/optimized
+irontools optimize-traces .irontools/traces/ --out-dir .irontools/artifacts/optimized
 irontools context-pack . --query "Fix invoice rounding" --budget 3000
 ```
 
@@ -503,6 +503,8 @@ Every suite also passes in one combined pytest session. CI runs each suite in is
 
 ```
 IronTools/
+├── pyproject.toml                # unified irontools meta-package (extras: observe, prepare, test, learn, all)
+├── src/irontools/                # unified CLI, native MCP server, cross-tool pipelines & local Web UI
 ├── tools/                        # fifteen independent packages, one per tool
 │   └── <tool>/
 │       ├── PLAN.md               # the build-out plan (every box ticked)

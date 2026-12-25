@@ -120,9 +120,7 @@ def validate_json_schema(
 
     if "const" in schema:
         expected_const = schema["const"]
-        if type(instance) is bool and type(expected_const) is not bool:
-            errors.append(f"{path}: expected const {expected_const!r}, got {instance!r}")
-        elif instance != expected_const:
+        if (type(instance) is bool) != (type(expected_const) is bool) or instance != expected_const:
             errors.append(f"{path}: expected const {expected_const!r}, got {instance!r}")
 
     if "enum" in schema:
@@ -421,6 +419,10 @@ def test_schema_accepts_all_types_and_rejects_violations() -> None:
         errs = validate_json_schema(bad, schema)
         assert errs, f"expected schema violation for {bad!r}"
 
+    # Verify validator rejects 1 vs const: true and True vs const: 1
+    assert validate_json_schema(1, {"const": True})
+    assert validate_json_schema(True, {"const": 1})
+
 
 # ---------------------------------------------------------------------------
 # 2. All 4 IronTrace producers
@@ -618,11 +620,8 @@ def _exercise_consumer(consumer: str, trace_path: Path, scenario: str) -> None:
         raw = trace_path.read_text(encoding="utf-8", errors="replace")
         assert detect_format(raw) == "irontrace"
         errs = parse_file(trace_path)
-        if scenario == "failed_tool_null_output":
-            assert len(errs) >= 1
-            assert any("TimeoutError" in e.exception.exc_type or "timed out" in e.message for e in errs)
-        else:
-            assert isinstance(errs, list)
+        assert len(errs) >= 1, f"expected extracted error for exception-engine ({scenario})"
+        assert any("TimeoutError" in e.exception.exc_type or "timed out" in e.message for e in errs)
         return
 
     if consumer == "objective-verifier":
@@ -706,7 +705,7 @@ SCENARIO_CASES = (
 def test_consumer_irontrace_conformance(tmp_path: Path, consumer: str, scenario: str) -> None:
     schema = _load_schema()
     events = _canonical_events(
-        include_failure=(scenario == "failed_tool_null_output"),
+        include_failure=(scenario == "failed_tool_null_output" or consumer == "exception-engine"),
         include_run_end=(scenario != "missing_run_end"),
         forward_compat=(scenario == "forward_compat"),
     )

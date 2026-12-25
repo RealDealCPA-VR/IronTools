@@ -55,10 +55,10 @@ Convert any Claude Code (or Codex) JSONL session transcript into a validated
 ```bash
 irontools-flight-recorder import ~/.claude/projects/my-repo/session.jsonl \
   --format claude-code \
-  -o .irontools/runs/session-01.jsonl
+  -o .irontools/traces/session-01.jsonl
 
 # Confirm 100% conformance against the IronTrace v1 spec (0 errors, 0 warnings)
-irontools flight-recorder validate .irontools/runs/session-01.jsonl
+irontools flight-recorder validate .irontools/traces/session-01.jsonl
 ```
 
 ## 4. Independently verify what the agent claimed it did
@@ -67,7 +67,7 @@ Catch hallucinated file writes, partial edits, or ignored tool errors by cross-c
 imported trace against your actual workspace:
 
 ```bash
-irontools verify-run .irontools/runs/session-01.jsonl \
+irontools verify-run .irontools/traces/session-01.jsonl \
   --root . \
   --format md
 ```
@@ -77,11 +77,11 @@ irontools verify-run .irontools/runs/session-01.jsonl \
 
 ## 5. Distill repetitive calls & browse runs in the local Web UI
 
-Once you have collected several successful runs in `.irontools/runs/`:
+Once you have collected several successful runs in `.irontools/traces/`:
 
 ```bash
 # Produce one unified ROI report (replaceable LLM calls, token/latency savings, compiled skills)
-irontools optimize-traces .irontools/runs/ --out-dir .irontools/reports/
+irontools optimize-traces .irontools/traces/ --out-dir .irontools/artifacts/
 
 # Launch the zero-dep local dashboard to inspect timelines, diffs, exceptions & savings
 irontools ui --dir .irontools

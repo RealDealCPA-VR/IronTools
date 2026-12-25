@@ -35,9 +35,9 @@ Record production runs with `flight-recorder` (or import them via `irontools-fli
 then run the unified optimization pipeline:
 
 ```bash
-irontools optimize-traces .irontools/runs/ \
+irontools optimize-traces .irontools/traces/ \
   --prices tools/workflow-distiller/examples/prices.json \
-  --out-dir build/optimized/ \
+  --out-dir .irontools/artifacts/optimized \
   --format md
 ```
 
@@ -52,8 +52,8 @@ irontools workflow-distiller distill tools/workflow-distiller/examples/traces/su
   --prices tools/workflow-distiller/examples/prices.json \
   -o build/support_distilled
 
-irontools workflow-distiller verify build/support_distilled/plan.json \
-  tools/workflow-distiller/examples/traces/support/holdout
+irontools workflow-distiller verify tools/workflow-distiller/examples/traces/support/holdout \
+  --plan build/support_distilled/plan.json
 ```
 
 `workflow-distiller` tests nine verified synthesizers (constant, lookup, arithmetic, regex
@@ -82,7 +82,7 @@ irontools model-profiler run \
   -m anthropic://claude-sonnet-4-20250514 \
   --out runs/profile
 
-irontools model-profiler route runs/profile --out build/model_router.py
+irontools model-profiler route runs/profile --python build/model_router.py
 ```
 
 ## Step 5: Track your own throughput & savings reproducibly
