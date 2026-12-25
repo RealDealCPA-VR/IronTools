@@ -1,0 +1,12 @@
+{"v":1,"run_id":"backup-app-notify","seq":0,"ts":1766700000.0,"type":"run_start","data":{"goal":"Back up a configuration file and notify the team","agent":"ops-agent","inputs":{"src":"/etc/app/config.yaml","dest_dir":"/backups/2026-12-01","channel":"#ops"}}}
+{"v":1,"run_id":"backup-app-notify","seq":1,"ts":1766700000.01,"type":"decision","data":{"thought":"Read the source file first so the checksum matches what we copy"}}
+{"v":1,"run_id":"backup-app-notify","seq":2,"ts":1766700000.02,"type":"tool_call","span_id":"s1","data":{"tool":"read_file","args":{"path":"/etc/app/config.yaml"},"call_id":"c1"}}
+{"v":1,"run_id":"backup-app-notify","seq":3,"ts":1766700000.03,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":true,"output":"port: 8080\nworkers: 4\n","latency_ms":5.0}}
+{"v":1,"run_id":"backup-app-notify","seq":4,"ts":1766700000.04,"type":"tool_call","span_id":"s2","data":{"tool":"checksum","args":{"content":"port: 8080\nworkers: 4\n"},"call_id":"c2"}}
+{"v":1,"run_id":"backup-app-notify","seq":5,"ts":1766700000.05,"type":"tool_result","span_id":"s2","data":{"call_id":"c2","ok":true,"output":"sha256:7994c310a4e77b97","latency_ms":5.0}}
+{"v":1,"run_id":"backup-app-notify","seq":6,"ts":1766700000.06,"type":"tool_call","span_id":"s3","data":{"tool":"write_file","args":{"path":"/backups/2026-12-01/config.yaml","content":"port: 8080\nworkers: 4\n"},"call_id":"c3"}}
+{"v":1,"run_id":"backup-app-notify","seq":7,"ts":1766700000.07,"type":"tool_result","span_id":"s3","data":{"call_id":"c3","ok":true,"output":{"path":"/backups/2026-12-01/config.yaml","bytes":22},"latency_ms":5.0}}
+{"v":1,"run_id":"backup-app-notify","seq":8,"ts":1766700000.08,"type":"decision","data":{"thought":"A channel was given, so tell people where the backup is"}}
+{"v":1,"run_id":"backup-app-notify","seq":9,"ts":1766700000.09,"type":"tool_call","span_id":"s4","data":{"tool":"notify","args":{"channel":"#ops","message":"Backed up /etc/app/config.yaml to /backups/2026-12-01/config.yaml (sha256:7994c310a4e77b97)"},"call_id":"c4"}}
+{"v":1,"run_id":"backup-app-notify","seq":10,"ts":1766700000.1,"type":"tool_result","span_id":"s4","data":{"call_id":"c4","ok":true,"output":{"delivered":true},"latency_ms":5.0}}
+{"v":1,"run_id":"backup-app-notify","seq":11,"ts":1766700000.11,"type":"run_end","data":{"status":"success","outcome":{"backup":"/backups/2026-12-01/config.yaml","checksum":"sha256:7994c310a4e77b97"}}}

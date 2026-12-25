@@ -1,0 +1,9 @@
+{"v":1,"run_id":"triage-cli","seq":0,"ts":1766800200.0,"type":"run_start","data":{"goal":"Label open issues by type and post a summary","agent":"triage-agent","inputs":{"repo":"acme/cli"}}}
+{"v":1,"run_id":"triage-cli","seq":1,"ts":1766800200.01,"type":"tool_call","span_id":"s1","data":{"tool":"list_issues","args":{"repo":"acme/cli","state":"open"},"call_id":"c1"}}
+{"v":1,"run_id":"triage-cli","seq":2,"ts":1766800200.02,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":true,"output":[{"number":55,"title":"Install fails on Windows","body":"pip error about long paths."}],"latency_ms":5.0}}
+{"v":1,"run_id":"triage-cli","seq":3,"ts":1766800200.03,"type":"llm_call","data":{"model":"small-model","prompt":"Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: Install fails on Windows\nBody: pip error about long paths.","response":"bug","tokens_in":35,"tokens_out":1,"latency_ms":300.0}}
+{"v":1,"run_id":"triage-cli","seq":4,"ts":1766800200.04,"type":"tool_call","span_id":"s2","data":{"tool":"add_label","args":{"repo":"acme/cli","number":55,"label":"bug"},"call_id":"c2"}}
+{"v":1,"run_id":"triage-cli","seq":5,"ts":1766800200.05,"type":"tool_result","span_id":"s2","data":{"call_id":"c2","ok":true,"output":{"ok":true},"latency_ms":5.0}}
+{"v":1,"run_id":"triage-cli","seq":6,"ts":1766800200.06,"type":"tool_call","span_id":"s3","data":{"tool":"post_summary","args":{"repo":"acme/cli","text":"Labelled 1 issues: bug"},"call_id":"c3"}}
+{"v":1,"run_id":"triage-cli","seq":7,"ts":1766800200.07,"type":"tool_result","span_id":"s3","data":{"call_id":"c3","ok":true,"output":{"url":"https://example.invalid/acme/cli/summary"},"latency_ms":5.0}}
+{"v":1,"run_id":"triage-cli","seq":8,"ts":1766800200.08,"type":"run_end","data":{"status":"success","outcome":{"labelled":1,"labels":["bug"]}}}

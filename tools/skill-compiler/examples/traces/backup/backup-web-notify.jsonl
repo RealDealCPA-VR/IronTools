@@ -1,0 +1,12 @@
+{"v":1,"run_id":"backup-web-notify","seq":0,"ts":1766700200.0,"type":"run_start","data":{"goal":"Back up a configuration file and notify the team","agent":"ops-agent","inputs":{"src":"/srv/web/nginx.conf","dest_dir":"/mnt/archive/web","channel":"#infra"}}}
+{"v":1,"run_id":"backup-web-notify","seq":1,"ts":1766700200.01,"type":"decision","data":{"thought":"Read the source file first so the checksum matches what we copy"}}
+{"v":1,"run_id":"backup-web-notify","seq":2,"ts":1766700200.02,"type":"tool_call","span_id":"s1","data":{"tool":"read_file","args":{"path":"/srv/web/nginx.conf"},"call_id":"c1"}}
+{"v":1,"run_id":"backup-web-notify","seq":3,"ts":1766700200.03,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":true,"output":"worker_processes auto;\nevents { worker_connections 1024; }\n","latency_ms":5.0}}
+{"v":1,"run_id":"backup-web-notify","seq":4,"ts":1766700200.04,"type":"tool_call","span_id":"s2","data":{"tool":"checksum","args":{"content":"worker_processes auto;\nevents { worker_connections 1024; }\n"},"call_id":"c2"}}
+{"v":1,"run_id":"backup-web-notify","seq":5,"ts":1766700200.05,"type":"tool_result","span_id":"s2","data":{"call_id":"c2","ok":true,"output":"sha256:54c1c472396da6d3","latency_ms":5.0}}
+{"v":1,"run_id":"backup-web-notify","seq":6,"ts":1766700200.06,"type":"tool_call","span_id":"s3","data":{"tool":"write_file","args":{"path":"/mnt/archive/web/nginx.conf","content":"worker_processes auto;\nevents { worker_connections 1024; }\n"},"call_id":"c3"}}
+{"v":1,"run_id":"backup-web-notify","seq":7,"ts":1766700200.07,"type":"tool_result","span_id":"s3","data":{"call_id":"c3","ok":true,"output":{"path":"/mnt/archive/web/nginx.conf","bytes":59},"latency_ms":5.0}}
+{"v":1,"run_id":"backup-web-notify","seq":8,"ts":1766700200.08,"type":"decision","data":{"thought":"A channel was given, so tell people where the backup is"}}
+{"v":1,"run_id":"backup-web-notify","seq":9,"ts":1766700200.09,"type":"tool_call","span_id":"s4","data":{"tool":"notify","args":{"channel":"#infra","message":"Backed up /srv/web/nginx.conf to /mnt/archive/web/nginx.conf (sha256:54c1c472396da6d3)"},"call_id":"c4"}}
+{"v":1,"run_id":"backup-web-notify","seq":10,"ts":1766700200.1,"type":"tool_result","span_id":"s4","data":{"call_id":"c4","ok":true,"output":{"delivered":true},"latency_ms":5.0}}
+{"v":1,"run_id":"backup-web-notify","seq":11,"ts":1766700200.11,"type":"run_end","data":{"status":"success","outcome":{"backup":"/mnt/archive/web/nginx.conf","checksum":"sha256:54c1c472396da6d3"}}}
