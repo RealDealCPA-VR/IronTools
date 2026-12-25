@@ -14,7 +14,7 @@ BUILTIN_NAMES = frozenset(dir(builtins)) | {"__name__", "__file__", "__doc__", "
 
 def module_name_for(path: str) -> tuple[str, bool]:
     """Repo-relative path -> (dotted module name, is_package). ``src/``/``lib/`` prefixes are dropped."""
-    p = PurePosixPath(path)
+    p = PurePosixPath(path.replace("\\", "/"))
     parts = list(p.with_suffix("").parts)
     if len(parts) > 1 and parts[0] in ("src", "lib"):
         parts = parts[1:]
@@ -28,7 +28,10 @@ def resolve_relative(module: str, is_package: bool, level: int, target: str | No
     """Resolve ``from <level dots><target> import ...`` inside ``module`` to an absolute name."""
     if level == 0:
         return target or ""
-    parts = module.split(".") if module else []
+    if is_package and module == "__init__":
+        parts: list[str] = []
+    else:
+        parts = module.split(".") if module else []
     pkg = parts if is_package else parts[:-1]
     if level > 1:
         pkg = pkg[: max(0, len(pkg) - (level - 1))]
@@ -109,7 +112,7 @@ def _local_types(fn: ast.AST) -> dict[str, str]:
         t = _type_name(a.annotation)
         if t:
             types[a.arg] = t
-    stack = list(getattr(fn, "body", []))
+    stack = list(reversed(getattr(fn, "body", [])))
     while stack:
         node = stack.pop()
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
@@ -121,14 +124,24 @@ def _local_types(fn: ast.AST) -> dict[str, str]:
                 types.setdefault(node.targets[0].id, t)
         elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             t = _type_name(node.annotation)
+            if not t and isinstance(node.value, ast.Call):
+                cand = dotted(node.value.func)
+                if cand and cand.split(".")[-1][:1].isupper():
+                    t = cand
             if t:
                 types.setdefault(node.target.id, t)
-        stack.extend(ast.iter_child_nodes(node))
+        elif isinstance(node, ast.withitem) and isinstance(node.optional_vars, ast.Name) \
+                and isinstance(node.context_expr, ast.Call):
+            t = dotted(node.context_expr.func)
+            if t and t.split(".")[-1][:1].isupper():
+                types.setdefault(node.optional_vars.id, t)
+        stack.extend(reversed(list(ast.iter_child_nodes(node))))
     return types
 
 
 def _assigned_names(fn: ast.AST) -> set[str]:
     names: set[str] = set()
+    non_locals: set[str] = set()
     args = getattr(fn, "args", None)
     if isinstance(args, ast.arguments):
         for a in args.posonlyargs + args.args + args.kwonlyargs:
@@ -145,13 +158,26 @@ def _assigned_names(fn: ast.AST) -> set[str]:
             continue
         if isinstance(node, ast.Lambda):
             continue
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            # Comprehension targets live in their own scope in Python 3, but walrus (:=) binds enclosing scope.
+            for sub in ast.walk(node):
+                if isinstance(sub, ast.NamedExpr) and isinstance(sub.target, ast.Name):
+                    names.add(sub.target.id)
+            continue
         if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
             names.add(node.id)
         elif isinstance(node, ast.ExceptHandler) and node.name:
             names.add(node.name)
         elif isinstance(node, (ast.Global, ast.Nonlocal)):
-            names.difference_update(node.names)
+            non_locals.update(node.names)
+        elif hasattr(ast, "MatchAs") and isinstance(node, ast.MatchAs) and node.name:
+            names.add(node.name)
+        elif hasattr(ast, "MatchStar") and isinstance(node, ast.MatchStar) and node.name:
+            names.add(node.name)
+        elif hasattr(ast, "MatchMapping") and isinstance(node, ast.MatchMapping) and node.rest:
+            names.add(node.rest)
         stack.extend(ast.iter_child_nodes(node))
+    names -= non_locals
     return names
 
 
@@ -167,6 +193,7 @@ class _Visitor(ast.NodeVisitor):
         self.scope: list[tuple[str, str, set[str]]] = []
         self.nested_defs: dict[str, set[str]] = {}
         self.local_types: dict[str, dict[str, str]] = {}
+        self._seen_quals: set[str] = set()
 
     # -- helpers ---------------------------------------------------------------------
     def _qual(self, name: str) -> str:
@@ -205,9 +232,11 @@ class _Visitor(ast.NodeVisitor):
 
     def _local_type(self, head: str) -> str | None:
         for qual, kind, names in reversed(self.scope):
-            if kind == "function":
-                return self.local_types.get(qual, {}).get(head)
+            if kind == "class":
+                continue
             if head in names:
+                if kind == "function":
+                    return self.local_types.get(qual, {}).get(head)
                 return None
         return None
 
@@ -246,6 +275,7 @@ class _Visitor(ast.NodeVisitor):
         for kw in node.keywords:
             self.visit(kw.value)
         sig = f"class {node.name}" + (f"({', '.join(_unparse(b) for b in node.bases)})" if node.bases else "")
+        self._seen_quals.add(self._qual(node.name))
         self.symbols.append(Symbol(
             name=node.name, qualname=self._qual(node.name), kind="class", line=node.lineno,
             end_line=getattr(node, "end_lineno", node.lineno) or node.lineno, col=node.col_offset, signature=sig,
@@ -267,6 +297,7 @@ class _Visitor(ast.NodeVisitor):
         sig = f"{'async ' if is_async else ''}def {node.name}({_unparse(node.args)})"
         if node.returns is not None:
             sig += f" -> {_unparse(node.returns)}"
+        self._seen_quals.add(self._qual(node.name))
         self.symbols.append(Symbol(
             name=node.name, qualname=self._qual(node.name), kind=kind, line=node.lineno,
             end_line=getattr(node, "end_lineno", node.lineno) or node.lineno, col=node.col_offset, signature=sig,
@@ -305,21 +336,27 @@ class _Visitor(ast.NodeVisitor):
 
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         if (not self.scope or self._in_class()) and isinstance(node.target, ast.Name):
-            self._variable(node.target.id, node, _unparse(node.annotation))
+            if node.target.id == "__all__" and not self.scope and isinstance(node.value, (ast.List, ast.Tuple)):
+                self.all_names = [e.value for e in node.value.elts
+                                  if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+            else:
+                self._variable(node.target.id, node, _unparse(node.annotation))
         self._visit_annotation(node.annotation)
         if node.value is not None:
             self.visit(node.value)
 
     def _variable(self, name: str, node: ast.AST, annotation: str = "") -> None:
-        if any(s.qualname == self._qual(name) for s in self.symbols):
+        qual = self._qual(name)
+        if qual in self._seen_quals:
             return
+        self._seen_quals.add(qual)
         value = getattr(node, "value", None)
         sig = f"{name}: {annotation}" if annotation else name
         if value is not None:
             text = _unparse(value)
             sig += " = " + (text if len(text) <= 60 else text[:57] + "...")
         self.symbols.append(Symbol(
-            name=name, qualname=self._qual(name), kind="attribute" if self._in_class() else "variable",
+            name=name, qualname=qual, kind="attribute" if self._in_class() else "variable",
             line=getattr(node, "lineno", 0), end_line=getattr(node, "end_lineno", 0) or getattr(node, "lineno", 0),
             col=getattr(node, "col_offset", 0), signature=sig, parent=self._cur(), exported=not name.startswith("_"),
         ))
@@ -410,13 +447,16 @@ def _comments(source: str) -> dict[int, str]:
 
 
 def parse_python(source: str, path: str, module: str | None = None) -> FileIndex:
-    mod, is_pkg = module_name_for(path)
+    norm_path = path.replace("\\", "/")
+    if source.startswith("\ufeff"):
+        source = source[1:]
+    mod, is_pkg = module_name_for(norm_path)
     if module:
         mod = module
-    fi = FileIndex(path=path, lang="python", module=mod, lines=source.count("\n") + 1)
+    fi = FileIndex(path=norm_path, lang="python", module=mod, lines=source.count("\n") + 1)
     try:
-        tree = ast.parse(source, filename=path)
-    except (SyntaxError, ValueError) as e:
+        tree = ast.parse(source, filename=norm_path)
+    except (SyntaxError, ValueError, RecursionError) as e:
         fi.error = f"syntax error: {e}"
         fi.symbols = [Symbol(name=mod.rsplit(".", 1)[-1], qualname="", kind="module", line=1, end_line=fi.lines,
                              signature=f"module {mod}")]

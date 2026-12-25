@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -24,11 +25,17 @@ def _db_path(args) -> str:
     return args.db or os.environ.get("CODE_INDEXER_DB") or DEFAULT_DB
 
 
-def _open(args, must_exist: bool = True) -> CodeIndex:
+def _open(args, must_exist: bool = True, read_only: bool | None = None) -> CodeIndex:
     path = _db_path(args)
     if must_exist and not Path(path).is_file():
         raise CliError(f"index not found: {path} (run `index` first or pass --db)")
-    return CodeIndex(path)
+    return CodeIndex(path, read_only=must_exist if read_only is None else read_only)
+
+
+def _check_depth(depth: int) -> int:
+    if depth < 0:
+        raise CliError(f"depth must be >= 0, got {depth}")
+    return depth
 
 
 def _emit(args, data, text_fn) -> None:
@@ -65,12 +72,22 @@ def spec_list(items) -> str:
 
 def cmd_index(args) -> int:
     idx = _open(args, must_exist=False)
+    removed_repos: list[str] = []
+    missing_repos: list[str] = []
     try:
         if args.remove:
             for name in args.remove:
-                ok = idx.remove_repo(name)
-                print(f"removed {name}" if ok else f"no such repo: {name}", file=sys.stderr if not ok else sys.stdout)
+                if idx.remove_repo(name):
+                    removed_repos.append(name)
+                else:
+                    missing_repos.append(name)
             if not args.paths:
+                def remove_text(_):
+                    for name in removed_repos:
+                        print(f"removed {name}")
+                    for name in missing_repos:
+                        print(f"no such repo: {name}", file=sys.stderr)
+                _emit(args, {"removed": removed_repos, "not_found": missing_repos}, remove_text)
                 return 0
         if not args.paths:
             raise CliError("give at least one repository path")
@@ -85,12 +102,21 @@ def cmd_index(args) -> int:
     finally:
         idx.close()
 
+    data = stats.to_dict()
+    if args.remove:
+        data["removed_repos"] = removed_repos
+        data["not_found_repos"] = missing_repos
+
     def text(d):
+        for name in removed_repos:
+            print(f"removed {name}")
+        for name in missing_repos:
+            print(f"no such repo: {name}", file=sys.stderr)
         print(f"indexed {', '.join(d['repos'])}: +{d['added']} added, ~{d['updated']} updated, -{d['removed']} removed, "
               f"{d['unchanged']} unchanged; {d['symbols']} symbols in {d['seconds']}s -> {_db_path(args)}")
         for e in d["errors"]:
             print(f"  warning: {e}")
-    _emit(args, stats.to_dict(), text)
+    _emit(args, data, text)
     return 0
 
 
@@ -157,15 +183,16 @@ def cmd_refs(args) -> int:
 
 
 def _calls(args, reverse: bool) -> int:
+    depth = _check_depth(args.depth)
     with _open(args) as idx:
         g = Graph(idx)
         syms = _resolve_symbols(g, args.symbol, args.repo)
         ids = [s.id for s in syms]
-        res = g.callers(ids, args.depth) if reverse else g.callees(ids, args.depth, include_unresolved=args.unresolved)
+        res = g.callers(ids, depth) if reverse else g.callees(ids, depth, include_unresolved=args.unresolved)
 
     def text(rows):
         label = "callers" if reverse else "callees"
-        print(f"{label} of {', '.join(s.display for s in syms)} (depth {args.depth}): {len(rows)}")
+        print(f"{label} of {', '.join(s.display for s in syms)} (depth {depth}): {len(rows)}")
         for r in rows:
             if r.get("unresolved"):
                 print(f"  {'  ' * (r['depth'] - 1)}{r['display']}  (unresolved, line {r['call_line']})")
@@ -184,16 +211,17 @@ def cmd_callees(args) -> int:
 
 
 def cmd_deps(args) -> int:
+    depth = _check_depth(args.depth)
     with _open(args) as idx:
         g = Graph(idx)
         mods = _resolve_modules(g, args.module, args.repo)
         ids = [m.file_id for m in mods]
-        rows = g.deps(ids, args.depth, reverse=args.reverse)
+        rows = g.deps(ids, depth, reverse=args.reverse)
         external = g.external_deps(ids) if args.external else []
 
     def text(_):
         what = "dependents" if args.reverse else "dependencies"
-        print(f"{what} of {', '.join(m.module for m in mods)} (depth {args.depth}): {len(rows)}")
+        print(f"{what} of {', '.join(m.module for m in mods)} (depth {depth}): {len(rows)}")
         for r in rows:
             names = f"  ({', '.join(r['names'])})" if r["names"] else ""
             print(f"  {'  ' * (r['depth'] - 1)}{r['module']}  {r['repo']}:{r['path']}{names}")
@@ -221,13 +249,14 @@ def cmd_path(args) -> int:
 
 
 def cmd_impact(args) -> int:
+    depth = _check_depth(args.depth)
     with _open(args) as idx:
         g = Graph(idx)
         syms = [] if args.module else g.find(args.target, args.repo)
         mods = g.find_module(args.target, args.repo) if (args.module or not syms) else []
         if not syms and not mods:
             raise CliError(f"no symbol or module matches {args.target!r}")
-        res = g.impact([s.id for s in syms], [m.file_id for m in mods], depth=args.depth)
+        res = g.impact([s.id for s in syms], [m.file_id for m in mods], depth=depth)
         res["target"] = [s.display for s in syms] + [m.module for m in mods]
 
     def text(r):
@@ -254,8 +283,8 @@ def cmd_cycles(args) -> int:
         if not d:
             print("no import cycles")
         for i, c in enumerate(d, 1):
-            repo = c["modules"][0]["repo"]
-            print(f"cycle {i} ({repo}, {len(c['modules'])} modules): {' -> '.join(c['path'])}")
+            repos = ", ".join(sorted({m["repo"] for m in c["modules"]}))
+            print(f"cycle {i} ({repos}, {len(c['modules'])} modules): {' -> '.join(c['path'])}")
     _emit(args, data, text)
     return 1 if (args.fail and comps) else 0
 
@@ -302,6 +331,8 @@ def cmd_stats(args) -> int:
 
 
 def cmd_export(args) -> int:
+    depth = _check_depth(args.depth)
+    fmt = "json" if args.json else args.format
     with _open(args) as idx:
         g = Graph(idx)
         focus: list[int] = []
@@ -310,7 +341,7 @@ def cmd_export(args) -> int:
                 focus = [m.file_id for m in _resolve_modules(g, args.focus, args.repo)]
             else:
                 focus = [s.id for s in _resolve_symbols(g, args.focus, args.repo)]
-        out = g.export(args.kind, args.format, repo=args.repo, focus=focus, depth=args.depth)
+        out = g.export(args.kind, fmt, repo=args.repo, focus=focus, depth=depth)
     if args.output:
         Path(args.output).write_text(out, encoding="utf-8")
         print(f"wrote {args.output}", file=sys.stderr)
@@ -322,7 +353,8 @@ def cmd_export(args) -> int:
 # ---------------------------------------------------------------------------------------- parser
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="code-indexer", description="Semantic code indexer: search and graph queries "
+    p = argparse.ArgumentParser(prog="irontools-code-indexer",
+                                description="Semantic code indexer: search and graph queries "
                                 "over Python and JS/TS repositories.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     common = argparse.ArgumentParser(add_help=False)
@@ -420,14 +452,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # UTF-8 output everywhere (also on Windows pipes); never crash on encoding
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     try:
         return int(args.func(args) or 0)
     except CliError as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    except (FileNotFoundError, ValueError) as e:
+    except (FileNotFoundError, ValueError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 2
+    except sqlite3.Error as e:
+        print(f"error: database error: {e}", file=sys.stderr)
         return 2
 
 

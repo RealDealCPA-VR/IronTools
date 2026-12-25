@@ -59,24 +59,39 @@ def fts5_available(conn: sqlite3.Connection) -> bool:
 
 
 class Store:
-    def __init__(self, path: str | Path, use_fts: bool | None = None):
+    def __init__(self, path: str | Path, use_fts: bool | None = None, read_only: bool = False):
         self.path = str(path)
+        self.read_only = read_only
+        self._closed = False
+        if not read_only and self.path != ":memory:" and not self.path.startswith("file:"):
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.conn = sqlite3.connect(self.path)
-        self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA foreign_keys = ON")
-        self.conn.execute("PRAGMA journal_mode = MEMORY")
-        self.conn.execute("PRAGMA synchronous = OFF")
-        self.conn.executescript(SCHEMA)
-        existing = self.get_meta("fts")
-        if existing is not None:
-            self.fts = existing == "1"
-        else:
-            self.fts = fts5_available(self.conn) if use_fts is None else (use_fts and fts5_available(self.conn))
-            self.set_meta("fts", "1" if self.fts else "0")
-            self.set_meta("schema_version", str(SCHEMA_VERSION))
-        if self.fts:
-            self.conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS symbol_fts USING fts5(terms, tokenize='unicode61')")
-        self.conn.commit()
+        try:
+            self.conn.row_factory = sqlite3.Row
+            self.conn.execute("PRAGMA foreign_keys = ON")
+            if read_only:
+                existing = self.get_meta("fts")
+                self.fts = (existing == "1") and fts5_available(self.conn)
+                if use_fts is False:
+                    self.fts = False
+            else:
+                self.conn.execute("PRAGMA journal_mode = MEMORY")
+                self.conn.execute("PRAGMA synchronous = OFF")
+                self.conn.executescript(SCHEMA)
+                existing = self.get_meta("fts")
+                if existing is not None:
+                    self.fts = (existing == "1") and fts5_available(self.conn)
+                else:
+                    self.fts = fts5_available(self.conn) if use_fts is None else (use_fts and fts5_available(self.conn))
+                    self.set_meta("fts", "1" if self.fts else "0")
+                    self.set_meta("schema_version", str(SCHEMA_VERSION))
+                if self.fts:
+                    self.conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS symbol_fts USING fts5(terms, tokenize='unicode61')")
+                self.conn.commit()
+        except Exception:
+            self._closed = True
+            self.conn.close()
+            raise
 
     # ------------------------------------------------------------------ meta
     def get_meta(self, key: str) -> str | None:
@@ -124,8 +139,14 @@ class Store:
         self.conn.commit()
 
     def close(self) -> None:
-        self.conn.commit()
-        self.conn.close()
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if not self.read_only:
+                self.conn.commit()
+        finally:
+            self.conn.close()
 
     def q(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
         return self.conn.execute(sql, params).fetchall()

@@ -137,9 +137,75 @@ def test_version_and_help():
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
     out = subprocess.run([sys.executable, "-m", "code_indexer", "--help"], capture_output=True, text=True, env=env,
                          timeout=60).stdout
+    assert "irontools-code-indexer" in out
     for cmd in ("index", "search", "def", "refs", "callers", "callees", "deps", "path", "impact", "cycles", "dead",
                 "stats", "export"):
         assert cmd in out
     ver = subprocess.run([sys.executable, "-m", "code_indexer", "--version"], capture_output=True, text=True, env=env,
                          timeout=60).stdout
     assert "0.1.0" in ver
+
+
+def test_cli_export_json_and_remove_json(workdir):
+    path = workdir / "j.db"
+    run("index", f"shop={EXAMPLES / 'storefront_ts'}", db=path)
+    exported = jrun("export", "--kind", "modules", db=path)
+    assert exported["kind"] == "modules" and exported["nodes"] and exported["edges"]
+
+    rem = jrun("index", "--remove", "shop", "--remove", "missing_repo", db=path)
+    assert rem == {"removed": ["shop"], "not_found": ["missing_repo"]}
+
+    run("index", f"shop={EXAMPLES / 'storefront_ts'}", db=path)
+    combo = jrun("index", "--remove", "shop", str(EXAMPLES / "inventory_py"), db=path)
+    assert combo["removed_repos"] == ["shop"] and combo["repos"] == ["inventory_py"]
+
+
+def test_cli_hardening_corrupt_db_nested_db_bad_flags_and_cp1252_unicode(workdir):
+    from code_indexer import CodeIndex
+
+    # Corrupt DB returns exit 2 cleanly (no raw traceback)
+    bad = workdir / "corrupt.db"
+    bad.write_text("not a sqlite file", encoding="utf-8")
+    proc = run("stats", db=bad, check=False)
+    assert proc.returncode == 2 and "database error" in proc.stderr and "Traceback" not in proc.stderr
+
+    # Auto-create nested DB parent directory
+    nested = workdir / "sub" / "dir" / "idx.db"
+    run("index", str(EXAMPLES / "inventory_py"), db=nested)
+    assert nested.is_file()
+
+    # Invalid flag bounds return exit 2
+    assert run("search", "item", "--alpha", "2.0", db=nested, check=False).returncode == 2
+    assert run("callers", "round_cents", "--depth", "-1", db=nested, check=False).returncode == 2
+
+    # Spaces in path + Unicode under CP1252 env
+    space_repo = workdir / "my repo with spaces"
+    space_repo.mkdir()
+    (space_repo / "café.py").write_text('def café_price(x: float) -> float:\n    """Compute café — € price."""\n    return x\n',
+                                         encoding="utf-8")
+    sp_db = workdir / "space dir" / "my index.db"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONIOENCODING"] = "cp1252"
+    p_idx = subprocess.run([sys.executable, "-m", "code_indexer", "index", str(space_repo), "--db", str(sp_db)],
+                           capture_output=True, env=env, timeout=60)
+    assert p_idx.returncode == 0, p_idx.stderr.decode("utf-8", errors="replace")
+    p_search = subprocess.run([sys.executable, "-m", "code_indexer", "search", "café", "--db", str(sp_db)],
+                              capture_output=True, env=env, timeout=60)
+    assert p_search.returncode == 0
+    assert "café_price" in p_search.stdout.decode("utf-8", errors="replace")
+
+    # Read-only CLI commands preserve custom embedder vectors
+    class CustomEmb:
+        name, dim = "custom-8", 8
+
+        def embed(self, texts):
+            return [[0.5] * 8 for _ in texts]
+
+    cdb = workdir / "custom.db"
+    with CodeIndex(cdb, embedder=CustomEmb()) as idx:
+        idx.index([space_repo])
+    st = jrun("stats", db=cdb)
+    assert st["embedder"] == "custom-8"
+    with CodeIndex(cdb, read_only=True) as ro:
+        assert ro.conn.execute("SELECT count(*) FROM embedding").fetchone()[0] > 0

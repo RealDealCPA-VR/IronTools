@@ -81,7 +81,11 @@ class Searcher:
             df: dict[str, int] = {}
             ids: set[int] = set()
             for t in terms:
-                rows = self.c.execute("SELECT rowid FROM symbol_fts WHERE symbol_fts MATCH ?", (f'"{t}"',)).fetchall()
+                safe = t.strip().replace('"', '""')
+                if not safe:
+                    df[t] = 0
+                    continue
+                rows = self.c.execute("SELECT rowid FROM symbol_fts WHERE symbol_fts MATCH ?", (f'"{safe}"',)).fetchall()
                 df[t] = len(rows)
                 ids.update(r[0] for r in rows)
             return ids, df
@@ -113,8 +117,10 @@ class Searcher:
         if not qterms:
             return {}, {}
         n, avg = self._stats()
-        ids, df = self._candidates(list(qterms), use_fts)
+        ids, _ = self._candidates(list(qterms), use_fts)
         docs = self._docs_for(sorted(ids))
+        # Exact document frequency over loaded docs guarantees identical scores with or without FTS5.
+        df = {t: sum(1 for doc in docs.values() if any(t in doc[f] for f in FIELDS)) for t in qterms}
         scores: dict[int, float] = {}
         matched: dict[int, list[str]] = {}
         for sid, doc in docs.items():
@@ -130,7 +136,7 @@ class Searcher:
                 if tf_comb <= 0:
                     continue
                 d = df.get(t, 0)
-                idf = math.log(1 + (n - d + 0.5) / (d + 0.5))
+                idf = math.log(1 + max(0.0, (n - d + 0.5) / (d + 0.5)))
                 total += qw * idf * (tf_comb * (self.k1 + 1)) / (tf_comb + self.k1)
                 hits.append(t)
             if total > 0:
@@ -138,17 +144,51 @@ class Searcher:
                 matched[sid] = hits
         return scores, matched
 
+    def _allowed_ids(self, kinds: Sequence[str] | None, repo: str | None, lang: str | None) -> set[int] | None:
+        if not kinds and not repo and not lang:
+            return None
+        where: list[str] = []
+        params: list[str] = []
+        if kinds:
+            where.append(f"s.kind IN ({','.join('?' * len(kinds))})")
+            params.extend(kinds)
+        if repo:
+            where.append("r.name = ?")
+            params.append(repo)
+        if lang:
+            where.append("f.lang = ?")
+            params.append(lang)
+        sql = ("SELECT s.id FROM symbol s JOIN file f ON f.id = s.file_id JOIN repo r ON r.id = f.repo_id "
+               "WHERE " + " AND ".join(where))
+        return {int(r[0]) for r in self.c.execute(sql, params)}
+
     def search(self, query: str, limit: int = 10, kinds: Sequence[str] | None = None, repo: str | None = None,
                lang: str | None = None, alpha: float = 0.3, use_synonyms: bool = True, use_fts: bool = True,
                snippet_lines: int = 6) -> list[SearchHit]:
+        if not 0.0 <= alpha <= 1.0:
+            raise ValueError(f"alpha must be between 0 and 1, got {alpha}")
+        if limit <= 0 or not query.strip():
+            return []
+        allowed = self._allowed_ids(kinds, repo, lang)
+        if allowed is not None and not allowed:
+            return []
         lex, matched = self.bm25(query, use_synonyms, use_fts)
-        qvec = self.index.embedder.embed([query])[0] if alpha > 0 else None
+        if allowed is not None:
+            lex = {s: v for s, v in lex.items() if s in allowed}
+        stored_emb = self.index.store.get_meta("embedder")
+        use_vec = alpha > 0 and (stored_emb is None or stored_emb == self.index.embedder.name)
+        qvec = self.index.embedder.embed([query])[0] if use_vec else None
         cand = sorted(lex, key=lambda s: -lex[s])[:300]
         vec_scores: dict[int, float] = {}
-        if qvec is not None:
+        if qvec is not None and any(qvec):
             rows = self.c.execute("SELECT symbol_id, vec FROM embedding").fetchall()
-            all_vec = {r[0]: cosine(qvec, unpack(r[1])) for r in rows}
-            vec_scores = {k: max(0.0, v) for k, v in all_vec.items()}
+            for r in rows:
+                sid = int(r[0])
+                if allowed is not None and sid not in allowed:
+                    continue
+                v = cosine(qvec, unpack(r[1]))
+                if v > 0:
+                    vec_scores[sid] = v
             extra = sorted((s for s in vec_scores if s not in lex), key=lambda s: -vec_scores[s])[:max(limit, 20)]
             cand = list(dict.fromkeys(cand + extra))
         if not cand:
@@ -170,6 +210,8 @@ class Searcher:
             l_score = lex.get(sid, 0.0) / max_lex if max_lex else 0.0
             v_score = vec_scores.get(sid, 0.0)
             score = (1 - alpha) * l_score + alpha * v_score
+            if score <= 0:
+                continue
             score *= KIND_PRIOR.get(m["kind"], 1.0)
             if m["name"].lower().replace("_", "") == qnorm:
                 score *= 1.5
@@ -204,7 +246,7 @@ class Searcher:
             return []
         p = Path(m["root"]) / m["path"]
         try:
-            lines = p.read_text(encoding="utf-8", errors="replace").split("\n")
+            lines = p.read_text(encoding="utf-8-sig", errors="replace").split("\n")
         except OSError:
             text = (m["signature"] or "") + ("\n" + m["docstring"].split("\n")[0] if m["docstring"] else "")
             return [(m["line"], l) for l in text.split("\n") if l]

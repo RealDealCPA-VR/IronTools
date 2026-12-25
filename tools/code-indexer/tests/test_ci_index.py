@@ -169,3 +169,92 @@ def test_hashed_embedding_is_deterministic_and_semantic():
     assert abs(sum(x * x for x in a) - 1.0) < 1e-9
     assert cosine(a, b) > cosine(a, c)
     assert unpack(pack(a)) == pytest.approx(a, abs=1e-6)
+    assert cosine([1.0, 0.0], [1.0, 0.0, 0.0]) == 0.0
+
+
+def test_empty_repo_bom_binary_and_windows_excludes(make_repo, examples_copy, workdir):
+    empty = workdir / "empty_repo"
+    empty.mkdir()
+    with CodeIndex(workdir / "empty.db") as idx:
+        st = idx.index([empty])
+        assert st.added == 0 and st.symbols == 0
+        assert Graph(idx).cycles() == [] and Graph(idx).dead() == []
+        assert Graph(idx).stats()["files"] == 0
+
+    mixed = workdir / "mixed"
+    mixed.mkdir()
+    (mixed / "bom.py").write_bytes(b"\xef\xbb\xbfdef greet():\n    return 'hi'\n")
+    (mixed / "binary.js").write_bytes(b"\x00\x01\x02PNG\x00data" * 50)
+    with CodeIndex(workdir / "mixed.db") as idx:
+        st = idx.index([mixed])
+        assert st.errors == []
+        assert [r[0] for r in q(idx, "SELECT path FROM file")] == ["bom.py"]
+
+    with CodeIndex(workdir / "excl.db") as idx:
+        idx.index([examples_copy / "inventory_py"], excludes=[r"scripts\*"])
+        assert not q(idx, "SELECT 1 FROM file WHERE path LIKE 'scripts/%'")
+
+
+def test_js_root_dot_import_and_multihop_reexport(make_repo, workdir):
+    root = make_repo("jsmod", {
+        "index.ts": "export function rootFn() { return 1; }\n",
+        "use_root.ts": "import { rootFn } from '.';\nexport function run() { return rootFn(); }\n",
+        "a.ts": "export function origin() { return 42; }\n",
+        "b.ts": "import { origin } from './a';\nexport { origin };\n",
+        "c.ts": "import { origin } from './b';\nexport { origin };\n",
+        "d.ts": "import { origin } from './c';\nexport function leaf() { return origin(); }\n",
+    })
+    with CodeIndex(workdir / "i.db") as idx:
+        idx.index([root])
+        assert target_of(idx, "use_root.ts", "rootFn") == ["rootFn"]
+        assert target_of(idx, "d.ts", "origin") == ["origin"]
+
+
+def test_incremental_backfills_embeddings_double_close_and_strict_cleanup(workdir):
+    import shutil
+    import tempfile
+
+    class Tiny:
+        name = "tiny-6"
+        dim = 6
+
+        def embed(self, texts):
+            return [[float((len(t) + i) % 5) for i in range(6)] for t in texts]
+
+    td = Path(tempfile.mkdtemp(prefix="ci-strict-"))
+    db = td / "i.db"
+    idx = CodeIndex(db)
+    idx.index([EXAMPLES / "inventory_py"])
+    idx.close()
+    idx.close()  # idempotent
+
+    with CodeIndex(db, embedder=Tiny()) as idx2:
+        assert q(idx2, "SELECT count(*) FROM embedding")[0][0] == 0
+        # incremental re-index (full=False) still backfills embeddings for unchanged files
+        st = idx2.index([EXAMPLES / "inventory_py"], full=False)
+        assert st.unchanged == 7
+        assert q(idx2, "SELECT count(*) FROM embedding")[0][0] == st.symbols
+        assert len(unpack(q(idx2, "SELECT vec FROM embedding LIMIT 1")[0][0])) == 6
+
+    with CodeIndex(db, read_only=True) as ro:
+        assert ro.store.get_meta("embedder") == "tiny-6"
+        assert q(ro, "SELECT count(*) FROM embedding")[0][0] > 0
+
+    # strict removal fails on Windows if any SQLite handle leaked
+    shutil.rmtree(td, ignore_errors=False)
+
+
+def test_index_validates_roots_atomically_rejects_duplicate_names_and_supports_memory(make_repo, workdir):
+    a = make_repo("a/app", {"x.py": "def x():\n    pass\n"})
+    b = make_repo("b/app", {"y.py": "def y():\n    pass\n"})
+    with CodeIndex(workdir / "i.db") as idx:
+        with pytest.raises(FileNotFoundError):
+            idx.index([a, workdir / "does-not-exist"])
+        assert q(idx, "SELECT count(*) FROM repo")[0][0] == 0
+        with pytest.raises(ValueError):
+            idx.index([a, b])
+
+    with CodeIndex(":memory:") as mem:
+        mem.index([a])
+        st = Graph(mem).stats()
+        assert st["files"] == 1 and st["db_bytes"] == 0

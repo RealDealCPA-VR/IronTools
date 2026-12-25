@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
 
-TEST_PATH_RE = re.compile(r"(^|/)(tests?|__tests__|spec)(/|$)|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[jt]sx?$")
+TEST_PATH_RE = re.compile(r"(^|/)(tests?|__tests__|spec)(/|$)|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$")
 ENTRY_NAMES = {"main", "__main__", "setup", "cli", "run", "app"}
 
 
@@ -123,16 +123,20 @@ class Graph:
 
         if ":" in spec:
             parts = spec.split(":")
+            if len(parts) > 3:
+                return []
             if len(parts) == 3:
+                mid = parts[1].replace("\\", "/")
                 cands = [s for s in run("s.qualname = ?", (parts[2],)) if s.repo == parts[0]
-                         and parts[1] in (s.module, s.path, _strip_ext(s.path))]
+                         and mid in (s.module, s.path, _strip_ext(s.path))]
             else:
-                left, right = parts[0], parts[1]
+                left, right = parts[0].replace("\\", "/"), parts[1]
                 if right == "":
                     cands = [s for s in run("s.kind = 'module'", ()) if left in (s.module, s.path, _strip_ext(s.path))]
                 else:
                     cands = [s for s in run("s.qualname = ?", (right,)) if left in (s.module, s.path, _strip_ext(s.path), s.repo)]
             return cands
+        norm_spec = spec.replace("\\", "/")
         cands = run("s.qualname = ? AND s.kind != 'module'", (spec,))
         if cands:
             return cands
@@ -149,17 +153,19 @@ class Graph:
         cands = run("s.name = ? AND s.kind != 'module'", (spec,))
         if cands:
             return cands
-        return run("s.kind = 'module' AND (f.module = ? OR f.path = ?)", (spec, spec))
+        return run("s.kind = 'module' AND (f.module = ? OR f.path = ?)", (norm_spec, norm_spec))
 
     # ------------------------------------------------------------------ definitions / references
     def definition(self, spec: str, repo: str | None = None) -> list[dict]:
         out = []
         for s in self.find(spec, repo):
             d = s.to_dict()
-            d["bases"] = [self.symbol(p).display for (p,) in  # type: ignore[union-attr]
-                          self.c.execute("SELECT parent_id FROM inherit_edge WHERE child_id = ?", (s.id,))]
-            d["subclasses"] = [self.symbol(cid).display for (cid,) in  # type: ignore[union-attr]
-                               self.c.execute("SELECT child_id FROM inherit_edge WHERE parent_id = ?", (s.id,))]
+            d["bases"] = sorted(sym.display for (p,) in
+                                self.c.execute("SELECT parent_id FROM inherit_edge WHERE child_id = ?", (s.id,))
+                                if (sym := self.symbol(p)) is not None)
+            d["subclasses"] = sorted(sym.display for (cid,) in
+                                     self.c.execute("SELECT child_id FROM inherit_edge WHERE parent_id = ?", (s.id,))
+                                     if (sym := self.symbol(cid)) is not None)
             d["members"] = [r["qualname"] for r in self.c.execute(
                 "SELECT qualname FROM symbol s WHERE s.file_id = (SELECT file_id FROM symbol WHERE id = ?) "
                 "AND s.parent = ? ORDER BY line", (s.id, s.qualname))] if s.kind in ("class", "interface") else []
@@ -219,7 +225,7 @@ class Graph:
 
     def callees(self, ids: Sequence[int], depth: int = 1, include_unresolved: bool = False) -> list[dict]:
         res = self._walk_calls(ids, depth, reverse=False)
-        if include_unresolved:
+        if include_unresolved and ids:
             q = ",".join("?" * len(ids))
             for r in self.c.execute(f"SELECT DISTINCT callee_name, line FROM call_edge WHERE callee_id IS NULL "
                                     f"AND caller_id IN ({q}) ORDER BY line", tuple(ids)):
@@ -253,6 +259,7 @@ class Graph:
         return adj
 
     def find_module(self, spec: str, repo: str | None = None) -> list[ModuleInfo]:
+        spec = spec.strip().replace("\\", "/")
         mods = self.modules(repo)
         r_spec = None
         if ":" in spec and spec.split(":", 1)[0] in {m.repo for m in mods.values()}:
@@ -295,6 +302,8 @@ class Graph:
         return out
 
     def external_deps(self, file_ids: Sequence[int]) -> list[str]:
+        if not file_ids:
+            return []
         q = ",".join("?" * len(file_ids))
         rows = self.c.execute(f"SELECT DISTINCT module FROM import_edge WHERE external = 1 AND file_id IN ({q}) "
                               f"ORDER BY module", tuple(file_ids)).fetchall()
@@ -338,6 +347,15 @@ class Graph:
                     if mid not in seen:
                         seen.add(mid)
                         frontier.append((mid, 0))
+        changed_files = set(file_ids)
+        own_syms: set[int] = set()
+        if file_ids:
+            q = ",".join("?" * len(file_ids))
+            for (sid,) in self.c.execute(f"SELECT id FROM symbol WHERE file_id IN ({q}) ORDER BY id", tuple(file_ids)):
+                own_syms.add(sid)
+                if sid not in seen:
+                    seen.add(sid)
+                    frontier.append((sid, 0))
         while frontier:
             node, d = frontier.popleft()
             if d >= depth:
@@ -345,20 +363,12 @@ class Graph:
             nexts = [r[0] for r in self.c.execute(
                 "SELECT DISTINCT scope_id FROM ref WHERE target_id = ? AND scope_id IS NOT NULL", (node,))]
             nexts += [r[0] for r in self.c.execute("SELECT child_id FROM inherit_edge WHERE parent_id = ?", (node,))]
-            for n in nexts:
+            for n in sorted(set(nexts)):
                 if n not in seen:
                     seen.add(n)
                     affected_syms[n] = d + 1
                     frontier.append((n, d + 1))
-        changed_files = set(file_ids)
-        if file_ids:
-            q = ",".join("?" * len(file_ids))
-            for (sid,) in self.c.execute(f"SELECT id FROM symbol WHERE file_id IN ({q})", tuple(file_ids)):
-                for (n,) in self.c.execute("SELECT DISTINCT scope_id FROM ref WHERE target_id = ? AND scope_id IS NOT NULL",
-                                           (sid,)):
-                    if n not in affected_syms and n not in seen:
-                        affected_syms[n] = 1
-            own_syms = {r[0] for r in self.c.execute(f"SELECT id FROM symbol WHERE file_id IN ({q})", tuple(file_ids))}
+        if own_syms:
             affected_syms = {k: v for k, v in affected_syms.items() if k not in own_syms}
         infos = self.symbols(affected_syms)
         sym_list = sorted(({**infos[s].to_dict(), "distance": d} for s, d in affected_syms.items() if s in infos),
@@ -447,6 +457,8 @@ class Graph:
             name = row["name"]
             if name.startswith("__") and name.endswith("__"):
                 continue
+            if name == "constructor" and row["kind"] == "method" and row["lang"] != "python":
+                continue
             if name in ENTRY_NAMES or name.startswith("test"):
                 continue
             if json.loads(row["decorators"] or "[]"):
@@ -463,7 +475,7 @@ class Graph:
                     private = not row["exported"] and row["parent"] is None
                 if row["kind"] == "variable" and row["parent"] is not None:
                     continue
-            if row["kind"] == "method" and not name.startswith("_") and not include_public:
+            if row["kind"] == "method" and not name.startswith(("_", "#")) and not include_public:
                 continue  # public methods may be called dynamically
             if private or include_public:
                 out.append(_sym(row))
@@ -499,7 +511,12 @@ class Graph:
         calls_resolved = one("SELECT count(*) FROM call_edge WHERE callee_id IS NOT NULL")
         imports_total = one("SELECT count(*) FROM import_edge")
         imports_internal = one("SELECT count(*) FROM import_edge WHERE target_file_id IS NOT NULL")
-        db = Path(self.index.store.path)
+        db_path = self.index.store.path
+        db_bytes = 0
+        if db_path != ":memory:" and not db_path.startswith("file:"):
+            db = Path(db_path)
+            if db.is_file():
+                db_bytes = db.stat().st_size
         return {
             "repos": repos,
             "files": one("SELECT count(*) FROM file"),
@@ -515,7 +532,7 @@ class Graph:
             "parse_errors": [f"{r[0]}: {r[1]}" for r in c.execute("SELECT path, error FROM file WHERE error IS NOT NULL")],
             "fts5": bool(self.index.store.fts),
             "embedder": self.index.store.get_meta("embedder"),
-            "db_bytes": db.stat().st_size if db.exists() else 0,
+            "db_bytes": db_bytes,
         }
 
     # ------------------------------------------------------------------ export
@@ -549,11 +566,12 @@ class Graph:
             ids = set(adj2) | {b for v in adj2.values() for b in v}
             keep = _neighbourhood(adj2, focus, depth) if focus else ids
             infos = self.symbols(sorted(keep))
+            keep = {k for k in keep if k in infos}
             if repo:
-                keep = {k for k in keep if k in infos and infos[k].repo == repo}
+                keep = {k for k in keep if infos[k].repo == repo}
             nodes = [{"id": f"s{i}", "label": infos[i].display, "repo": infos[i].repo, "group": infos[i].module,
                       "kind": infos[i].kind, "path": infos[i].path, "line": infos[i].line}
-                     for i in sorted(keep, key=lambda x: (infos[x].repo, infos[x].path, infos[x].line)) if i in infos]
+                     for i in sorted(keep, key=lambda x: (infos[x].repo, infos[x].path, infos[x].line))]
             edges = [{"src": f"s{a}", "dst": f"s{b}", "label": ""} for a in sorted(adj2) if a in keep
                      for b in sorted(adj2[a]) if b in keep and a != b]
             return nodes, edges
@@ -648,7 +666,7 @@ def _neighbourhood(adj: dict[int, dict[int, Edge]], focus: Sequence[int], depth:
 
 
 def _dot_escape(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"')
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", "\\n")
 
 
 def to_dot(nodes: list[dict], edges: list[dict], name: str = "G") -> str:
@@ -675,7 +693,7 @@ def to_dot(nodes: list[dict], edges: list[dict], name: str = "G") -> str:
 
 
 def _mermaid_label(s: str) -> str:
-    return s.replace('"', "'").replace("<", "&lt;").replace(">", "&gt;")
+    return s.replace('"', "'").replace("<", "&lt;").replace(">", "&gt;").replace("\r", "").replace("\n", " ")
 
 
 def to_mermaid(nodes: list[dict], edges: list[dict]) -> str:

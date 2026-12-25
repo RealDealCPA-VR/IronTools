@@ -329,3 +329,146 @@ def test_jsx_and_object_method_shorthand_do_not_create_bogus_calls():
     calls = ref_names(fi, "call")
     assert "fetchItem" in calls and "persist" in calls
     assert "load" not in calls
+
+
+def test_unicode_identifiers_in_textutil():
+    assert split_identifier("caféMenu") == ("café", "menu")
+    toks = tokenize("café_price résumé")
+    assert "café" in toks and "pric" in toks and "café_price" in toks and "résumé" in toks
+
+
+def test_python_bom_windows_paths_and_root_init_relative():
+    fi = parse_python("\ufeffdef hello():\n    return 1\n", r"src\pkg\mod.py")
+    assert fi.error is None
+    assert fi.path == "src/pkg/mod.py" and fi.module == "pkg.mod"
+    assert "hello" in syms(fi)
+    assert resolve_relative("__init__", True, 1, "models") == "models"
+    assert resolve_relative("__init__", True, 1, None) == ""
+
+
+def test_python_closure_local_type_comprehension_global_match_and_with():
+    src = textwrap.dedent('''
+        COUNT = 0
+        __all__: list[str] = ["outer", "use_all"]
+
+
+        def item():
+            return 1
+
+
+        def outer(store: InventoryStore):
+            def inner():
+                return store.add_item()
+            return inner()
+
+
+        def use_all(xs, payload):
+            ys = [item for item in xs]
+            COUNT = 1
+            if False:
+                global COUNT
+            with InventoryStore() as ctx_store:
+                ctx_store.get_item("a")
+            match payload:
+                case Item(sku):
+                    return sku
+            return item() + COUNT
+    ''')
+    fi = parse_python(src, "mod.py")
+    assert fi.all_names == ["outer", "use_all"]
+    assert not syms(fi)["item"].exported and syms(fi)["outer"].exported
+    inner_refs = [r.name for r in fi.refs if r.scope == "outer.inner"]
+    assert "InventoryStore.add_item" in inner_refs
+    use_refs = [(r.name, r.kind) for r in fi.refs if r.scope == "use_all"]
+    assert ("item", "call") in use_refs
+    assert ("COUNT", "name") in use_refs
+    assert ("InventoryStore.get_item", "call") in use_refs
+    assert ("Item", "name") in use_refs
+    assert all(name != "sku" for name, _ in use_refs)
+
+
+def test_js_ts_return_types_semicolon_free_class_const_enum_and_generic_calls():
+    src = textwrap.dedent('''
+        export const makeArrow = (x: number): { a: number } => ({ a: x });
+
+        export function makeObj(x: number): { a: number } {
+          return helperA(x);
+        }
+
+        export function makeAllman(x: number): { a: number }
+        {
+          return helperB(x);
+        }
+
+        export function makeFn(): (x: number) => number {
+          return helperC();
+        }
+
+        export class Cart {
+          count = 0
+          private label = "ok"
+          addItem(x: string, target?: Store) {
+            target.save(x)
+            return helperD(x)
+          }
+          removeItem(x: string) {
+            return x
+          }
+        }
+
+        export const enum Color { Red, Green }
+
+        export function run(a: number, b: number, c: number, d: number) {
+          const ok = a < b && c > (d);
+          const x = fetch<Color>(1);
+          const exports = x;
+          return ok ? exports : x;
+        }
+
+        const Sub = class extends Cart {
+          extra() { return 1; }
+        };
+    ''')
+    fi = parse_js(src, r"src\demo.ts")
+    assert fi.path == "src/demo.ts" and fi.module == "src/demo"
+    s = syms(fi)
+    assert s["makeArrow"].kind == "function" and s["makeArrow"].exported
+    assert s["makeObj"].end_line > s["makeObj"].line
+    assert s["makeAllman"].end_line > s["makeAllman"].line
+    assert s["makeFn"].end_line > s["makeFn"].line
+    assert {"Cart.addItem", "Cart.removeItem"} <= set(s)
+    assert s["Color"].kind == "enum" and s["Color"].exported
+    assert "Sub" in s and s["Sub"].bases == ["Cart"]
+    by_scope = {}
+    for r in fi.refs:
+        by_scope.setdefault(r.scope, []).append((r.name, r.kind))
+    assert ("helperA", "call") in by_scope["makeObj"]
+    assert ("helperB", "call") in by_scope["makeAllman"]
+    assert ("helperC", "call") in by_scope["makeFn"]
+    assert ("Store.save", "call") in by_scope["Cart.addItem"]
+    assert ("helperD", "call") in by_scope["Cart.addItem"]
+    assert ("fetch", "call") in by_scope["run"]
+    assert all(name != "a" for name, kind in by_scope["run"] if kind == "call")
+    assert "Cart" in ref_names(fi, "inherit")
+    assert "default" not in fi.exports
+
+
+def test_js_lexer_jsx_tags_postfix_div_template_regex_and_crlf_strings():
+    jsx = "export function App() {\n  return <div><Btn onClick={() => foo()} /><span>{bar()}</span></div>;\n}\n"
+    fi1 = parse_js(jsx, "app.tsx")
+    assert {"foo", "bar"} <= set(ref_names(fi1, "call"))
+
+    jsx2 = "export function App() {\n  return <a>{foo()}</a><b>{bar()}</b>;\n}\n"
+    fi2 = parse_js(jsx2, "app.tsx")
+    assert {"foo", "bar"} <= set(ref_names(fi2, "call"))
+
+    div_src = "function f(i) { const r = i++ / getVal() / 2; return r; }\n"
+    assert "getVal" in ref_names(parse_js(div_src, "d.js"), "call")
+
+    tmpl_src = 'function f(x) { const s = `a ${/foo"bar/.test(x)} b`; return afterCall(); }\n'
+    assert "afterCall" in ref_names(parse_js(tmpl_src, "t.js"), "call")
+
+    for eol in ("\n", "\r\n"):
+        s = f'const msg = "hello \\{eol}world";{eol}function after() {{{eol}  return 1;{eol}}}{eol}'
+        fi = parse_js(s, "lines.js")
+        assert syms(fi)["after"].line == 3

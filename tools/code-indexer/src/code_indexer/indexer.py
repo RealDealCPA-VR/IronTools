@@ -63,6 +63,7 @@ def lang_for(path: str) -> str | None:
 
 
 def iter_source_files(root: Path, excludes: Sequence[str] = ()) -> Iterable[Path]:
+    norm_excludes = tuple(pat.replace("\\", "/") for pat in excludes)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")
                              and not d.endswith(".egg-info"))
@@ -71,7 +72,7 @@ def iter_source_files(root: Path, excludes: Sequence[str] = ()) -> Iterable[Path
             rel = full.relative_to(root).as_posix()
             if lang_for(fn) is None or fn.endswith((".min.js",)):
                 continue
-            if any(fnmatch.fnmatch(rel, pat) or fnmatch.fnmatch(fn, pat) for pat in excludes):
+            if any(fnmatch.fnmatch(rel, pat) or fnmatch.fnmatch(fn, pat) for pat in norm_excludes):
                 continue
             yield full
 
@@ -94,15 +95,21 @@ def _search_fields(sym, path: str, module: str) -> tuple[str, str, str, str, str
 class CodeIndex:
     """A multi-repository code index stored in one SQLite database."""
 
-    def __init__(self, db_path: str | Path, embedder: EmbeddingProvider | None = None, use_fts: bool | None = None):
-        self.store = Store(db_path, use_fts)
+    def __init__(self, db_path: str | Path, embedder: EmbeddingProvider | None = None, use_fts: bool | None = None,
+                 read_only: bool = False):
+        self.store = Store(db_path, use_fts, read_only=read_only)
         self.embedder: EmbeddingProvider = embedder or HashedEmbedding()
-        stored = self.store.get_meta("embedder")
-        if stored and stored != self.embedder.name:
-            # a different provider invalidates stored vectors
-            self.store.conn.execute("DELETE FROM embedding")
-        self.store.set_meta("embedder", self.embedder.name)
-        self.store.commit()
+        if not read_only:
+            try:
+                stored = self.store.get_meta("embedder")
+                if stored and stored != self.embedder.name:
+                    # a different provider invalidates stored vectors
+                    self.store.conn.execute("DELETE FROM embedding")
+                self.store.set_meta("embedder", self.embedder.name)
+                self.store.commit()
+            except Exception:
+                self.store.close()
+                raise
 
     @property
     def conn(self):
@@ -123,18 +130,42 @@ class CodeIndex:
         """Index (or incrementally re-index) repositories. ``roots`` items are paths or (path, name)."""
         t0 = time.monotonic()
         stats = IndexStats()
+        resolved: list[tuple[Path, str]] = []
+        seen_names: dict[str, Path] = {}
         for item in roots:
             root, name = (item if isinstance(item, tuple) else (item, None))
             root = Path(root).resolve()
             if not root.is_dir():
                 raise FileNotFoundError(f"not a directory: {root}")
             name = name or root.name
+            if name in seen_names and seen_names[name] != root:
+                raise ValueError(f"duplicate repo name {name!r}; specify explicit names with NAME=PATH")
+            if name not in seen_names:
+                seen_names[name] = root
+                resolved.append((root, name))
+        for root, name in resolved:
             stats.repos.append(name)
             self._index_repo(root, name, excludes, full, stats)
+        self._backfill_embeddings()
         self.resolve()
         stats.symbols = int(self.conn.execute("SELECT count(*) FROM symbol").fetchone()[0])
         stats.seconds = round(time.monotonic() - t0, 3)
         return stats
+
+    def _backfill_embeddings(self) -> None:
+        rows = self.conn.execute(
+            "SELECT s.id, s.name, s.qualname, f.module, s.signature, s.docstring, s.comments "
+            "FROM symbol s JOIN file f ON f.id = s.file_id "
+            "LEFT JOIN embedding e ON e.symbol_id = s.id WHERE e.symbol_id IS NULL"
+        ).fetchall()
+        if not rows:
+            return
+        ids = [int(r["id"]) for r in rows]
+        texts = [symbol_text(r["name"], r["qualname"] or r["module"], r["signature"] or "",
+                             r["docstring"] or "", r["comments"] or "") for r in rows]
+        for sid, vec in zip(ids, self.embedder.embed(texts)):
+            self.conn.execute("INSERT OR REPLACE INTO embedding(symbol_id, vec) VALUES (?, ?)", (sid, pack(vec)))
+        self.store.commit()
 
     def _index_repo(self, root: Path, name: str, excludes: Sequence[str], full: bool, stats: IndexStats) -> None:
         package = None
@@ -155,7 +186,7 @@ class CodeIndex:
             except OSError as e:
                 stats.errors.append(f"{name}:{rel}: {e}")
                 continue
-            if len(data) > MAX_FILE_BYTES:
+            if len(data) > MAX_FILE_BYTES or b"\x00" in data[:8192]:
                 continue
             seen.add(rel)
             digest = hashlib.sha256(data).hexdigest()
@@ -168,7 +199,7 @@ class CodeIndex:
                 stats.updated += 1
             else:
                 stats.added += 1
-            text = data.decode("utf-8", errors="replace")
+            text = data.decode("utf-8-sig", errors="replace")
             fi = parse_source(text, rel)
             if fi.error:
                 stats.errors.append(f"{name}:{rel}: {fi.error}")
@@ -346,6 +377,12 @@ class Resolver:
     @staticmethod
     def _probe(paths: dict[str, int], base: str) -> int | None:
         base = base[2:] if base.startswith("./") else base
+        if base in (".", ""):
+            for ext in (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"):
+                p = f"index{ext}"
+                if p in paths:
+                    return paths[p]
+            return None
         if base in paths:
             return paths[base]
         stem = base
@@ -398,8 +435,9 @@ class Resolver:
         self.imports_by_file: dict[int, list[dict]] = {}
         for r in rows:
             self.imports_by_file.setdefault(r["file_id"], []).append(r)
-        # two passes so that re-exports resolved in pass 1 can be followed in pass 2
-        for _ in range(2):
+        # iterate until convergence (capped at 6 passes) so multi-hop re-exports resolve
+        for _ in range(6):
+            changed = False
             for r in rows:
                 f = self.files[r["file_id"]]
                 tfile = tsym = None
@@ -434,7 +472,11 @@ class Resolver:
                         else:
                             tsym = self._export_symbol(tfile, r["name"])
                     external = int(tfile is None and not r["module"].startswith("."))
+                if (r["target_file_id"], r["target_symbol_id"], r["external"]) != (tfile, tsym, external):
+                    changed = True
                 r["target_file_id"], r["target_symbol_id"], r["external"] = tfile, tsym, external
+            if not changed:
+                break
         self.c.executemany("UPDATE import_edge SET target_file_id = ?, target_symbol_id = ?, external = ? WHERE id = ?",
                            [(r["target_file_id"], r["target_symbol_id"], r["external"], r["id"]) for r in rows])
 

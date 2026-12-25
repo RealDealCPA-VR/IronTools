@@ -236,3 +236,64 @@ def test_stats(example_index):
     assert st["files"] == 14 and st["symbols"] > 50
     assert st["imports"]["internal"] > 20 and st["inheritance_edges"] == 2
     assert st["embedder"] == "hashed-256" and st["db_bytes"] > 0
+
+
+def test_search_empty_stopword_validation_and_fts_exact_parity(make_repo, workdir):
+    from code_indexer import CodeIndex
+
+    root = make_repo("r", {"a.py": 'def foo_bar():\n    pass\n\ndef other():\n    """foo bar"""\n    pass\n'})
+    with CodeIndex(workdir / "fts.db", use_fts=True) as fts, CodeIndex(workdir / "plain.db", use_fts=False) as plain:
+        fts.index([root])
+        plain.index([root])
+        sf, sp = Searcher(fts), Searcher(plain)
+        assert sf.search("") == []
+        assert sf.search("the and of") == []
+        assert sf.search("foo", limit=0) == []
+        with pytest.raises(ValueError):
+            sf.search("foo", alpha=1.5)
+        with pytest.raises(ValueError):
+            sf.search("foo", alpha=-0.1)
+        rf = [(h.qualname, h.score, h.lexical) for h in sf.search("foo_bar", alpha=0)]
+        rp = [(h.qualname, h.score, h.lexical) for h in sp.search("foo_bar", alpha=0)]
+        assert rf == rp and rf[0][0] == "foo_bar"
+
+
+def test_search_filters_apply_before_candidate_truncation(make_repo, workdir):
+    from code_indexer import CodeIndex
+
+    big = make_repo("bigrepo", {"many.py": "\n".join(f"def item_{i}():\n    '''item item'''\n    return {i}\n"
+                                                     for i in range(340))})
+    small = make_repo("smallrepo", {"one.py": "def handle():\n    '''handles an item'''\n    return 1\n"})
+    with CodeIndex(workdir / "i.db") as idx:
+        idx.index([big, small])
+        hits = Searcher(idx).search("item", repo="smallrepo", alpha=0, limit=5)
+        assert [h.qualname for h in hits] == ["handle"]
+
+
+def test_dead_code_js_hash_private_and_constructor(make_repo, workdir):
+    from code_indexer import CodeIndex
+
+    root = make_repo("jsdead", {
+        "a.js": "export class C {\n  constructor() {}\n  #unused() { return 1; }\n  run() { return 2; }\n}\n",
+    })
+    with CodeIndex(workdir / "i.db") as idx:
+        idx.index([root])
+        g = Graph(idx)
+        assert [s.qualname for s in g.dead()] == ["C.#unused"]
+        assert "C.constructor" not in [s.qualname for s in g.dead(include_public=True)]
+
+
+def test_module_impact_transitive_windows_specs_and_subgraph_edge_cases(example_index):
+    g = Graph(example_index)
+    res = g.impact(file_ids=[m.file_id for m in g.find_module("src/pricing")])
+    by_sym = {s["display"]: s["distance"] for s in res["symbols"]}
+    assert by_sym["Cart.total"] == 1 and by_sym["quickCheckout"] == 2
+    assert g.subgraph("calls", None, [999999], 1) == ([], [])
+    assert [s.qualname for s in g.find(r"src\cart:Cart")] == ["Cart"]
+    assert [m.module for m in g.find_module(r"src\pricing")] == ["src/pricing"]
+    assert g.callees([], include_unresolved=True) == []
+    assert g.external_deps([]) == []
+    dot = to_dot([{"id": "a", "label": "line1\nline2", "repo": "r"}], [])
+    assert "\\n" in dot and "line1\nline2" not in dot
+    mer = to_mermaid([{"id": "a", "label": "line1\nline2", "repo": "r"}], [])
+    assert 'a["line1 line2"]' in mer

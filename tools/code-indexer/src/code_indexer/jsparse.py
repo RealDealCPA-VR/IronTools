@@ -68,9 +68,11 @@ class Lexer:
         self.toks: list[Tok] = []
         self.comments: list[Comment] = []
         self.braces: list[str] = []
+        self._after_tmpl_expr = False
 
     def _add(self, kind: str, value: str, line: int, start: int) -> None:
         self.toks.append(Tok(kind, value, line, start - self.line_start))
+        self._after_tmpl_expr = False
 
     def _newlines(self, a: int, b: int) -> None:
         k = self.src.count("\n", a, b)
@@ -78,12 +80,18 @@ class Lexer:
             self.line += k
             self.line_start = self.src.rfind("\n", a, b) + 1
 
-    def _regex_allowed(self) -> bool:
+    def _regex_allowed(self, i: int) -> bool:
+        if self._after_tmpl_expr:
+            return True
         if not self.toks:
             return True
         t = self.toks[-1]
         if t.kind == "punct":
-            return t.value not in (")", "]")
+            if t.value in (")", "]", "++", "--", "<"):
+                return False
+            if t.value == "}" and self.src.startswith("/>", i):
+                return False
+            return True
         if t.kind == "id":
             return t.value in REGEX_PREV_KEYWORDS
         return False
@@ -104,6 +112,7 @@ class Lexer:
                 self._add("tmpl", src[start:i], line, start)
                 self._newlines(start, i)
                 self.braces.append("tmpl")
+                self._after_tmpl_expr = True
                 return i + 2
             i += 1
         self._add("tmpl", src[start:], line, start)
@@ -146,12 +155,16 @@ class Lexer:
                 j = i + 1
                 while j < self.n and src[j] != c:
                     if src[j] == "\\":
-                        j += 2
+                        if j + 2 < self.n and src[j + 1] == "\r" and src[j + 2] == "\n":
+                            j += 3
+                        else:
+                            j += 2
                         continue
                     if src[j] == "\n":
                         break
                     j += 1
                 self._add("str", src[i + 1:j], self.line, i)
+                self._newlines(i, min(j, self.n))
                 self.i = j + 1 if j < self.n and src[j] == c else j
                 continue
             if c == "`":
@@ -172,7 +185,7 @@ class Lexer:
                 self._add("punct", "}", self.line, i)
                 self.i += 1
                 continue
-            if c == "/" and self._regex_allowed():
+            if c == "/" and self._regex_allowed(i):
                 j = i + 1
                 in_class = False
                 ok = False
@@ -226,7 +239,7 @@ def tokenize(src: str) -> tuple[list[Tok], list[Comment]]:
 
 
 def js_module_name(path: str) -> str:
-    p = PurePosixPath(path)
+    p = PurePosixPath(path.replace("\\", "/"))
     stem = p.name
     for ext in (".d.ts",) + JS_EXTS:
         if stem.endswith(ext):
@@ -281,6 +294,7 @@ class JsParser:
         self.lang = lang
         self.toks, self.comments = tokenize(src)
         self.match: dict[int, int] = {}
+        self.brace_depth: list[int] = [0] * len(self.toks)
         self._match_brackets()
         self.decls: list[_Decl] = []
         self.decl_name_idx: set[int] = set()
@@ -295,9 +309,15 @@ class JsParser:
     def _match_brackets(self) -> None:
         stack: list[int] = []
         pairs = {")": "(", "]": "[", "}": "{"}
+        depth = 0
         for i, t in enumerate(self.toks):
+            if t.kind == "punct" and t.value == "}":
+                depth = max(0, depth - 1)
+            self.brace_depth[i] = depth
             if t.kind != "punct":
                 continue
+            if t.value == "{":
+                depth += 1
             if t.value in "([{":
                 stack.append(i)
             elif t.value in ")]}":
@@ -326,7 +346,8 @@ class JsParser:
     def _statement_start_line(self, i: int) -> int:
         j = i
         while j - 1 >= 0 and self.toks[j - 1].kind == "id" and self.toks[j - 1].value in (
-                "export", "default", "async", "declare", "abstract", "public", "private", "protected", "static", "readonly"):
+                "export", "default", "async", "declare", "abstract", "public", "private", "protected", "static",
+                "readonly", "const", "let", "var"):
             j -= 1
         k = j
         while k - 1 >= 0 and self.toks[k - 1].value == ")" and (k - 1) in self.match:
@@ -346,10 +367,20 @@ class JsParser:
         while i < len(self.toks):
             t = self.toks[i]
             if newline_from is not None and depth == 0 and t.line > newline_from and \
-                    not (self.toks[i - 1].kind == "punct" and self.toks[i - 1].value in ("|", "&", ":", ",", "<", "=>")):
+                    not (self.toks[i - 1].kind == "punct" and self.toks[i - 1].value in ("|", "&", ":", ",", "<", "=>")) and \
+                    not (t.kind == "punct" and t.value in ("|", "&")):
                 return i
             if t.kind == "punct":
-                if t.value in ("(", "[", "{") and depth == 0 and t.value == "{" and "{" in stop:
+                if t.value == "{" and depth == 0 and "{" in stop:
+                    if i in self.match:
+                        prev_t = self.t(i - 1)
+                        close_b = self.match[i]
+                        nxt = self.t(close_b + 1)
+                        if (prev_t is not None and prev_t.kind == "punct" and prev_t.value in (":", "|", "&")) or \
+                                (nxt is not None and nxt.kind == "punct" and nxt.value in ("{", "|", "&", "[")
+                                 and nxt.line == self.toks[close_b].line):
+                            i = close_b + 1
+                            continue
                     return i
                 if t.value in ("(", "[", "{", "<"):
                     if t.value in "([{" and i in self.match:
@@ -365,11 +396,29 @@ class JsParser:
             i += 1
         return i
 
+    _CONT_PREV = frozenset(
+        "+ - * / % ** = == === != !== < > <= >= && || ?? ? : . ?. , & | ^ << >> >>> "
+        "+= -= *= /= %= &= |= ^= **= <<= >>= >>>= &&= ||= ??= =>".split()
+    )
+    _CONT_PREV_KW = frozenset("return typeof new await yield in instanceof extends of delete void".split())
+    _CONT_NEXT = frozenset(". ?. ? : && || ?? + - * / % | & => ( [".split())
+    _CONT_NEXT_KW = frozenset("in instanceof extends of as satisfies".split())
+
     def _expr_end(self, i: int) -> int:
-        """End token index of an expression starting at ``i`` (statement-ish boundary)."""
+        """End token index of an expression starting at ``i`` (statement-ish boundary with ASI)."""
+        start = i
         start_line = self.toks[i].line if i < len(self.toks) else 0
         while i < len(self.toks):
             t = self.toks[i]
+            if i > start:
+                prev = self.toks[i - 1]
+                if t.line > prev.line:
+                    prev_cont = (prev.kind == "punct" and prev.value in self._CONT_PREV) or \
+                        (prev.kind == "id" and prev.value in self._CONT_PREV_KW)
+                    next_cont = (t.kind == "punct" and t.value in self._CONT_NEXT) or \
+                        (t.kind == "id" and t.value in self._CONT_NEXT_KW)
+                    if not prev_cont and not next_cont:
+                        return i - 1
             if t.kind == "punct" and t.value in "([{" and i in self.match:
                 i = self.match[i] + 1
                 continue
@@ -379,7 +428,7 @@ class JsParser:
                     and t.line > start_line:
                 return i - 1
             i += 1
-        return len(self.toks) - 1
+        return max(0, len(self.toks) - 1)
 
     def _add_decl(self, name: str, kind: str, name_idx: int, start: int, end: int, sig: str,
                   bases: list[str] | None = None, decl_kw_idx: int | None = None, is_async: bool = False) -> _Decl:
@@ -543,6 +592,8 @@ class JsParser:
         k = j
         while self.is_id(k) and self.toks[k].value in ("declare", "abstract", "async"):
             k += 1
+        if self.is_(k, "const") and self.is_(k + 1, "enum"):
+            k += 1
         if self.is_id(k) and self.toks[k].value in ("function", "class", "const", "let", "var", "interface", "type", "enum"):
             self.pending_export[k] = "named"
             return k
@@ -564,11 +615,14 @@ class JsParser:
     def _module_exports(self, i: int) -> int | None:
         # module.exports = X | module.exports = { a, b: c } | exports.name = ... | module.exports.name = ...
         j = i
-        if self.toks[i].value == "module":
+        is_module = self.toks[i].value == "module"
+        if is_module:
             if not (self.is_(i + 1, ".") and self.is_(i + 2, "exports")):
                 return None
             j = i + 2
-        if self.is_(j + 1, "=") :
+        elif self.t(i - 1) and self.toks[i - 1].value in ("const", "let", "var"):
+            return None
+        if is_module and self.is_(j + 1, "="):
             k = j + 2
             if self.is_(k, "{") and k in self.match:
                 end = self.match[k]
@@ -619,7 +673,7 @@ class JsParser:
         k = close_paren + 1
         ret = ""
         if self.is_(k, ":"):
-            stop = self._skip_type_annotation(k + 1, ("{", ";", "=>"))
+            stop = self._skip_type_annotation(k + 1, ("{", ";"))
             ret = _join(self.toks[k + 1:stop])
             k = stop
         if self.is_(k, "{"):
@@ -783,7 +837,8 @@ class JsParser:
             if k <= member_start:
                 k = member_start + 1
 
-    def _function_value(self, k: int, name: str, name_idx: int | None, kind: str = "function") -> int | None:
+    def _function_value(self, k: int, name: str, name_idx: int | None, kind: str = "function",
+                        decl_kw_idx: int | None = None) -> int | None:
         """Recognise an arrow function / function expression starting at token ``k``."""
         start = k
         is_async = False
@@ -802,7 +857,7 @@ class JsParser:
                 end = self.match.get(body, close) if body >= 0 else close
                 sig = f"{'async ' if is_async else ''}function {name}{self._params_sig(j)}"
                 if name_idx is not None:
-                    self._add_decl(name, kind, name_idx, start, end, sig, is_async=is_async)
+                    self._add_decl(name, kind, name_idx, start, end, sig, decl_kw_idx=decl_kw_idx, is_async=is_async)
                 return j + 1
             return None
         if self.is_(k, "<"):
@@ -812,7 +867,7 @@ class JsParser:
             close = self.match[k]
             after = close + 1
             if self.is_(after, ":"):
-                after = self._skip_type_annotation(after + 1, ("=>", "{", ";"))
+                after = self._skip_type_annotation(after + 1, ("=>", ";"))
             if not self.is_(after, "=>"):
                 return None
             params = self._params_sig(k)
@@ -829,7 +884,7 @@ class JsParser:
         sig = f"const {name} = {'async ' if is_async else ''}{params} =>" if kind == "function" else \
             f"{name} = {'async ' if is_async else ''}{params} =>"
         if name_idx is not None:
-            self._add_decl(name, kind, name_idx, start, end, sig, is_async=is_async)
+            self._add_decl(name, kind, name_idx, start, end, sig, decl_kw_idx=decl_kw_idx, is_async=is_async)
         return arrow + 1
 
     def _var(self, i: int) -> int | None:
@@ -870,14 +925,11 @@ class JsParser:
             self.decl_name_idx.add(name_idx)
             return k + 4
         if self.is_(k, "class"):
-            self.pending_export.setdefault(k, self.pending_export.get(i, ""))
             res = self._class_expr(k, name, name_idx, i)
             if res is not None:
                 return res
-        fn = self._function_value(k, name, name_idx)
+        fn = self._function_value(k, name, name_idx, decl_kw_idx=i)
         if fn is not None:
-            if i in self.pending_export:
-                self.exports[name] = name
             return fn
         if self._top_level(i):
             end = self._expr_end(k)
@@ -894,7 +946,18 @@ class JsParser:
         bases = []
         while j < len(self.toks) and not self.is_(j, "{"):
             if self.toks[j].value == "extends" and self.is_id(j + 1):
-                bases.append(self.toks[j + 1].value)
+                m = j + 1
+                parts = []
+                while (self.is_id(m) and self.toks[m].value not in ("extends", "implements")) or self.is_(m, "."):
+                    parts.append(self.toks[m].value)
+                    m += 1
+                if parts:
+                    bname = "".join(parts)
+                    bases.append(bname)
+                    self.calls.append((j + 1, Ref(name=bname, kind="inherit", line=self.toks[j + 1].line,
+                                                  col=self.toks[j + 1].col)))
+                j = m
+                continue
             j += 1
         if j not in self.match:
             return None
@@ -904,16 +967,7 @@ class JsParser:
         return j + 1
 
     def _top_level(self, i: int) -> bool:
-        depth = 0
-        for k in range(i):
-            v = self.toks[k].value
-            if self.toks[k].kind != "punct":
-                continue
-            if v == "{":
-                depth += 1
-            elif v == "}":
-                depth -= 1
-        return depth == 0
+        return 0 <= i < len(self.brace_depth) and self.brace_depth[i] == 0
 
     def _ts_decl(self, i: int) -> int | None:
         v = self.toks[i].value
@@ -945,9 +999,41 @@ class JsParser:
         return end + 1 if kind == "interface" else j + 1
 
     # ------------------------------------------------------------------ calls and references
+    _BAD_TYPE_ARG_PUNCTS = frozenset("; && || == === != !== <= >= = += -= *= /= %= ++ --".split())
+
+    def _generic_call_paren(self, lt_idx: int) -> int | None:
+        """If ``lt_idx`` starts a TypeScript ``<TypeArgs>(`` call, return the index of ``(``."""
+        if not self.is_(lt_idx, "<"):
+            return None
+        depth = 0
+        j = lt_idx
+        limit = min(len(self.toks), lt_idx + 80)
+        start_line = self.toks[lt_idx].line
+        while j < limit:
+            t = self.toks[j]
+            if t.line - start_line > 8:
+                return None
+            if t.kind == "punct":
+                if t.value in self._BAD_TYPE_ARG_PUNCTS:
+                    return None
+                if t.value in "([{" and j in self.match:
+                    j = self.match[j] + 1
+                    continue
+                if t.value == "<":
+                    depth += 1
+                elif t.value == ">":
+                    depth -= 1
+                    if depth == 0:
+                        return j + 1 if self.is_(j + 1, "(") else None
+                elif t.value == ">>":
+                    depth -= 2
+                    if depth <= 0:
+                        return j + 1 if depth == 0 and self.is_(j + 1, "(") else None
+            j += 1
+        return None
+
     def _scan_calls(self) -> None:
         toks = self.toks
-        n = len(toks)
         for i, t in enumerate(toks):
             if t.kind != "id" or i in self.decl_name_idx:
                 continue
@@ -961,14 +1047,19 @@ class JsParser:
                 parts.append(toks[k + 2].value)
                 k += 2
             last = k
-            is_call = self.is_(last + 1, "(") or (self.is_(last + 1, "?.") and self.is_(last + 2, "("))
+            open_idx: int | None = None
+            if self.is_(last + 1, "("):
+                open_idx = last + 1
+            elif self.is_(last + 1, "?.") and self.is_(last + 2, "("):
+                open_idx = last + 2
+            elif self.is_(last + 1, "<"):
+                open_idx = self._generic_call_paren(last + 1)
             head = parts[0]
-            if is_call:
+            if open_idx is not None:
                 if head in CALL_EXCLUDE and len(parts) == 1:
                     continue
                 if head in ("require",) and len(parts) == 1:
                     continue
-                open_idx = last + 1 if self.is_(last + 1, "(") else last + 2
                 close = self.match.get(open_idx)
                 if close is not None and len(parts) == 1:
                     after = close + 1
@@ -996,9 +1087,11 @@ class JsParser:
             t = toks[k]
             if t.kind != "id":
                 continue
-            if self.is_(k + 1, ":") and self.is_id(k + 2) and toks[k + 2].value[:1].isupper() \
-                    and not self.is_(k + 3, ".") and self.t(k - 1) is not None and toks[k - 1].value in ("(", ",", "let", "const", "var"):
-                types.setdefault(t.value, toks[k + 2].value)
+            colon = k + 2 if self.is_(k + 1, "?") else k + 1
+            if self.is_(colon, ":") and self.is_id(colon + 1) and toks[colon + 1].value[:1].isupper() \
+                    and not self.is_(colon + 2, ".") and self.t(k - 1) is not None \
+                    and toks[k - 1].value in ("(", ",", "let", "const", "var"):
+                types.setdefault(t.value, toks[colon + 1].value)
             elif t.value in ("const", "let", "var") and self.is_id(k + 1) and self.is_(k + 2, "=") \
                     and self.is_(k + 3, "new") and self.is_id(k + 4) and toks[k + 4].value[:1].isupper():
                 types.setdefault(toks[k + 1].value, toks[k + 4].value)
@@ -1008,12 +1101,13 @@ class JsParser:
         self.parse()
         fi = FileIndex(path=self.path, lang=self.lang, module=module, lines=self.src.count("\n") + 1)
         decls = sorted(self.decls, key=lambda d: (d.start, -(d.end - d.start)))
-        # parents / qualnames via innermost enclosing range
+        # parents / qualnames via active enclosing stack (O(D * depth))
+        active_parents: list[_Decl] = []
         for d in decls:
+            if active_parents:
+                active_parents = [p for p in active_parents if p.end >= d.start]
             parent = None
-            for p in decls:
-                if p is d or p.sym.kind not in ("function", "method", "class"):
-                    continue
+            for p in active_parents:
                 if p.start <= d.start and d.end <= p.end and (p.start, p.end) != (d.start, d.end):
                     if parent is None or (p.end - p.start) < (parent.end - parent.start):
                         parent = p
@@ -1025,6 +1119,8 @@ class JsParser:
                 else:
                     d.sym.parent = parent.sym.qualname
                     d.sym.qualname = f"{parent.sym.qualname}.{d.sym.name}"
+            if d.sym.kind in ("function", "method", "class"):
+                active_parents.append(d)
         # exports
         top = {d.sym.name: d for d in decls if d.sym.parent is None}
         exported_locals = set(self.exports.values())
@@ -1035,60 +1131,65 @@ class JsParser:
             if d.sym.parent is not None:
                 root = d.sym.qualname.split(".")[0]
                 d.sym.exported = bool(top.get(root) and top[root].sym.exported and top[root].sym.kind == "class")
-        # comments inside symbol spans (line comments) for search
-        line_comments = [c for c in self.comments if not c.jsdoc]
-        for c in line_comments:
-            best = None
+        # comments inside symbol spans (line comments) for search (sweep O((C + D) * depth))
+        line_comments = sorted((c for c in self.comments if not c.jsdoc), key=lambda c: c.line)
+        if line_comments and decls:
+            decls_by_line = sorted(decls, key=lambda d: (d.sym.line, -(d.sym.end_line - d.sym.line)))
+            starts_by_line: dict[int, _Decl] = {}
             for d in decls:
-                if d.sym.line <= c.line <= d.sym.end_line:
-                    if best is None or (d.sym.end_line - d.sym.line) < (best.sym.end_line - best.sym.line):
-                        best = d
-            if best is None:
-                nxt = next((d for d in decls if d.sym.line == c.end_line + 1), None)
-                best = nxt
-            if best is not None:
-                text = _clean_jsdoc(c.text) if c.block else c.text
-                best.sym.comments = (best.sym.comments + " " + text).strip()[:2000]
-        # scope assignment for calls/names
+                starts_by_line.setdefault(d.sym.line, d)
+            c_active: list[_Decl] = []
+            d_ptr = 0
+            for c in line_comments:
+                while d_ptr < len(decls_by_line) and decls_by_line[d_ptr].sym.line <= c.line:
+                    c_active.append(decls_by_line[d_ptr])
+                    d_ptr += 1
+                if c_active:
+                    c_active = [d for d in c_active if d.sym.end_line >= c.line]
+                best = min(c_active, key=lambda d: d.sym.end_line - d.sym.line) if c_active else None
+                if best is None:
+                    best = starts_by_line.get(c.end_line + 1)
+                if best is not None:
+                    text = _clean_jsdoc(c.text) if c.block else c.text
+                    best.sym.comments = (best.sym.comments + " " + text).strip()[:2000]
+        # scope assignment for calls/names via sorted sweep (O((R + D) * depth))
         ranges = [d for d in decls if d.sym.kind in ("function", "method", "class")]
-
-        def scope_of(idx: int) -> str | None:
-            best = None
-            for d in ranges:
-                if d.start <= idx <= d.end:
-                    if best is None or (d.end - d.start) < (best.end - best.start):
-                        best = d
-            return best.sym.qualname if best else None
-
         imported = {imp.alias for imp in self.imports if imp.alias}
         known = set(top) | imported
         type_cache: dict[int, dict[str, str]] = {}
 
-        def local_type(idx: int, var: str) -> str | None:
-            enclosing = sorted((d for d in ranges if d.start <= idx <= d.end and d.sym.kind != "class"),
-                               key=lambda d: d.end - d.start)
-            for d in enclosing:
-                key = id(d)
-                if key not in type_cache:
-                    type_cache[key] = self._local_types(d.start, d.end)
-                if var in type_cache[key]:
-                    return type_cache[key][var]
-            return None
+        def _sweep_scopes(items: list[tuple[int, Ref]], is_calls: bool) -> list[Ref]:
+            ordered = sorted(items, key=lambda x: x[0])
+            r_ptr = 0
+            active: list[_Decl] = []
+            out: list[Ref] = []
+            for idx, ref in ordered:
+                if not is_calls:
+                    head = ref.name.split(".")[0]
+                    if head not in known and head != "this":
+                        continue
+                while r_ptr < len(ranges) and ranges[r_ptr].start <= idx:
+                    active.append(ranges[r_ptr])
+                    r_ptr += 1
+                if active:
+                    active = [d for d in active if d.end >= idx]
+                best = min(active, key=lambda d: d.end - d.start) if active else None
+                ref.scope = best.sym.qualname if best else None
+                if is_calls:
+                    head, _, rest = ref.name.partition(".")
+                    if rest and head not in known and head not in ("this", "super"):
+                        enclosing = sorted((d for d in active if d.sym.kind != "class"), key=lambda d: d.end - d.start)
+                        for d in enclosing:
+                            key = id(d)
+                            if key not in type_cache:
+                                type_cache[key] = self._local_types(d.start, d.end)
+                            if head in type_cache[key]:
+                                ref.name = f"{type_cache[key][head]}.{rest}"
+                                break
+                out.append(ref)
+            return out
 
-        refs: list[Ref] = []
-        for idx, ref in self.calls:
-            ref.scope = scope_of(idx)
-            head, _, rest = ref.name.partition(".")
-            if rest and head not in known and head not in ("this", "super"):
-                typ = local_type(idx, head)
-                if typ:
-                    ref.name = f"{typ}.{rest}"
-            refs.append(ref)
-        for idx, ref in self.names:
-            head = ref.name.split(".")[0]
-            if head in known or head == "this":
-                ref.scope = scope_of(idx)
-                refs.append(ref)
+        refs = _sweep_scopes(self.calls, True) + _sweep_scopes(self.names, False)
         refs.sort(key=lambda r: (r.line, r.col))
         doc = ""
         if self.comments and self.comments[0].jsdoc and self.comments[0].line <= 2:
@@ -1103,9 +1204,13 @@ class JsParser:
 
 
 def parse_js(source: str, path: str, module: str | None = None) -> FileIndex:
-    lang = "typescript" if path.endswith((".ts", ".tsx", ".mts", ".cts")) else "javascript"
-    mod = module or js_module_name(path)
+    norm_path = path.replace("\\", "/")
+    lang = "typescript" if norm_path.endswith((".ts", ".tsx", ".mts", ".cts")) else "javascript"
+    mod = module or js_module_name(norm_path)
     try:
-        return JsParser(source, path, lang).build(mod)
+        return JsParser(source, norm_path, lang).build(mod)
     except RecursionError as e:  # pragma: no cover - defensive
-        return FileIndex(path=path, lang=lang, module=mod, error=f"parse error: {e}", lines=source.count("\n") + 1)
+        lines = source.count("\n") + 1
+        return FileIndex(path=norm_path, lang=lang, module=mod, error=f"parse error: {e}", lines=lines,
+                         symbols=[Symbol(name=mod.rsplit("/", 1)[-1], qualname="", kind="module", line=1,
+                                         end_line=lines, signature=f"module {mod}")])
