@@ -195,3 +195,56 @@ def test_datasets_deterministic_and_learnable(name):
     assert model.metrics["cv"]["accuracy"] > 0.8
     with pytest.raises(KeyError):
         generate("nope")
+
+
+def test_rationale_drift_audit_hardening(tmp_path):
+    # Rationale: single-token corpus, single-class rationales, unicode, invalid args
+    single = log_odds(["duplicate", "duplicate", "duplicate"], ["reject", "reject", "approve"],
+                      min_count=1, bigrams=False)
+    assert single["reject"][0].z == 0.0
+    one_cls = log_odds(["late fee penalty"] * 3 + [None, None], ["r", "r", "r", "a", "a"],
+                       min_count=1, bigrams=False)
+    assert all(abs(t.z) < 1e-12 for t in one_cls["r"])
+    assert "dupliqué" in tokenize("Facture dupliqué!", bigrams=False)
+    with pytest.raises(ValueError):
+        log_odds(["a"], ["x"], prior_scale=0.0)
+    with pytest.raises(ValueError):
+        log_odds(["a"], ["x"], min_count=0)
+
+    # Drift: empty new data is stable (not PSI ~8), NaN treated as missing
+    prof = profile_feature([1.0, 2.0, 3.0, 4.0], "numeric")
+    assert feature_psi(prof, []) == {"psi": 0.0, "severity": "stable", "top_bins": []}
+    assert decision_shift({"a": 0.5, "b": 0.5}, [])["severity"] == "stable"
+    assert profile_feature([1.0, float("nan")], "numeric")["missing"] == pytest.approx(0.5)
+
+    # Audit: ALWAYS, not_in, ==, currency thresholds, identifier boundary, BOM policy, JSON validation
+    rules = parse_policy_text("""
+    any: IF ALWAYS THEN approve
+    excl: IF vendor not_in {new, blocked} AND amount > $5,000 AND code == 42 THEN hold
+    """)
+    assert rules[0].matches({}) is True
+    assert rules[1].matches({"vendor": "ok", "amount": 6000.0, "code": 42}) is True
+    assert rules[1].matches({"vendor": "new", "amount": 6000.0, "code": 42}) is False
+    with pytest.raises(ValueError, match="cannot parse condition"):
+        parse_policy_text("IF origin foo THEN ok")
+    with pytest.raises(ValueError, match="requires a number"):
+        parse_policy_text("IF amount > big THEN hold")
+    assert Condition("x", ">", 0).matches({"x": True}) is False
+    with pytest.raises(ValueError, match="requires a list"):
+        parse_policy_json([{"if": {"cat": {"in": "meals"}}, "then": "ok"}])
+    with pytest.raises(ValueError, match="rules"):
+        parse_policy_json({"wrong": []})
+    assert parse_policy_json([{"if": {"cat": {"not in": ["a"]}}, "then": "ok"}])[0].matches({"cat": "b"}) is True
+
+    bom_pol = tmp_path / "bom.txt"
+    bom_pol.write_text("late: IF days > 90 THEN reject\n", encoding="utf-8-sig")
+    assert load_policy(bom_pol)[0].name == "late"
+
+    ds = _small_ds()
+    with pytest.raises(ValueError, match="bin_numeric"):
+        find_inconsistencies(ds, bin_numeric=1)
+
+    with pytest.raises(ValueError):
+        generate("expense", n=-1)
+    with pytest.raises(ValueError):
+        generate("expense", noise=1.5)

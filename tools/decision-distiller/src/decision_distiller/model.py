@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
+import math
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
 from . import __version__
-from .confidence import ESCALATE, laplace, leaf_confidence, recommend_threshold
+from .confidence import ESCALATE, coverage_curve, laplace, leaf_confidence, recommend_threshold
 from .data import Dataset, Schema
 from .drift import profile_feature
 from .evaluate import cross_validate, features_of, fit_tree, permutation_importance, select_alpha
@@ -72,6 +73,10 @@ class DecisionModel:
               one_se: bool = True, level: float = 0.95, permutation_repeats: int = 3) -> "DecisionModel":
         if len(ds) < 4:
             raise ValueError(f"need at least 4 labelled rows, got {len(ds)}")
+        if folds < 2:
+            raise ValueError(f"folds must be >= 2, got {folds!r}")
+        if threshold is not None and not math.isfinite(float(threshold)):
+            raise ValueError(f"threshold must be finite, got {threshold!r}")
         params = params or TreeParams()
         start = time.perf_counter()
         full = fit_tree(ds, params)
@@ -84,9 +89,12 @@ class DecisionModel:
             alpha = 0.0
         else:
             alpha = float(prune_mode)
+            if not math.isfinite(alpha) or alpha < 0:
+                raise ValueError(f"prune alpha must be finite and >= 0, got {prune_mode!r}")
         root = prune(full, alpha) if alpha > 0 else full
         cv = cross_validate(ds, params, folds=folds, seed=seed, alpha=alpha, level=level)
         target_met = None
+        effective_target = None if threshold is not None else target_accuracy
         if threshold is None:
             if target_accuracy is not None:
                 rec = recommend_threshold(cv.curve, target_accuracy)
@@ -94,11 +102,12 @@ class DecisionModel:
                 if rec is None:  # unreachable: the most accurate slice that still automates >= 10% of cases
                     pts = [p for p in cv.curve if p.accuracy is not None and p.coverage >= 0.10] or \
                           [p for p in cv.curve if p.accuracy is not None]
-                    rec = max(pts, key=lambda p: (p.accuracy, p.coverage))
+                    rec = max(pts, key=lambda p: (p.accuracy, p.coverage, -p.threshold))
                 threshold = rec.threshold
             else:
                 threshold = 0.0
-        at = next((p for p in sorted(cv.curve, key=lambda p: p.threshold) if p.threshold >= threshold - 1e-12), None)
+        correct = [p == t for p, t in zip(cv.predictions, ds.y)]
+        at = coverage_curve(cv.confidences, correct, thresholds=[float(threshold)])[0]
         model = cls(ds.schema, root, classes=ds.classes, threshold=float(threshold), params=params, alpha=alpha,
                     level=level)
         feats = [f.name for f in ds.schema.features]
@@ -107,8 +116,8 @@ class DecisionModel:
         model.metrics = {
             "rows": len(ds), "dropped_unlabelled": ds.dropped, "classes": {c: ds.y.count(c) for c in ds.classes},
             "cv": cv.to_dict(), "alpha_selection": alpha_info, "tree": tree_stats(root), "full_tree": tree_stats(full),
-            "threshold": {"value": threshold, "target_accuracy": target_accuracy, "target_met": target_met,
-                          "coverage": at.coverage if at else None, "automated_accuracy": at.accuracy if at else None},
+            "threshold": {"value": float(threshold), "target_accuracy": effective_target, "target_met": target_met,
+                          "coverage": at.coverage, "automated_accuracy": at.accuracy},
             "importance": {"impurity": impurity_importance(root), "permutation": perm},
             "train_seconds": round(time.perf_counter() - start, 3),
         }
@@ -124,18 +133,18 @@ class DecisionModel:
         t = self.threshold if threshold is None else threshold
         leaf, path = find_leaf(self.root, x)
         suggested = leaf.prediction
-        conf = leaf_confidence(leaf.raw_counts, suggested, self.level)
+        conf = round(leaf_confidence(leaf.raw_counts, suggested, self.level), 6)
         notes = []
         steps = []
         for f, op, val, unseen in path:
             cond = fmt_condition(f, op, val)
             if unseen:
                 got = x.get(f)
-                notes.append(f"{f} is {'missing' if got is None else f'unseen value {got!r}'}; followed the majority branch")
+                notes.append(f"{f} is {'missing' if got is None else f'unseen value {got!r}'}; followed the default branch")
                 cond += " (by default)"
             steps.append(cond)
         escalated = conf < t
-        return Prediction(decision=ESCALATE if escalated else suggested, suggested=suggested, confidence=round(conf, 6),
+        return Prediction(decision=ESCALATE if escalated else suggested, suggested=suggested, confidence=conf,
                           threshold=t, probabilities=laplace({c: float(leaf.raw_counts.get(c, 0)) for c in self.classes},
                                                              self.classes),
                           path=steps, leaf_id=leaf.id, leaf_n=leaf.n, leaf_counts=dict(leaf.raw_counts),
@@ -187,8 +196,8 @@ class DecisionModel:
         p = Path(path)
         if not p.exists():
             raise FileNotFoundError(f"model file not found: {p}")
-        data = json.loads(p.read_text(encoding="utf-8"))
-        if "tree" not in data or "schema" not in data:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or not all(k in data for k in ("tree", "schema", "classes")):
             raise ValueError(f"{p} is not a decision-distiller model")
         return cls.from_dict(data)
 

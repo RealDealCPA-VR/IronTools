@@ -119,3 +119,88 @@ def test_simplified_rule_bounds():
                                    ("cat", "in", ["b", "c"], False)])
     assert texts == ["200 < amount <= 500", "cat in {b, c}"]
     assert ("amount", ">", 200.0) in structured and ("cat", "in", ["b", "c"]) in structured
+
+
+def test_threshold_boundary_agreement_across_model_and_exports():
+    from decision_distiller.confidence import leaf_confidence
+
+    # 9/10 Wilson lower bound rounds UP at 6 decimals (0.59584997... -> 0.59585);
+    # model.predict, exported Python, extract_rules, and mermaid must all agree at that boundary.
+    t_bound = round(leaf_confidence({"a": 9, "b": 1}, "a"), 6)
+    rows = [{"x": 1, "y": "a"}] * 9 + [{"x": 1, "y": "b"}] * 1 + [{"x": 10, "y": "b"}] * 10
+    ds = build_dataset(rows, "y")
+    m = DecisionModel.train(ds, TreeParams(min_samples_leaf=2, min_samples_split=4), folds=2,
+                            threshold=t_bound, permutation_repeats=1)
+    assert m.metrics["threshold"]["target_accuracy"] is None
+    assert m.metrics["threshold"]["coverage"] is not None
+    ns: dict = {}
+    exec(to_python(m), ns)
+    pred_m = m.predict({"x": 1})
+    pred_py = ns["decide"]({"x": 1})
+    assert pred_m.decision == pred_py["decision"] == "a"
+    assert pred_m.escalated is False and pred_py["escalated"] is False
+    rule_a = next(r for r in extract_rules(m) if r.decision == "a")
+    assert rule_a.escalate is False
+
+
+def test_python_export_escaping_injection_and_utf8_isolated(tmp_path):
+    import subprocess
+    import sys
+
+    # Adversarial class label with newline + label column with triple quotes
+    rows = ([{"amount": "€100", "cat": "café", 'bad"""label""': 'approve\nraise RuntimeError("INJECTED") #'}] * 5
+            + [{"amount": "€500", "cat": "日本語", 'bad"""label""': "reject|pipe"}] * 5)
+    ds = build_dataset(rows, 'bad"""label""')
+    m = DecisionModel.train(ds, TreeParams(min_samples_leaf=2, min_samples_split=4), folds=2,
+                            target_accuracy=None, permutation_repeats=1)
+    src = to_python(m, func_name="score_record")
+    assert "def score_record(" in src and "import score_record" in src
+    ns: dict = {}
+    exec(src, ns)  # must NOT execute injected code or fail with SyntaxError
+    for r in rows:
+        a, b = ns["score_record"](r), m.predict(r)
+        assert a["decision"] == b.decision and a["suggested"] == b.suggested
+
+    # Invalid / reserved func_name rejected
+    for bad_fn in ("123bad", "class", "decide(): pass #", "encode", "THRESHOLD"):
+        with pytest.raises(ValueError, match="invalid exported function name"):
+            to_python(m, func_name=bad_fn)
+
+    # Standalone isolated execution (-I) decodes UTF-8 JSON stdin accurately on Windows CP1252
+    pol_path = tmp_path / "utf8_policy.py"
+    pol_path.write_text(to_python(m), encoding="utf-8")
+    raw_in = json.dumps({"amount": "€500", "cat": "日本語"}, ensure_ascii=False) + "\n"
+    proc = subprocess.run([sys.executable, "-I", str(pol_path)], input=raw_in, capture_output=True,
+                          text=True, encoding="utf-8", timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["decision"] == "reject|pipe"
+
+    # Mermaid and Markdown exports remain valid on multiline/pipe labels and bare models
+    mm = to_mermaid(m)
+    assert "\nraise RuntimeError" not in mm
+    md = to_policy_markdown(m)
+    assert "reject\\|pipe" in md
+    bare = DecisionModel(m.schema, m.root, classes=m.classes)
+    assert to_python(bare) and to_policy_markdown(bare)
+
+
+def test_load_bom_and_irontrace_edge_cases(expense, tmp_path):
+    from decision_distiller import irontrace_events
+
+    rows, ds, model = expense
+    bom_path = tmp_path / "bom_model.json"
+    bom_path.write_text(json.dumps(model.to_dict()), encoding="utf-8-sig")
+    loaded = DecisionModel.load(bom_path)
+    assert loaded.classes == model.classes
+
+    (tmp_path / "str.json").write_text('"tree and schema"', encoding="utf-8")
+    with pytest.raises(ValueError, match="not a decision-distiller model"):
+        DecisionModel.load(tmp_path / "str.json")
+
+    with pytest.raises(ValueError, match="length mismatch"):
+        irontrace_events(model, rows[:2], [model.predict(rows[0])])
+    empty_evs = irontrace_events(model, [], [])
+    assert [e["type"] for e in empty_evs] == ["run_start", "run_end"]
+    blank_rec = {**rows[0], "report_id": ""}
+    evs = irontrace_events(model, [blank_rec], [model.predict(blank_rec)])
+    assert evs[1]["data"]["record_id"] == "0"

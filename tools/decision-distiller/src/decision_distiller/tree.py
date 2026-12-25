@@ -22,17 +22,19 @@ from typing import Any, Iterator, Sequence
 
 
 def gini(counts: dict[str, float]) -> float:
-    total = sum(counts.values())
+    vals = [c for c in counts.values() if c > 0]
+    total = sum(vals)
     if total <= 0:
         return 0.0
-    return 1.0 - sum((c / total) ** 2 for c in counts.values())
+    return max(0.0, 1.0 - sum((c / total) ** 2 for c in vals))
 
 
 def entropy(counts: dict[str, float]) -> float:
-    total = sum(counts.values())
+    vals = [c for c in counts.values() if c > 0]
+    total = sum(vals)
     if total <= 0:
         return 0.0
-    return -sum((c / total) * math.log2(c / total) for c in counts.values() if c > 0)
+    return max(0.0, -sum((c / total) * math.log2(c / total) for c in vals))
 
 
 CRITERIA = {"gini": gini, "entropy": entropy}
@@ -75,10 +77,15 @@ class Node:
         if value is None:
             return self.missing_left
         if self.kind == "numeric":
+            if isinstance(value, bool):
+                return self.missing_left
             try:
-                return float(value) <= float(self.threshold)  # type: ignore[arg-type]
+                fv = float(value)
             except (TypeError, ValueError):
                 return self.missing_left
+            if not math.isfinite(fv):
+                return self.missing_left
+            return fv <= float(self.threshold)  # type: ignore[arg-type]
         v = str(value)
         if v in (self.left_values or []):
             return True
@@ -161,9 +168,15 @@ def class_weights(y: Sequence[str], w: Sequence[float], spec: str | dict[str, fl
         for yi, wi in zip(y, w):
             totals[yi] += wi
         n = sum(totals.values())
-        return {c: n / (len(classes) * totals[c]) for c in classes}
+        return {c: (n / (len(classes) * totals[c]) if totals[c] > 0 else 1.0) for c in classes}
     if isinstance(spec, dict):
-        return {c: float(spec.get(c, 1.0)) for c in classes}
+        out: dict[str, float] = {}
+        for c in classes:
+            val = float(spec.get(c, 1.0))
+            if not math.isfinite(val) or val < 0:
+                raise ValueError(f"class weight for {c!r} must be finite and non-negative, got {val!r}")
+            out[c] = val
+        return out
     raise ValueError(f"class_weight must be None, 'balanced' or a dict, not {spec!r}")
 
 
@@ -175,18 +188,38 @@ class CART:
         self.params = params or TreeParams()
         if self.params.criterion not in CRITERIA:
             raise ValueError(f"criterion must be gini or entropy, not {self.params.criterion!r}")
+        if self.params.max_depth < 0:
+            raise ValueError(f"max_depth must be >= 0, got {self.params.max_depth!r}")
+        if self.params.min_samples_split < 2:
+            raise ValueError(f"min_samples_split must be >= 2, got {self.params.min_samples_split!r}")
+        if self.params.min_samples_leaf < 1:
+            raise ValueError(f"min_samples_leaf must be >= 1, got {self.params.min_samples_leaf!r}")
+        if self.params.min_impurity_decrease < 0 or not math.isfinite(self.params.min_impurity_decrease):
+            raise ValueError(f"min_impurity_decrease must be finite and >= 0, got {self.params.min_impurity_decrease!r}")
+        if self.params.max_categories_exhaustive < 2:
+            raise ValueError(f"max_categories_exhaustive must be >= 2, got {self.params.max_categories_exhaustive!r}")
         self.impurity = CRITERIA[self.params.criterion]
         self._next_id = 0
         self.cw: dict[str, float] = {}
+        self._w_root = 1.0
 
     def fit(self, X: Sequence[dict[str, Any]], y: Sequence[str], w: Sequence[float] | None = None) -> Node:
         if not y:
             raise ValueError("cannot fit a tree on zero rows")
+        if len(X) != len(y):
+            raise ValueError(f"X and y length mismatch: {len(X)} vs {len(y)}")
         w = list(w) if w is not None else [1.0] * len(y)
+        if len(w) != len(y):
+            raise ValueError(f"w and y length mismatch: {len(w)} vs {len(y)}")
+        if any(not math.isfinite(wi) or wi < 0 for wi in w):
+            raise ValueError("sample weights must be finite and non-negative")
         self.cw = class_weights(y, w, self.params.class_weight)
         self.classes = sorted(set(y))
         self._X, self._y = X, y
         self._sw = [wi * self.cw[yi] for wi, yi in zip(w, y)]
+        self._w_root = sum(self._sw)
+        if self._w_root <= 0:
+            raise ValueError("total sample weight must be positive")
         self._next_id = 0
         return self._grow(list(range(len(y))), 0)
 
@@ -207,11 +240,13 @@ class CART:
         if depth >= p.max_depth or len(idx) < p.min_samples_split or node.impurity <= 1e-12:
             return node
         best: _Split | None = None
+        w_parent = node.weight
+        tol = 1e-12 * w_parent
         for name, kind in self.features:
             split = self._best_split(idx, name, kind, counts, node.impurity)
-            if split and (best is None or split.gain > best.gain + 1e-12):
+            if split and (best is None or split.gain > best.gain + tol):
                 best = split
-        if best is None or best.gain <= p.min_impurity_decrease + 1e-12:
+        if best is None or best.gain / self._w_root <= p.min_impurity_decrease + 1e-12:
             return node
         left, right = [], []
         for i in idx:
@@ -261,8 +296,9 @@ class CART:
         if not options:
             return None
         best_score = min(o[0] for o in options)
-        split.missing_left = next(t for s, t in options if s <= best_score + 1e-12)
-        split.gain = sum(parent.values()) * parent_imp - best_score
+        w_parent = sum(parent.values())
+        split.missing_left = next(t for s, t in options if s <= best_score + 1e-12 * w_parent)
+        split.gain = w_parent * parent_imp - best_score
         return split
 
     def _best_split(self, idx: list[int], name: str, kind: str, parent: dict[str, float],
@@ -278,6 +314,7 @@ class CART:
                  parent_imp: float) -> _Split | None:
         order = sorted(present, key=lambda i: self._X[i][name])
         total, _ = self._counts(order)
+        tol = 1e-12 * sum(total.values())
         left = {k: 0.0 for k in self.classes}
         right = dict(total)
         best_score, best_pos = math.inf, -1
@@ -285,18 +322,22 @@ class CART:
         n = len(order)
         for pos in range(n - 1):
             i = order[pos]
-            left[self._y[i]] += self._sw[i]
-            right[self._y[i]] -= self._sw[i]
+            yi = self._y[i]
+            wi = self._sw[i]
+            left[yi] += wi
+            right[yi] = max(0.0, right[yi] - wi)
             v, nxt = self._X[i][name], self._X[order[pos + 1]][name]
             if v == nxt or pos + 1 < msl or n - pos - 1 < msl:
                 continue
             s = self._score(left, right)
-            if s < best_score - 1e-12:
+            if s < best_score - tol:
                 best_score, best_pos = s, pos
         if best_pos < 0:
             return None
         lo, hi = self._X[order[best_pos]][name], self._X[order[best_pos + 1]][name]
-        threshold = (lo + hi) / 2.0
+        threshold = lo + (hi - lo) / 2.0
+        if threshold >= hi:
+            threshold = lo
         lc, _ = self._counts(order[: best_pos + 1])
         rc, _ = self._counts(order[best_pos + 1:])
         split = _Split(name, "numeric", 0.0, threshold=threshold)
@@ -318,13 +359,14 @@ class CART:
 
         def evaluate(left_set: Sequence[str]) -> tuple[float, dict[str, float], dict[str, float], int, int]:
             lc = {k: sum(per[c][k] for c in left_set) for k in self.classes}
-            rc = {k: total[k] - lc[k] for k in self.classes}
+            rc = {k: max(0.0, total[k] - lc[k]) for k in self.classes}
             nl = sum(nraw[c] for c in left_set)
             return self._score(lc, rc), lc, rc, nl, len(present) - nl
 
+        active = [k for k in self.classes if total[k] > 0]
         candidates: list[tuple[str, ...]] = []
-        if len(self.classes) == 2:
-            pos_cls = self.classes[1]
+        if len(active) == 2:
+            pos_cls = active[1]
             ordered = sorted(cats, key=lambda c: (per[c][pos_cls] / (sum(per[c].values()) or 1), c))
             candidates = [tuple(ordered[: k]) for k in range(1, len(ordered))]
         elif len(cats) <= self.params.max_categories_exhaustive:
@@ -339,11 +381,12 @@ class CART:
             ordered = sorted(cats, key=lambda c: (per[c][maj] / (sum(per[c].values()) or 1), c))
             candidates = [tuple(ordered[: k]) for k in range(1, len(ordered))]
         best = None
+        tol = 1e-12 * sum(total.values())
         for left_set in candidates:
             s, lc, rc, nl, nr = evaluate(left_set)
             if nl < msl or nr < msl:
                 continue
-            if best is None or s < best[0] - 1e-12:
+            if best is None or s < best[0] - tol:
                 best = (s, left_set, lc, rc, nl, nr)
         if best is None:
             return None
@@ -364,7 +407,18 @@ def find_leaf(root: Node, x: dict[str, Any]) -> tuple[Node, list[tuple[str, str,
     while not node.is_leaf:
         v = x.get(node.feature or "")
         left = node.goes_left(v)
-        unseen = v is None or (node.kind == "categorical" and str(v) not in (node.left_values or []) + (node.right_values or []))
+        if v is None:
+            unseen = True
+        elif node.kind == "numeric":
+            if isinstance(v, bool):
+                unseen = True
+            else:
+                try:
+                    unseen = not math.isfinite(float(v))
+                except (TypeError, ValueError):
+                    unseen = True
+        else:
+            unseen = str(v) not in (node.left_values or []) + (node.right_values or [])
         f, op, val = node.condition(left)
         path.append((f, op, val, unseen))
         node = node.left if left else node.right  # type: ignore[assignment]

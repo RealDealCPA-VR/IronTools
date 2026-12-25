@@ -166,3 +166,50 @@ def test_errors(tmp_path):
     assert proc.returncode == 1 and "label column" in proc.stderr
     proc = run("train", str(tmp_path / "d.csv"), "--label", "b", "--prune", "sometimes", check=False)
     assert proc.returncode == 1 and "--prune" in proc.stderr
+
+
+def test_cli_hardening_edge_cases(workspace, tmp_path):
+    # Blank label column in predict data must not print bogus 0.000 accuracy
+    blank = tmp_path / "blank.csv"
+    blank.write_text(
+        "report_id,submitted,employee_level,department,category,amount,has_receipt,vendor_status,days_since_trip,international,decision,rationale\n"
+        "EXP-1,2025-05-01,staff,sales,meals,$40,yes,preferred,3,false,,\n",
+        encoding="utf-8",
+    )
+    out = run("predict", str(workspace / "model.json"), str(blank)).stdout
+    assert "accuracy vs" not in out
+
+    # Non-dict JSON in --record and empty --data return clean CLI errors (no tracebacks)
+    empty = tmp_path / "empty.csv"
+    empty.write_text("employee_level,category,amount,decision\n", encoding="utf-8")
+    for args in (
+        ("explain", str(workspace / "model.json"), "--record", "123"),
+        ("explain", str(workspace / "model.json"), "--record", '"abc"'),
+        ("explain", str(workspace / "model.json"), "--data", str(empty), "--row", "0"),
+        ("drift", str(workspace / "model.json"), str(empty)),
+        ("train", str(workspace / "hist.csv"), "--label", "decision", "--prune", "-0.1", "--out", str(tmp_path / "x.json")),
+        ("train", str(workspace / "hist.csv"), "--label", "decision", "--folds", "1", "--out", str(tmp_path / "x.json")),
+        ("train", str(workspace / "hist.csv"), "--label", "decision", "--confidence-level", "1.5", "--out", str(tmp_path / "x.json")),
+        ("train", str(workspace / "hist.csv"), "--label", "decision", "--class-weight", "[1, 2]", "--out", str(tmp_path / "x.json")),
+        ("audit", str(workspace / "hist.csv"), "--label", "decision", "--bin-numeric", "1"),
+    ):
+        proc = run(*args, check=False)
+        assert proc.returncode == 1 and "error:" in proc.stderr and "Traceback" not in proc.stderr
+
+    # train --threshold 1.0 prints clean message without bogus 0.0% accuracy
+    out1 = run("train", str(workspace / "hist.csv"), "--label", "decision", "--id", "report_id",
+               "--folds", "3", "--threshold", "1.0", "--out", str(tmp_path / "esc_all.json")).stdout
+    assert "all -> ESCALATE_TO_HUMAN" in out1
+
+    # threshold --apply updates metrics['threshold'] so policy markdown stays consistent
+    m_copy = tmp_path / "m_apply.json"
+    m_copy.write_text((workspace / "model.json").read_text(encoding="utf-8"), encoding="utf-8")
+    js = json.loads(run("threshold", str(m_copy), "--target-accuracy", "0.85", "--apply", "--json").stdout)
+    saved = json.loads(m_copy.read_text(encoding="utf-8"))
+    assert saved["metrics"]["threshold"]["value"] == js["recommended"]["threshold"]
+    assert saved["metrics"]["threshold"]["coverage"] == js["recommended"]["coverage"]
+
+    # audit --features on derived date feature displays that feature instead of hiding it
+    out_aud = run("audit", str(workspace / "hist.csv"), "--label", "decision", "--rationale", "rationale",
+                  "--id", "report_id", "--features", "submitted.dow", "--top", "1").stdout
+    assert "submitted.dow=" in out_aud

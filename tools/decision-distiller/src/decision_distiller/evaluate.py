@@ -15,6 +15,8 @@ def stratified_kfold(y: Sequence[str], k: int, seed: int = 0) -> list[list[int]]
     """Test-index lists for k folds; every class is spread evenly over the folds."""
     if k < 2:
         raise ValueError("need at least 2 folds")
+    if k > len(y):
+        raise ValueError(f"cannot split {len(y)} rows into {k} folds")
     rng = random.Random(seed)
     by_class: dict[str, list[int]] = {}
     for i, label in enumerate(y):
@@ -81,24 +83,41 @@ class AlphaChoice:
         return asdict(self)
 
 
+def _effective_folds(ds: Dataset, folds: int) -> int:
+    if folds < 2:
+        raise ValueError(f"folds must be >= 2, got {folds!r}")
+    if len(ds) < 2:
+        raise ValueError(f"need at least 2 rows for cross-validation, got {len(ds)}")
+    classes = set(ds.y)
+    k = min(folds, len(ds))
+    if len(classes) > 1:
+        k = min(k, min(ds.y.count(c) for c in classes))
+    return max(2, min(k, len(ds)))
+
+
 def select_alpha(ds: Dataset, params: TreeParams, *, folds: int = 5, seed: int = 0, one_se: bool = True,
                  full_tree: Node | None = None) -> AlphaChoice:
     """Breiman's CV procedure: candidate alphas are geometric means of the full-data path."""
+    k = _effective_folds(ds, folds)
     full = full_tree or fit_tree(ds, params)
     path = pruning_path(full)
-    alphas = [a for a, _ in path]
-    cands = [0.0] + [math.sqrt(alphas[i] * alphas[i + 1]) for i in range(1, len(alphas) - 1)] + [alphas[-1] * 1.01 + 1e-12]
-    cands = sorted(set(cands))
-    k = min(folds, min(ds.y.count(c) for c in set(ds.y)) if len(set(ds.y)) > 1 else folds)
-    k = max(2, k)
+    if len(path) == 1:
+        cands = [0.0]
+    else:
+        alphas = [a for a, _ in path]
+        cands = [0.0] + [math.sqrt(alphas[i] * alphas[i + 1]) for i in range(1, len(alphas) - 1)] + [alphas[-1] * 1.01 + 1e-12]
+        cands = sorted(set(cands))
     fold_idx = stratified_kfold(ds.y, k, seed)
     scores: dict[float, list[float]] = {a: [] for a in cands}
     for f in range(k):
         test = fold_idx[f]
         train = [i for g in range(k) if g != f for i in fold_idx[g]]
         tree = fit_tree(ds, params, train)
+        cur = tree
         for a in cands:
-            scores[a].append(weighted_accuracy(prune(tree, a), ds, test))
+            if a > 0:
+                cur = prune(cur, a)
+            scores[a].append(weighted_accuracy(cur, ds, test))
     table = []
     for a in cands:
         xs = scores[a]
@@ -136,8 +155,8 @@ class CVResult:
 def cross_validate(ds: Dataset, params: TreeParams, *, folds: int = 5, seed: int = 0, alpha: float = 0.0,
                    level: float = 0.95) -> CVResult:
     """Out-of-fold predictions and confidences with a fixed pruning alpha."""
+    k = _effective_folds(ds, folds)
     classes = ds.classes
-    k = max(2, min(folds, min(ds.y.count(c) for c in classes))) if len(classes) > 1 else max(2, folds)
     fold_idx = stratified_kfold(ds.y, k, seed)
     preds: list[str] = [""] * len(ds)
     confs: list[float] = [0.0] * len(ds)
@@ -149,7 +168,7 @@ def cross_validate(ds: Dataset, params: TreeParams, *, folds: int = 5, seed: int
         for i in test:
             leaf, _ = find_leaf(tree, ds.X[i])
             preds[i] = leaf.prediction
-            confs[i] = leaf_confidence(leaf.raw_counts, leaf.prediction, level)
+            confs[i] = round(leaf_confidence(leaf.raw_counts, leaf.prediction, level), 6)
         accs.append(sum(1 for i in test if preds[i] == ds.y[i]) / len(test) if test else 0.0)
     correct = [p == t for p, t in zip(preds, ds.y)]
     return CVResult(folds=k, accuracy=sum(correct) / len(correct), fold_accuracies=accs, predictions=preds,

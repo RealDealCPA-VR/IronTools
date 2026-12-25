@@ -200,3 +200,55 @@ def test_node_serialisation_and_importance():
     imp = impurity_importance(root)
     assert set(imp) <= {"a", "b"} and math.isclose(sum(imp.values()), 1.0)
     assert imp["a"] > imp.get("b", 0)
+
+
+def test_numerical_stability_and_edge_splits():
+    # negative floating-point cancellation never yields negative impurity
+    assert gini({"a": 1.0, "b": -1e-16}) == 0.0
+    assert entropy({"a": 1.0, "b": -1e-16}) == 0.0
+    # adjacent IEEE-754 floats still split cleanly
+    lo = math.nextafter(1.0, 2.0)
+    hi = math.nextafter(lo, 2.0)
+    X_adj = [{"v": lo}] * 6 + [{"v": hi}] * 6
+    y_adj = ["a"] * 6 + ["b"] * 6
+    root_adj = CART([("v", "numeric")], TreeParams(min_samples_leaf=5)).fit(X_adj, y_adj)
+    assert not root_adj.is_leaf and predict(root_adj, X_adj) == y_adj
+    # huge floats do not overflow midpoint to inf
+    X_big = [{"v": 1e308}] * 6 + [{"v": 1.5e308}] * 6
+    root_big = CART([("v", "numeric")], TreeParams(min_samples_leaf=5)).fit(X_big, y_adj)
+    assert not root_big.is_leaf and math.isfinite(root_big.threshold) and predict(root_big, X_big) == y_adj
+    # scale-invariant splitting under tiny sample weights and normalized min_impurity_decrease
+    X_w = [{"x": 1.0}] * 10 + [{"x": 10.0}] * 10
+    y_w = ["a"] * 10 + ["b"] * 10
+    r_tiny = CART([("x", "numeric")], TreeParams(min_samples_leaf=5)).fit(X_w, y_w, w=[1e-13] * 20)
+    assert not r_tiny.is_leaf and predict(r_tiny, X_w) == y_w
+    r_mid = CART([("x", "numeric")], TreeParams(min_samples_leaf=5, min_impurity_decrease=0.6)).fit(X_w, y_w)
+    assert r_mid.is_leaf  # max gini decrease on 50/50 split is 0.5 < 0.6
+    # NaN / inf / bool / garbage on numeric node route via missing_left and flag unseen
+    for bad in (float("nan"), float("inf"), True, "not-a-num"):
+        leaf, path = find_leaf(root_adj, {"v": bad})
+        assert path[0][3] is True and leaf is (root_adj.left if root_adj.missing_left else root_adj.right)
+
+
+def test_tree_validation_errors():
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")], TreeParams(max_depth=-1))
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")], TreeParams(min_samples_split=1))
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")], TreeParams(min_samples_leaf=0))
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")], TreeParams(min_impurity_decrease=-0.1))
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")]).fit([{"x": 1.0}], ["a", "b"])
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")]).fit([{"x": 1.0}], ["a"], w=[1.0, 2.0])
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")]).fit([{"x": 1.0}], ["a"], w=[-1.0])
+    with pytest.raises(ValueError):
+        CART([("x", "numeric")]).fit([{"x": 1.0}], ["a"], w=[0.0])
+    with pytest.raises(ValueError):
+        class_weights(["a", "b"], [1.0, 1.0], {"a": -2.0})
+    # zero-weight class under balanced does not divide by zero
+    cw = class_weights(["a", "b"], [1.0, 0.0], "balanced")
+    assert cw["a"] > 0 and cw["b"] == 1.0

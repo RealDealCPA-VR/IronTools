@@ -120,3 +120,21 @@ def test_permutation_importance():
     assert imp["a"] > 0.3 and imp["junk"] == 0 and imp["cat"] == 0
     assert list(imp)[0] == "a"
     assert permutation_importance(fn, [], [], ["a"]) == {}
+
+
+def test_confidence_and_cv_edge_cases():
+    for bad in (0.0, 1.0, -0.5, 1.5, float("nan")):
+        with pytest.raises(ValueError):
+            z_for(bad)
+    with pytest.raises(ValueError):
+        stratified_kfold(["a", "b", "a"], 5)
+    # Single-class 4-row dataset with folds=5 clamps to 4 folds (no empty 0.0 fold) and alpha=0.0
+    ds = build_dataset([{"x": i, "y": "only"} for i in range(4)], "y")
+    choice = select_alpha(ds, TreeParams(), folds=5, seed=0)
+    assert choice.alpha == 0.0 and choice.leaves == 1
+    cv = cross_validate(ds, TreeParams(), folds=5, seed=0)
+    assert cv.folds == 4 and cv.accuracy == 1.0 and all(a == 1.0 for a in cv.fold_accuracies)
+    with pytest.raises(ValueError):
+        cross_validate(ds, TreeParams(), folds=1)
+    with pytest.raises(ValueError):
+        select_alpha(ds, TreeParams(), folds=1)

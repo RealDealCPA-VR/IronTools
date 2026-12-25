@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Sequence
@@ -10,7 +11,7 @@ from typing import Any, Sequence
 from . import __version__
 from .audit import check_policy, find_inconsistencies, load_policy
 from .confidence import ESCALATE, coverage_curve, recommend_threshold
-from .data import build_dataset, load_dataset, read_table, write_table
+from .data import build_dataset, is_missing, load_dataset, read_table, write_table
 from .datasets import DATASETS, generate
 from .drift import decision_shift, drift_report
 from .evaluate import cross_validate
@@ -38,6 +39,8 @@ def _params(a: argparse.Namespace) -> TreeParams:
                 cw = json.loads(a.class_weight)
             except json.JSONDecodeError as exc:
                 raise CLIError(f"--class-weight must be 'balanced' or a JSON object: {exc}") from exc
+            if not isinstance(cw, dict):
+                raise CLIError("--class-weight must be 'balanced' or a JSON object")
     return TreeParams(criterion=a.criterion, max_depth=a.max_depth, min_samples_split=a.min_split,
                       min_samples_leaf=a.min_leaf, class_weight=cw)
 
@@ -46,9 +49,12 @@ def _prune_mode(v: str) -> str | float:
     if v in ("cv", "none"):
         return v
     try:
-        return float(v)
+        alpha = float(v)
     except ValueError as exc:
-        raise CLIError("--prune must be cv, none or a number (alpha)") from exc
+        raise CLIError("--prune must be cv, none or a non-negative number (alpha)") from exc
+    if not math.isfinite(alpha) or alpha < 0:
+        raise CLIError("--prune must be cv, none or a non-negative number (alpha)")
+    return alpha
 
 
 def _load_data(a: argparse.Namespace) -> Any:
@@ -111,8 +117,11 @@ def cmd_train(a: argparse.Namespace) -> int:
     print(f"cross-validated accuracy: {m['cv']['accuracy']:.3f} ({m['cv']['folds']} folds)")
     if th.get("coverage") is not None:
         acc = th.get("automated_accuracy")
-        print(f"threshold {th['value']:.3f}: automates {th['coverage']:.1%} of cases at "
-              f"{(acc if acc is not None else 0):.1%} accuracy; the rest -> {ESCALATE}")
+        if acc is not None:
+            print(f"threshold {th['value']:.3f}: automates {th['coverage']:.1%} of cases at "
+                  f"{acc:.1%} accuracy; the rest -> {ESCALATE}")
+        else:
+            print(f"threshold {th['value']:.3f}: automates {th['coverage']:.1%} of cases; all -> {ESCALATE}")
     if th.get("target_met") is False:
         print(f"note: target accuracy {th['target_accuracy']:.1%} is not reachable; threshold set to the most "
               "reliable slice (see the 'threshold' command)", file=sys.stderr)
@@ -145,12 +154,13 @@ def cmd_predict(a: argparse.Namespace) -> int:
     summary = {"rows": len(preds), "automated": auto, "escalated": len(preds) - auto,
                "decisions": {d: sum(1 for p in preds if p.decision == d) for d in sorted({p.decision for p in preds})}}
     label = model.schema.label
-    if label and rows and label in rows[0]:
-        truth = [str(r.get(label, "")).strip() for r in rows]
-        ok = [p.suggested == t for p, t in zip(preds, truth)]
-        auto_ok = [o for o, p in zip(ok, preds) if not p.escalated]
-        summary["accuracy"] = sum(ok) / len(ok)
-        summary["automated_accuracy"] = sum(auto_ok) / len(auto_ok) if auto_ok else None
+    if label and rows:
+        labelled = [(p, str(r.get(label)).strip()) for r, p in zip(rows, preds) if not is_missing(r.get(label))]
+        if labelled:
+            ok = [p.suggested == t for p, t in labelled]
+            auto_ok = [o for o, (p, _) in zip(ok, labelled) if not p.escalated]
+            summary["accuracy"] = sum(ok) / len(ok)
+            summary["automated_accuracy"] = sum(auto_ok) / len(auto_ok) if auto_ok else None
     if a.json:
         _emit_json({"summary": summary, "predictions": [p.to_dict() for p in preds] if not a.out else None})
         return 0
@@ -173,13 +183,21 @@ def _record_arg(a: argparse.Namespace) -> list[dict[str, Any]]:
             rec = json.loads(a.record)
         except json.JSONDecodeError as exc:
             raise CLIError(f"--record is not valid JSON: {exc}") from exc
-        return [rec] if isinstance(rec, dict) else list(rec)
+        if isinstance(rec, dict):
+            return [rec]
+        if isinstance(rec, list) and all(isinstance(r, dict) for r in rec):
+            return rec
+        raise CLIError("--record must be a JSON object or a JSON list of objects")
     if a.data:
         rows = read_table(a.data)
         if a.row is not None:
+            if not rows:
+                raise CLIError("data file contains no rows")
             if not 0 <= a.row < len(rows):
                 raise CLIError(f"--row {a.row} out of range (0..{len(rows) - 1})")
             return [rows[a.row]]
+        if a.limit < 0:
+            raise CLIError("--limit must be >= 0")
         return rows[: a.limit]
     raise CLIError("give --record JSON or --data FILE")
 
@@ -259,6 +277,8 @@ def cmd_drift(a: argparse.Namespace) -> int:
     if not model.reference.get("features"):
         raise CLIError("model has no reference profile (retrain with this version)")
     rows = read_table(a.data)
+    if not rows:
+        raise CLIError("data file contains no rows")
     X = [model.schema.encode(r) for r in rows]
     rep = drift_report(model.reference["features"], X)
     preds = [model.predict_encoded(x).suggested for x in X]
@@ -292,11 +312,13 @@ def cmd_audit(a: argparse.Namespace) -> int:
     inc = report["inconsistencies"]
     print(f"{inc['inconsistent_groups']} group(s) of identical cases decided differently "
           f"({inc['rows_affected']} of {inc['rows']} rows, {inc['inconsistency_rate']:.1%})")
+    hide = set() if a.features else {f.name for f in ds.schema.features if f.derived}
     for g in inc["groups"][: a.top]:
-        derived = {f.name for f in ds.schema.features if f.derived}
-        key = ", ".join(f"{k}={v}" for k, v in g["key"].items() if v is not None and k not in derived)
-        if derived & set(g["key"]):
-            key += f" (+{len(derived & set(g['key']))} date features)"
+        parts = [f"{k}={v}" for k, v in g["key"].items() if v is not None and k not in hide]
+        hidden = len(hide & set(g["key"]))
+        if hidden:
+            parts.append(f"+{hidden} date features")
+        key = ", ".join(parts)
         decs = ", ".join(f"{d} x{n}" for d, n in g["decisions"].items())
         ids = "; ".join(f"{d}: {', '.join(v[:3])}" for d, v in g["ids"].items())
         print(f"  - {decs}  [{key}]  ids {ids}")
@@ -326,6 +348,8 @@ def cmd_threshold(a: argparse.Namespace) -> int:
     if a.data:
         rows = read_table(a.data)
         ds = build_dataset(rows, model.schema.label, schema=model.schema)
+        if not len(ds):
+            raise CLIError(f"no labelled rows found for '{model.schema.label}' in {a.data}")
         preds = [model.predict_encoded(x) for x in ds.X]
         confs = [p.confidence for p in preds]
         correct = [p.suggested == t for p, t in zip(preds, ds.y)]
@@ -363,6 +387,13 @@ def cmd_threshold(a: argparse.Namespace) -> int:
             print(f"no threshold reaches {a.target_accuracy:.1%} automated accuracy")
     if a.apply and rec:
         model.threshold = rec.threshold
+        model.metrics["threshold"] = {
+            "value": rec.threshold,
+            "target_accuracy": a.target_accuracy,
+            "target_met": True,
+            "coverage": rec.coverage,
+            "automated_accuracy": rec.accuracy,
+        }
         model.save(a.model)
         print(f"updated threshold in {a.model}", file=sys.stderr)
     return 0 if rec else 1
@@ -510,7 +541,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.fn(args) or 0)
-    except (CLIError, FileNotFoundError, ValueError, KeyError) as exc:
+    except (CLIError, OSError, ValueError, KeyError) as exc:
         msg = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
         print(f"error: {msg}", file=sys.stderr)
         return 1

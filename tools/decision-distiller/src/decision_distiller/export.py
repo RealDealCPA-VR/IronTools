@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import keyword
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -82,7 +83,7 @@ def extract_rules(model: DecisionModel) -> list[Rule]:
     for leaf, path in _paths(model.root, []):
         texts, structured = _simplify(path)
         pred = leaf.prediction
-        conf = leaf_confidence(leaf.raw_counts, pred, model.level)
+        conf = round(leaf_confidence(leaf.raw_counts, pred, model.level), 6)
         rules.append(Rule(texts, pred, conf, leaf.n, dict(leaf.raw_counts), leaf.id, conf < model.threshold, structured))
     rules.sort(key=lambda r: (r.decision, -r.n))
     return rules
@@ -103,7 +104,8 @@ def to_json(model: DecisionModel) -> str:
 
 
 def _mm(text: str) -> str:
-    return text.replace('"', "#quot;").replace("<=", "≤").replace("<", "#60;").replace(">", "#62;")
+    return (text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+            .replace('"', "#quot;").replace("<=", "≤").replace("<", "#60;").replace(">", "#62;"))
 
 
 def to_mermaid(model: DecisionModel) -> str:
@@ -112,7 +114,7 @@ def to_mermaid(model: DecisionModel) -> str:
     def walk(node: Node) -> None:
         nid = f"n{node.id}"
         if node.is_leaf:
-            conf = leaf_confidence(node.raw_counts, node.prediction, model.level)
+            conf = round(leaf_confidence(node.raw_counts, node.prediction, model.level), 6)
             label = node.prediction if conf >= model.threshold else f"{node.prediction} → {ESCALATE}"
             lines.append(f'    {nid}["{_mm(label)}<br/>conf {conf:.2f} · n={node.n}"]')
             cls = "esc" if conf < model.threshold else "leaf"
@@ -137,26 +139,41 @@ def to_mermaid(model: DecisionModel) -> str:
 # --------------------------------------------------------------------------- python
 
 
+_RESERVED_EXPORT_NAMES = {
+    "MISSING_TOKENS", "TRUE_TOKENS", "FALSE_TOKENS", "DAYS", "THRESHOLD", "ESCALATE", "CLASSES", "LABEL",
+    "FEATURES", "is_missing", "parse_number", "parse_bool", "parse_date", "date_features", "encode_value",
+    "goes_left_numeric", "goes_left_categorical", "encode", "_leaf",
+}
+
+
 def _runtime_source() -> str:
-    return (Path(__file__).with_name("_runtime.py")).read_text(encoding="utf-8")
+    src = (Path(__file__).with_name("_runtime.py")).read_text(encoding="utf-8")
+    body = src.split('"""', 2)[2]
+    lines = [ln for ln in body.splitlines() if ln.strip() != "from __future__ import annotations"]
+    return "\n".join(lines).lstrip("\n")
 
 
 def to_python(model: DecisionModel, *, func_name: str = "decide") -> str:
     """A standalone module: ``decide(record) -> dict`` with pure if/else logic, no package imports."""
+    if not isinstance(func_name, str) or not func_name.isidentifier() or keyword.iskeyword(func_name) \
+            or func_name in _RESERVED_EXPORT_NAMES:
+        raise ValueError(f"invalid exported function name: {func_name!r}")
     schema = model.schema
     kinds = {c.name: c.kind for c in schema.columns}
     out: list[str] = []
     stamp = time.strftime("%Y-%m-%d %H:%M")
     cv = model.metrics.get("cv", {})
-    out.append(f'"""Decision policy for "{schema.label}", distilled by irontools-decision-distiller on {stamp}.\n')
-    out.append(f"Trained on {model.metrics.get('rows', '?')} historical decisions; cross-validated accuracy "
-               f"{cv.get('accuracy', float('nan')):.3f}.")
+    cv_acc = cv.get("accuracy")
+    acc_str = f"{cv_acc:.3f}" if isinstance(cv_acc, (int, float)) else "n/a"
+    out.append(f'"""Decision policy for {json.dumps(schema.label)}, distilled by irontools-decision-distiller on {stamp}.\n')
+    out.append(f"Trained on {model.metrics.get('rows', '?')} historical decisions; cross-validated accuracy {acc_str}.")
     out.append(f"Cases whose confidence (Wilson {model.level:.0%} lower bound of the leaf) is below THRESHOLD")
     out.append(f"are returned as {ESCALATE!r}. Standalone: requires only the Python standard library.\n")
-    out.append("Usage:\n    from this_module import decide\n    decide({...raw record...})"
+    out.append(f"Usage:\n    from this_module import {func_name}\n    {func_name}({{...raw record...}})"
                "  # -> {'decision': ..., 'confidence': ..., ...}\n\"\"\"")
+    out.append("from __future__ import annotations\n")
     out.append("# ---- value parsing (identical to the training pipeline) " + "-" * 30)
-    out.append(_runtime_source().split('"""', 2)[2].lstrip("\n"))
+    out.append(_runtime_source())
     out.append("# ---- policy " + "-" * 70)
     out.append(f"THRESHOLD = {model.threshold!r}")
     out.append(f"ESCALATE = {ESCALATE!r}")
@@ -172,9 +189,10 @@ def to_python(model: DecisionModel, *, func_name: str = "decide") -> str:
     def emit(node: Node, depth: int) -> None:
         pad = "    " * depth
         if node.is_leaf:
-            conf = leaf_confidence(node.raw_counts, node.prediction, model.level)
-            counts = ", ".join(f"{k}={v}" for k, v in sorted(node.raw_counts.items()) if v)
-            out.append(f"{pad}return ({node.prediction!r}, {round(conf, 6)!r}, {node.n}, {node.id})  # {counts}")
+            conf = round(leaf_confidence(node.raw_counts, node.prediction, model.level), 6)
+            counts = ", ".join(f"{k!r}={v}" if ("\n" in k or "\r" in k) else f"{k}={v}"
+                               for k, v in sorted(node.raw_counts.items()) if v)
+            out.append(f"{pad}return ({node.prediction!r}, {conf!r}, {node.n}, {node.id})  # {counts}")
             return
         if node.kind == "numeric":
             test = f"goes_left_numeric(x[{node.feature!r}], {node.threshold!r}, {node.missing_left!r})"
@@ -197,6 +215,11 @@ def to_python(model: DecisionModel, *, func_name: str = "decide") -> str:
     out.append("\n\nif __name__ == '__main__':  # decide JSON records from stdin, one per line")
     out.append("    import json as _json")
     out.append("    import sys as _sys")
+    out.append("    for _stream in (_sys.stdin, _sys.stdout):")
+    out.append("        try:")
+    out.append("            _stream.reconfigure(encoding='utf-8')")
+    out.append("        except (AttributeError, ValueError):")
+    out.append("            pass")
     out.append("    for _line in _sys.stdin:")
     out.append("        if _line.strip():")
     out.append(f"            print(_json.dumps({func_name}(_json.loads(_line))))")
@@ -206,19 +229,25 @@ def to_python(model: DecisionModel, *, func_name: str = "decide") -> str:
 # --------------------------------------------------------------------------- policy document
 
 
+def _md_cell(text: str) -> str:
+    return text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ").replace("|", "\\|")
+
+
 def to_policy_markdown(model: DecisionModel, *, title: str | None = None) -> str:
     m = model.metrics
     cv = m.get("cv", {})
     th = m.get("threshold", {})
     rules = extract_rules(model)
     label = model.schema.label
+    cv_acc = cv.get("accuracy")
+    cv_acc_str = f"**{cv_acc:.1%}**" if isinstance(cv_acc, (int, float)) else "n/a"
     lines = [f"# {title or f'Decision policy: {label}'}", ""]
     lines.append(f"Distilled from **{m.get('rows', '?')} historical decisions** "
                  f"({', '.join(f'{c}: {n}' for c, n in m.get('classes', {}).items())}). "
                  f"Generated {model.meta.get('trained_at', '')} by irontools-decision-distiller.")
     lines.append("")
     lines += ["## Summary", "",
-              f"- Cross-validated accuracy: **{cv.get('accuracy', 0):.1%}** ({cv.get('folds', '?')}-fold, stratified)",
+              f"- Cross-validated accuracy: {cv_acc_str} ({cv.get('folds', '?')}-fold, stratified)",
               f"- Tree: {m.get('tree', {}).get('leaves', '?')} rules, depth {m.get('tree', {}).get('depth', '?')} "
               f"(pruned from {m.get('full_tree', {}).get('leaves', '?')} leaves, alpha={model.alpha:.4g})",
               f"- Confidence threshold: **{model.threshold:.2f}** — "
@@ -255,7 +284,7 @@ def to_policy_markdown(model: DecisionModel, *, title: str | None = None) -> str
                   "|---|---|---|"]
         perm = imp.get("permutation", {})
         for f, v in imp["impurity"].items():
-            lines.append(f"| `{f}` | {v:.1%} | {perm.get(f, 0.0):+.3f} |")
+            lines.append(f"| `{_md_cell(f)}` | {v:.1%} | {perm.get(f, 0.0):+.3f} |")
         lines.append("")
     rep = cv.get("report", {})
     if rep:
@@ -263,18 +292,18 @@ def to_policy_markdown(model: DecisionModel, *, title: str | None = None) -> str
                   "|---|---|---|---|---|"]
         for c in model.classes:
             r = rep.get(c, {})
-            lines.append(f"| {c} | {r.get('precision', 0):.2f} | {r.get('recall', 0):.2f} | {r.get('f1', 0):.2f} | {r.get('support', 0)} |")
+            lines.append(f"| {_md_cell(c)} | {r.get('precision', 0):.2f} | {r.get('recall', 0):.2f} | {r.get('f1', 0):.2f} | {r.get('support', 0)} |")
         lines.append("")
         conf = cv.get("confusion", {})
         cols = list(next(iter(conf.values()), {}).keys()) if conf else []
         lines += ["Confusion matrix (rows = historical decision, columns = policy):", "",
-                  "| | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+                  "| | " + " | ".join(_md_cell(c) for c in cols) + " |", "|---|" + "---|" * len(cols)]
         for t, row in conf.items():
-            lines.append(f"| **{t}** | " + " | ".join(str(row.get(c, 0)) for c in cols) + " |")
+            lines.append(f"| **{_md_cell(t)}** | " + " | ".join(str(row.get(c, 0)) for c in cols) + " |")
         lines.append("")
     lines += ["## Inputs", "", "| Feature | Type | Source column |", "|---|---|---|"]
     for f in model.schema.features:
-        lines.append(f"| `{f.name}` | {f.kind} | `{f.source}`{' (' + f.derived + ')' if f.derived else ''} |")
+        lines.append(f"| `{_md_cell(f.name)}` | {f.kind} | `{_md_cell(f.source)}`{' (' + f.derived + ')' if f.derived else ''} |")
     lines.append("")
     return "\n".join(lines)
 

@@ -3,8 +3,11 @@
 This file must stay dependency-free: :mod:`decision_distiller.export` embeds its source
 verbatim into generated Python modules so they behave exactly like the trained model.
 """
+from __future__ import annotations
+
 import calendar as _calendar
 import datetime as _dt
+import math as _math
 import re as _re
 
 MISSING_TOKENS = {"", "na", "n/a", "null", "nan", "nil", "?", "missing"}
@@ -13,7 +16,7 @@ FALSE_TOKENS = {"false", "no", "n", "f"}
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 _NUM_RE = _re.compile(r"^\(?[-+]?[$€£¥]?\s*[-+]?(\d{1,3}(,\d{3})+|\d+)?(\.\d+)?([eE][-+]?\d+)?\s*%?\)?$")
 _DATE_FORMATS = ("%Y-%m-%d", "%Y/%m/%d", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M",
-                 "%m/%d/%Y", "%d.%m.%Y")
+                 "%Y-%m-%d %H:%M", "%m/%d/%Y", "%d.%m.%Y")
 
 
 def is_missing(value):
@@ -29,11 +32,14 @@ def parse_number(value):
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        v = float(value)
+        if not _math.isfinite(v):
+            return None
+        return 0.0 if v == 0.0 else v
     if not isinstance(value, str):
         return None
     s = value.strip()
-    if not s or not _NUM_RE.match(s) or not _re.search(r"\d", s):
+    if not s or s.startswith("(") != s.endswith(")") or not _NUM_RE.match(s) or not _re.search(r"\d", s):
         return None
     neg = s.startswith("(") and s.endswith(")")
     s = s.strip("()").replace(",", "").replace("%", "").strip()
@@ -42,14 +48,21 @@ def parse_number(value):
         v = float(s)
     except ValueError:
         return None
-    return -v if neg else v
+    if not _math.isfinite(v):
+        return None
+    v = -v if neg else v
+    return 0.0 if v == 0.0 else v
 
 
 def parse_bool(value):
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
-        return bool(value)
+        if value == 1:
+            return True
+        if value == 0:
+            return False
+        return None
     if isinstance(value, str):
         s = value.strip().lower()
         if s in TRUE_TOKENS or s == "1":
@@ -69,7 +82,7 @@ def parse_date(value):
     s = value.strip()
     if len(s) < 8:
         return None
-    s = _re.sub(r"(Z|[+-]\d{2}:?\d{2})$", "", s)
+    s = _re.sub(r"([Zz]|[+-]\d{2}:?\d{2})$", "", s)
     s = _re.sub(r"(\d{2}:\d{2}:\d{2})\.\d+$", r"\1", s)
     for fmt in _DATE_FORMATS:
         try:

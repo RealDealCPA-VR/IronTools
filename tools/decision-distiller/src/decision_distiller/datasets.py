@@ -189,7 +189,11 @@ def generate(name: str, n: int | None = None, seed: int = 0, noise: float | None
     fn = DATASETS[name][0]
     kwargs: dict[str, Any] = {"seed": seed}
     if n is not None:
+        if n < 0:
+            raise ValueError(f"rows must be >= 0, got {n!r}")
         kwargs["n"] = n
     if noise is not None:
+        if not (0.0 <= noise <= 1.0):
+            raise ValueError(f"noise must be between 0 and 1, got {noise!r}")
         kwargs["noise"] = noise
     return fn(**kwargs)

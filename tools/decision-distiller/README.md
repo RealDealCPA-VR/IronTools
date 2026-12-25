@@ -4,7 +4,7 @@
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen)
-![tests](https://img.shields.io/badge/tests-77%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-87%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why
@@ -185,6 +185,7 @@ Conditions refer to features, including derived date features such as `submitted
 ## Python API
 
 ```python
+from pathlib import Path
 from decision_distiller import DecisionModel, TreeParams, load_dataset, to_python, to_rules_text
 
 ds = load_dataset("examples/expense_history.csv", "decision", rationale="rationale", id_col="report_id")
@@ -195,7 +196,7 @@ print(to_rules_text(model))
 p = model.predict({"employee_level": "staff", "category": "meals", "amount": "$42", "has_receipt": "yes"})
 print(p.decision, p.confidence, p.path)       # 'approve' 0.90 ['has_receipt = true', ...]
 model.save("expense.model.json")
-open("expense_policy.py", "w").write(to_python(model))   # decide(record) -> dict, no dependencies
+Path("expense_policy.py").write_text(to_python(model), encoding="utf-8")   # decide(record) -> dict, no dependencies
 ```
 
 Lower-level pieces are importable too: `CART`, `prune`, `pruning_path`, `cross_validate`,

@@ -12,15 +12,19 @@ import uuid
 from pathlib import Path
 from typing import Any, Sequence
 
+from ._runtime import is_missing
 from .confidence import ESCALATE
 from .model import DecisionModel, Prediction
 
 
 def irontrace_events(model: DecisionModel, records: Sequence[dict[str, Any]], preds: Sequence[Prediction], *,
                      run_id: str | None = None, ts: float | None = None) -> list[dict[str, Any]]:
+    if len(records) != len(preds):
+        raise ValueError(f"records and preds length mismatch: {len(records)} vs {len(preds)}")
     run_id = run_id or f"dd-{uuid.uuid4().hex[:12]}"
     t0 = time.time() if ts is None else ts
     events: list[dict[str, Any]] = []
+    options = [c for c in model.classes if c != ESCALATE] + [ESCALATE]
 
     def add(type_: str, data: dict[str, Any], span: str | None = None) -> None:
         ev: dict[str, Any] = {"v": 1, "run_id": run_id, "seq": len(events), "ts": round(t0 + len(events) * 1e-3, 6),
@@ -36,8 +40,8 @@ def irontrace_events(model: DecisionModel, records: Sequence[dict[str, Any]], pr
         rid = rec.get(model.schema.id) if model.schema.id else None
         thought = (f"IF {' AND '.join(p.path) or 'ALWAYS'} THEN {p.suggested} (confidence {p.confidence:.3f}, "
                    f"threshold {p.threshold:.3f}, leaf n={p.leaf_n})")
-        add("decision", {"thought": thought, "options": list(model.classes) + [ESCALATE], "chosen": p.decision,
-                         "record_id": str(rid) if rid is not None else str(i), "confidence": p.confidence,
+        add("decision", {"thought": thought, "options": list(options), "chosen": p.decision,
+                         "record_id": str(rid).strip() if not is_missing(rid) else str(i), "confidence": p.confidence,
                          "suggested": p.suggested, "escalated": p.escalated}, span=f"d{i}")
     escalated = sum(1 for p in preds if p.escalated)
     add("run_end", {"status": "success", "outcome": {"decided": len(preds) - escalated, "escalated": escalated},

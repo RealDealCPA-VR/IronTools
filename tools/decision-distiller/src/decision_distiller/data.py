@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import io
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -104,6 +105,20 @@ class Dataset:
 # --------------------------------------------------------------------------- IO
 
 
+def _parse_ndjson(text: str, path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for i, line in enumerate(text.splitlines(), 1):
+        if line.strip():
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{i}: invalid JSON: {exc}") from exc
+            if not isinstance(obj, dict):
+                raise ValueError(f"{path}:{i}: expected a JSON object, got {type(obj).__name__}")
+            rows.append(obj)
+    return rows
+
+
 def read_table(path: str | Path) -> list[dict[str, Any]]:
     """Read CSV (header row) or JSONL/JSON (list of objects)."""
     path = Path(path)
@@ -111,32 +126,45 @@ def read_table(path: str | Path) -> list[dict[str, Any]]:
         raise FileNotFoundError(f"data file not found: {path}")
     text = path.read_text(encoding="utf-8-sig")
     suffix = path.suffix.lower()
-    if suffix in (".jsonl", ".ndjson") or (suffix == ".json" and not text.lstrip().startswith("[")):
-        rows = []
-        for i, line in enumerate(text.splitlines(), 1):
-            if line.strip():
-                try:
-                    rows.append(json.loads(line))
-                except json.JSONDecodeError as exc:
-                    raise ValueError(f"{path}:{i}: invalid JSON: {exc}") from exc
-        return rows
+    if suffix in (".jsonl", ".ndjson"):
+        return _parse_ndjson(text, path)
     if suffix == ".json":
-        data = json.loads(text)
+        stripped = text.lstrip()
+        if not stripped:
+            return []
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            if not stripped.startswith("["):
+                return _parse_ndjson(text, path)
+            raise ValueError(f"{path}: invalid JSON: {exc}") from exc
         if not isinstance(data, list):
             raise ValueError(f"{path}: expected a JSON list of records")
+        for i, item in enumerate(data, 1):
+            if not isinstance(item, dict):
+                raise ValueError(f"{path}: record {i} must be a JSON object, got {type(item).__name__}")
         return data
-    reader = csv.DictReader(text.splitlines())
-    return [dict(r) for r in reader]
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    rows: list[dict[str, Any]] = []
+    for i, r in enumerate(reader, 2):
+        if None in r:
+            raise ValueError(f"{path}:{i}: row has extra columns beyond header")
+        rows.append(dict(r))
+    return rows
 
 
 def write_table(rows: Iterable[dict[str, Any]], path: str | Path) -> int:
     rows = list(rows)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.suffix.lower() in (".jsonl", ".ndjson", ".json"):
+    suffix = path.suffix.lower()
+    if suffix in (".jsonl", ".ndjson"):
         with open(path, "w", encoding="utf-8") as fh:
             for r in rows:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+        return len(rows)
+    if suffix == ".json":
+        path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return len(rows)
     cols: list[str] = []
     for r in rows:
@@ -185,12 +213,16 @@ def infer_schema(rows: list[dict[str, Any]], label: str, *, rationale: str | Non
             raise ValueError(f"{what} column {opt!r} not found")
     skip = {label, rationale, weight, id_col, *ignore} - {None}
     columns, features = [], []
+    valid_kinds = {"numeric", "boolean", "date", "categorical"}
     for name in names:
         values = [r.get(name) for r in rows]
         kind = (kinds or {}).get(name) or infer_kind(values)
+        if kind not in valid_kinds:
+            raise ValueError(f"column {name!r}: invalid kind {kind!r}; expected one of {', '.join(sorted(valid_kinds))}")
         present = [v for v in values if not is_missing(v)]
-        col = Column(name, kind, missing=len(values) - len(present), distinct=len({str(v) for v in present}),
-                     examples=[str(v) for v in list(dict.fromkeys(str(v) for v in present))[:3]])
+        norm_present = [str(v).strip() for v in present]
+        col = Column(name, kind, missing=len(values) - len(present), distinct=len(set(norm_present)),
+                     examples=list(dict.fromkeys(norm_present))[:3])
         columns.append(col)
         if name in skip:
             continue

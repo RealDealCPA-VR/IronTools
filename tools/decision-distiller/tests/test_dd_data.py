@@ -120,3 +120,54 @@ def test_read_write_roundtrip(tmp_path):
     (tmp_path / "bad.jsonl").write_text('{"a": 1}\n{oops\n', encoding="utf-8")
     with pytest.raises(ValueError, match="bad.jsonl:2"):
         read_table(tmp_path / "bad.jsonl")
+
+
+def test_parse_number_and_bool_edge_cases():
+    import math
+
+    for bad in ("(500", "500)", "($100", "1e500", "-1e500", float("nan"), float("inf"), float("-inf")):
+        assert parse_number(bad) is None
+    z = parse_number("(0)")
+    assert z == 0.0 and math.copysign(1.0, z) == 1.0
+    for bad_bool in (42, -1, 2.0, 0.5, float("nan"), float("inf")):
+        assert parse_bool(bad_bool) is None
+    assert parse_bool(1) is True and parse_bool(0) is False
+    assert infer_kind(["yes", 2, 3]) == "categorical"
+    assert infer_kind([True, 50, 100]) == "categorical"
+    assert parse_date("2025-03-31T10:20:00z") == dt.date(2025, 3, 31)
+    assert parse_date("2025-03-31 10:20") == dt.date(2025, 3, 31)
+
+
+def test_csv_multiline_json_array_and_malformed_inputs(tmp_path):
+    import json
+
+    ml = tmp_path / "multiline.csv"
+    ml.write_text('id,note,label\n1,"line one\nline two",approve\n2,ok,reject\n', encoding="utf-8")
+    rows = read_table(ml)
+    assert len(rows) == 2 and rows[0]["note"] == "line one\nline two"
+
+    extra = tmp_path / "extra.csv"
+    extra.write_text("a,b\n1,2,3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="extra columns"):
+        read_table(extra)
+
+    js_path = tmp_path / "out.json"
+    assert write_table([{"a": 1, "label": "x"}, {"a": 2, "label": "y"}], js_path) == 2
+    parsed = json.loads(js_path.read_text(encoding="utf-8"))
+    assert isinstance(parsed, list) and len(parsed) == 2
+    assert read_table(js_path) == parsed
+
+    (tmp_path / "scalar.jsonl").write_text("123\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON object"):
+        read_table(tmp_path / "scalar.jsonl")
+
+    (tmp_path / "nonobj.json").write_text("[1, 2]\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON object"):
+        read_table(tmp_path / "nonobj.json")
+
+    (tmp_path / "obj.json").write_text('{"a": 1}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="JSON list"):
+        read_table(tmp_path / "obj.json")
+
+    with pytest.raises(ValueError, match="invalid kind"):
+        infer_schema([{"a": 1, "y": "x"}], "y", kinds={"a": "float"})

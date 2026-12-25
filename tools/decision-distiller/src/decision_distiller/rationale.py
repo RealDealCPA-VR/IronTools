@@ -23,11 +23,11 @@ not no but if then than so too very can could should would will may might must h
 i we you he she they them our your their my me us about above after again all am any because before being
 below between both during each few further here how into more most other out over own same some such there
 these those through under until up when where which while who whom why""".split())
-_TOKEN = re.compile(r"[a-z][a-z0-9']+|\d+")
+_TOKEN = re.compile(r"[^\W\d_](?:[^\W_]|')*|\d+", re.UNICODE)
 
 
 def tokenize(text: str, *, bigrams: bool = True) -> list[str]:
-    words = [w for w in _TOKEN.findall(text.lower()) if w not in STOPWORDS and len(w) > 1]
+    words = [w for w in _TOKEN.findall(str(text).lower()) if w not in STOPWORDS and len(w) > 1]
     if not bigrams:
         return words
     return words + [f"{a} {b}" for a, b in zip(words, words[1:])]
@@ -50,6 +50,10 @@ class Term:
 def log_odds(texts: Sequence[str | None], labels: Sequence[str], *, prior_scale: float = 1.0,
              min_count: int = 3, bigrams: bool = True) -> dict[str, list[Term]]:
     """Per decision, all terms sorted by z-score (descending)."""
+    if not math.isfinite(prior_scale) or prior_scale <= 0:
+        raise ValueError(f"prior_scale must be finite and > 0, got {prior_scale!r}")
+    if min_count < 1:
+        raise ValueError(f"min_count must be >= 1, got {min_count!r}")
     per: dict[str, Counter[str]] = {}
     for t, y in zip(texts, labels):
         if not t:
@@ -74,11 +78,18 @@ def log_odds(texts: Sequence[str | None], labels: Sequence[str], *, prior_scale:
             yi = counts.get(w, 0)
             yj = tw - yi
             aw = alpha[w]
-            li = math.log((yi + aw) / (n_i + a0 - yi - aw))
-            lj = math.log((yj + aw) / (n_j + a0 - yj - aw)) if n_j > 0 else 0.0
-            delta = li - lj
-            var = 1.0 / (yi + aw) + 1.0 / (yj + aw)
-            terms.append(Term(w, dec, delta / math.sqrt(var), delta, yi, yj))
+            denom_i = n_i + a0 - yi - aw
+            denom_j = n_j + a0 - yj - aw
+            if denom_i <= 0 or denom_j <= 0:
+                delta = 0.0
+                z = 0.0
+            else:
+                li = math.log((yi + aw) / denom_i)
+                lj = math.log((yj + aw) / denom_j)
+                delta = li - lj
+                var = 1.0 / (yi + aw) + 1.0 / (yj + aw)
+                z = delta / math.sqrt(var)
+            terms.append(Term(w, dec, z, delta, yi, yj))
         out[dec] = sorted(terms, key=lambda t: -t.z)
     return out
 

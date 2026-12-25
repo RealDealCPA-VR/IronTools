@@ -18,6 +18,7 @@ or derived date features such as ``submitted.month_end``). Boolean columns compa
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -41,11 +42,15 @@ class Condition:
         if v is None:
             return None
         if self.op in (">", ">=", "<", "<="):
-            if not isinstance(v, (int, float)):
+            if isinstance(v, bool) or not isinstance(v, (int, float)):
                 v = parse_number(v)
                 if v is None:
                     return False
-            t = float(self.value)
+            elif not math.isfinite(v):
+                return False
+            t = self.value if (isinstance(self.value, (int, float)) and not isinstance(self.value, bool)) else parse_number(self.value)
+            if t is None or not math.isfinite(t):
+                raise ValueError(f"condition '{self.text()}' requires a numeric value, got {self.value!r}")
             return {"<": v < t, "<=": v <= t, ">": v > t, ">=": v >= t}[self.op]
         if self.op in ("in", "not_in"):
             vals = {_norm(a) for a in self.value}
@@ -64,14 +69,15 @@ def _norm(v: Any) -> str:
     if isinstance(v, bool):
         return "true" if v else "false"
     if isinstance(v, (int, float)):
-        return repr(float(v))
+        fv = float(v)
+        return repr(0.0 if fv == 0.0 else fv)
     s = str(v).strip()
     b = parse_bool(s)
     if b is not None and s.lower() not in ("1", "0"):
         return "true" if b else "false"
     n = parse_number(s)
     if n is not None:
-        return repr(n)
+        return repr(0.0 if n == 0.0 else n)
     return s.lower()
 
 
@@ -98,7 +104,10 @@ class PolicyRule:
         return f"IF {' AND '.join(c.text() for c in self.conditions) or 'ALWAYS'} THEN {self.then}"
 
 
-_COND = re.compile(r"^\s*([A-Za-z_][\w.]*)\s*(not\s+in|>=|<=|!=|=|>|<|in)\s*(.+?)\s*$", re.IGNORECASE)
+_COND = re.compile(
+    r"^\s*([A-Za-z_][\w.]*)(?:\s*(>=|<=|!=|==|=|>|<)\s*|\s+(not[\s_]+in|in)(?:\s+|(?=[{\[\(])))(.+?)\s*$",
+    re.IGNORECASE,
+)
 
 
 def _parse_value(op: str, raw: str) -> Any:
@@ -118,29 +127,54 @@ def parse_policy_text(text: str) -> list[PolicyRule]:
         m = re.match(r"^(?:(?P<name>[\w-]+)\s*:\s*)?IF\s+(?P<cond>.+?)\s+THEN\s+(?P<then>.+)$", s, re.IGNORECASE)
         if not m:
             raise ValueError(f"policy line {ln}: expected 'IF <conditions> THEN <decision>', got {s!r}")
-        conds = []
-        for part in re.split(r"\s+AND\s+", m.group("cond"), flags=re.IGNORECASE):
-            cm = _COND.match(part)
-            if not cm:
-                raise ValueError(f"policy line {ln}: cannot parse condition {part!r}")
-            op = re.sub(r"\s+", "_", cm.group(2).lower())
-            conds.append(Condition(cm.group(1), op, _parse_value(op, cm.group(3))))
+        cond_str = m.group("cond").strip()
+        conds: list[Condition] = []
+        if cond_str.upper() != "ALWAYS":
+            for part in re.split(r"\s+AND\s+", cond_str, flags=re.IGNORECASE):
+                cm = _COND.match(part)
+                if not cm:
+                    raise ValueError(f"policy line {ln}: cannot parse condition {part!r}")
+                raw_op = cm.group(2) or cm.group(3)
+                op = re.sub(r"[\s_]+", "_", raw_op.lower())
+                if op == "==":
+                    op = "="
+                val = _parse_value(op, cm.group(4))
+                if op in (">", ">=", "<", "<=") and parse_number(val) is None:
+                    raise ValueError(f"policy line {ln}: numeric operator {op!r} requires a number, got {val!r}")
+                conds.append(Condition(cm.group(1), op, val))
         rules.append(PolicyRule(m.group("name") or f"rule{len(rules) + 1}", conds, m.group("then").strip(), ln))
     return rules
 
 
 def parse_policy_json(data: Any) -> list[PolicyRule]:
     if isinstance(data, dict):
-        data = data.get("rules", [])
+        if "rules" not in data:
+            raise ValueError("policy JSON object must contain a 'rules' list")
+        data = data["rules"]
+    if not isinstance(data, list):
+        raise ValueError("policy JSON must be a list of rules or {'rules': [...]}")
     rules = []
+    op_aliases = {"==": "=", "eq": "=", "ne": "!=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=", "not in": "not_in"}
     for i, r in enumerate(data, 1):
+        if not isinstance(r, dict):
+            raise ValueError(f"policy rule {i}: expected a JSON object")
+        if_part = r.get("if", {})
+        if not isinstance(if_part, dict):
+            raise ValueError(f"policy rule {i}: 'if' must be a JSON object")
         conds = []
-        for feat, spec in r.get("if", {}).items():
+        for feat, spec in if_part.items():
             if isinstance(spec, dict):
                 for op, val in spec.items():
-                    op = {"==": "=", "eq": "=", "ne": "!=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<="}.get(op, op)
+                    op = op_aliases.get(op, op)
                     if op not in OPS:
                         raise ValueError(f"policy rule {i}: unknown operator {op!r}")
+                    if op in ("in", "not_in"):
+                        if not isinstance(val, (list, tuple, set)):
+                            raise ValueError(f"policy rule {i}: operator {op!r} requires a list of values")
+                        val = list(val)
+                    elif op in (">", ">=", "<", "<="):
+                        if parse_number(val) is None:
+                            raise ValueError(f"policy rule {i}: numeric operator {op!r} requires a number, got {val!r}")
                     conds.append(Condition(feat, op, val))
             elif isinstance(spec, list):
                 conds.append(Condition(feat, "in", spec))
@@ -154,7 +188,7 @@ def parse_policy_json(data: Any) -> list[PolicyRule]:
 
 def load_policy(path: str | Path) -> list[PolicyRule]:
     p = Path(path)
-    text = p.read_text(encoding="utf-8")
+    text = p.read_text(encoding="utf-8-sig")
     if p.suffix.lower() == ".json" or text.lstrip().startswith(("[", "{")):
         return parse_policy_json(json.loads(text))
     return parse_policy_text(text)
@@ -192,6 +226,8 @@ def find_inconsistencies(ds: Dataset, features: Sequence[str] | None = None, *, 
     unknown = [f for f in feats if f not in known]
     if unknown:
         raise ValueError(f"unknown feature(s) {', '.join(unknown)}; available: {', '.join(known)}")
+    if bin_numeric is not None and bin_numeric < 2:
+        raise ValueError(f"bin_numeric must be >= 2, got {bin_numeric!r}")
     kinds = {f.name: f.kind for f in ds.schema.features}
     edges: dict[str, list[float]] = {}
     if bin_numeric:
@@ -290,7 +326,8 @@ def check_policy(rules: Sequence[PolicyRule], ds: Dataset, model: DecisionModel 
                 if len(rc.examples) < max_examples:
                     rc.examples.append(ds.ids[i])
             if model is not None:
-                pred = model.predict_encoded(x).suggested
+                pred = (model.predict(ds.raw[i]).suggested
+                        if i < len(ds.raw) and ds.raw[i] else model.predict_encoded(x).suggested)
                 if pred == r.then:
                     rc.agree_model += 1
                 else:

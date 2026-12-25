@@ -16,6 +16,8 @@ ESCALATE = "ESCALATE_TO_HUMAN"
 
 def z_for(confidence: float) -> float:
     """Two-sided normal quantile, e.g. 0.95 -> 1.96 (bisection on erf, stdlib only)."""
+    if not math.isfinite(confidence) or not (0.0 < confidence < 1.0):
+        raise ValueError(f"confidence level must be strictly between 0 and 1, got {confidence!r}")
     target = 1 - (1 - confidence) / 2
     lo, hi = 0.0, 10.0
     for _ in range(100):
@@ -31,7 +33,7 @@ def wilson_interval(successes: float, n: float, confidence: float = 0.95) -> tup
     if n <= 0:
         return 0.0, 1.0
     z = z_for(confidence)
-    p = successes / n
+    p = max(0.0, min(1.0, successes / n))
     denom = 1 + z * z / n
     centre = (p + z * z / (2 * n)) / denom
     half = z * math.sqrt(max(0.0, p * (1 - p) / n + z * z / (4 * n * n))) / denom
@@ -77,7 +79,7 @@ def coverage_curve(confidences: Sequence[float], correct: Sequence[bool],
     """Coverage and automated-accuracy for each threshold (default 0.00, 0.05, ..., 0.95 + observed values)."""
     if thresholds is None:
         grid = {round(i / 20, 2) for i in range(20)}
-        grid |= {round(c, 4) for c in confidences}
+        grid |= {round(c, 6) for c in confidences}
         thresholds = sorted(grid)
     n = len(confidences)
     out = []
