@@ -89,34 +89,34 @@ Exit codes: `0` ACHIEVED, `1` NOT_ACHIEVED, `2` PARTIAL, `3` INCONCLUSIVE, `4` u
 ## Phases
 
 ### Phase 1 — core model
-- [ ] Spec model (`Objective`, `Group`, `Check`) with validation and helpful errors
-- [ ] `${var}` substitution (`${root}`, `${python}`, user vars) and root-relative paths
-- [ ] Comparison operators with numeric tolerance
-- [ ] JSONPath subset
+- [x] Spec model (`Objective`, `Group`, `Check`) with validation and helpful errors
+- [x] `${var}` substitution (`${root}`, `${python}`, user vars) and root-relative paths
+- [x] Comparison operators with numeric tolerance
+- [x] JSONPath subset
 
 ### Phase 2 — engines
-- [ ] File checks: `file_exists`, `file_contains`, `file_hash`, `file_lines`
-- [ ] Data checks: `json_path`, `csv_row_count`, `csv_columns`, `csv_column`, `dir_listing`
-- [ ] Execution checks: `command` (argv, timeout, exit code, stdout/stderr contains/regex)
-- [ ] Data stores / network: `sqlite_query`, `http_get`, `port_listening`, `process_running`
-- [ ] `numeric` with sources (literal, file+json_path, file+regex, command stdout)
-- [ ] IronTrace checks: `trace_status`, `trace_tool_called`, `trace_no_errors`
-- [ ] Opt-in `python` predicate (subprocess, timeout) and `judge` checks
-- [ ] Engine: group semantics, weights, critical checks, verdict, confidence, coverage
-- [ ] NL compiler: clause splitting, ≥14 phrasing families, comparators, confidence, unparsed
-- [ ] Judge protocol + deterministic stub judges
-- [ ] Claim cross-check for text and IronTrace (claims compiled into checks)
+- [x] File checks: `file_exists`, `file_contains`, `file_hash`, `file_lines`
+- [x] Data checks: `json_path`, `csv_row_count`, `csv_columns`, `csv_column`, `dir_listing`
+- [x] Execution checks: `command` (argv, timeout, exit code, stdout/stderr contains/regex)
+- [x] Data stores / network: `sqlite_query`, `http_get`, `port_listening`, `process_running`
+- [x] `numeric` with sources (literal, file+json_path, file+regex, command stdout)
+- [x] IronTrace checks: `trace_status`, `trace_tool_called`, `trace_no_errors`
+- [x] Opt-in `python` predicate (subprocess, timeout) and `judge` checks
+- [x] Engine: group semantics, weights, critical checks, verdict, confidence, coverage
+- [x] NL compiler: clause splitting, ≥14 phrasing families, comparators, confidence, unparsed
+- [x] Judge protocol + deterministic stub judges
+- [x] Claim cross-check for text and IronTrace (claims compiled into checks)
 
 ### Phase 3 — CLI / outputs
-- [ ] Markdown, JSON, JUnit XML reports
-- [ ] CLI `verify`, `compile`, `explain`, `check-trace` with exit codes
+- [x] Markdown, JSON, JUnit XML reports
+- [x] CLI `verify`, `compile`, `explain`, `check-trace` with exit codes
 
 ### Phase 4 — tests / examples / docs
-- [ ] Unit tests per check type, compare, jsonpath, engine, NL compiler, crosscheck, reports
-- [ ] Localhost HTTP + port tests (server started in-test), SQLite fixtures
-- [ ] End-to-end CLI tests via `sys.executable -m objective_verifier`
-- [ ] Examples: workspace with outputs, specs, NL objectives, IronTrace runs with true/false claims
-- [ ] README
+- [x] Unit tests per check type, compare, jsonpath, engine, NL compiler, crosscheck, reports
+- [x] Localhost HTTP + port tests (server started in-test), SQLite fixtures
+- [x] End-to-end CLI tests via `sys.executable -m objective_verifier`
+- [x] Examples: workspace with outputs, specs, NL objectives, IronTrace runs with true/false claims
+- [x] README
 
 ## Test strategy
 

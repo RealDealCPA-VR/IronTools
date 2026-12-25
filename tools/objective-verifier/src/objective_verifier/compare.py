@@ -49,7 +49,7 @@ def _eq(a: Any, b: Any) -> bool:
             return a.strip().lower() == str(b).lower()
         if isinstance(b, str):
             return b.strip().lower() == str(a).lower()
-        return a is b or a == b
+        return isinstance(a, bool) and isinstance(b, bool) and a == b
     na, nb = to_number(a), to_number(b)
     if na is not None and nb is not None and (isinstance(a, (int, float)) or isinstance(b, (int, float))):
         return na == nb

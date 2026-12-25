@@ -210,7 +210,7 @@ _UNITS = r"(?P<unit>rows?|lines?|records?|entries|bytes|data rows?)"
 
 @rule("file_exists", _FILEWORD + rf"(?P<path>{PATH})\s+(?:exists|is present|has been (?:created|written|generated)|"
       rf"was (?:created|written|generated)|is (?:created|written|generated))"
-      rf"(?:,?\s+(?:and\s+)?(?:with|has|contains|containing|having)\s+{CMP}\s+{_UNITS})?(?P<nonempty>\s+and is not empty)?")
+      rf"(?:,?\s+(?:and\s+)?(?:with|has|have|contains|contain|containing|having)\s+{CMP}\s+{_UNITS})?(?P<nonempty>\s+and is not empty)?")
 def _file_exists(m: re.Match[str], o: _Opts):
     raw = m.group("path")
     path = unquote(raw)
@@ -499,13 +499,14 @@ def split_sentences(text: str) -> list[str]:
     for line in re.split(r"[\r\n]+", text):
         line = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", line)
         # protect dots inside quotes/backticks and paths: split only on ". " / ";" boundaries
-        for piece in re.split(r"(?<=[^\s.])\.\s+(?=[A-Z`\"'])|(?<=\w)[!?]+\s+|;\s*", line):
+        for piece in re.split(r"(?<=[^\s.])\.\s+(?=[A-Za-z`\"'])|(?<=\w)[!?]+\s+|;\s*", line):
             if piece.strip():
                 parts.append(piece.strip())
     return parts
 
 
 def parse_clause(text: str, opts: _Opts) -> ClauseParse | None:
+    text = text.strip().rstrip(" .;!")
     norm = normalize_clause(text)
     for family, rx, fn in RULES:
         m = rx.match(norm)
@@ -543,7 +544,7 @@ def _parse_with_splits(sentence: str, opts: _Opts) -> tuple[list[tuple[ClausePar
         if cp is not None:
             out.append((cp, False))
         elif part.strip():
-            unparsed.append(part.strip())
+            unparsed.append(part.strip().rstrip(" .;,!"))
     return out, unparsed
 
 
@@ -586,7 +587,10 @@ def compile_objective(text: str, *, title: str | None = None, db: str | None = N
         vars_["db"] = db
     if trace:
         vars_["trace"] = trace
-    obj = Objective(objective=title or " ".join(text.split())[:200], checks=root_node,
+    if not title:
+        flat = " ".join(text.split())
+        title = flat if len(flat) <= 100 else flat[:99].rstrip() + "…"
+    obj = Objective(objective=title, checks=root_node,
                     root=Path(root).resolve() if root else Path.cwd(), vars=vars_)
     return CompileResult(obj, clauses, unparsed, sorted(set(opts.warnings)))
 

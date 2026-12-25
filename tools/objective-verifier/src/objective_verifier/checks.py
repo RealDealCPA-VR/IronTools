@@ -438,8 +438,15 @@ def _column_index(header: list[str], column: Any) -> int:
     return lowered.index(str(column).lower())
 
 
-@register("csv_column", ("path", "column"), explain=lambda p: (
-    f"CSV `{p['path']}` column {p['column']!r}: {p.get('aggregate', 'each')} {describe(p.get('op', 'eq'), p.get('value'))}"))
+def _explain_csv_column(p: dict[str, Any]) -> str:
+    agg = p.get("aggregate", "each")
+    if agg in ("unique", "not_empty") and p.get("op", "truthy") == "truthy":
+        return f"CSV `{p['path']}` column {p['column']!r} is {'unique' if agg == 'unique' else 'never empty'}"
+    what = "every value" if agg == "each" else agg
+    return f"CSV `{p['path']}` column {p['column']!r}: {what} {describe(p.get('op', 'eq'), p.get('value'), p.get('abs_tol', p.get('tolerance')), p.get('rel_tol'))}"
+
+
+@register("csv_column", ("path", "column"), explain=_explain_csv_column)
 def check_csv_column(params: dict[str, Any], ctx: Context) -> Outcome:
     path = ctx.path(params["path"])
     header, rows = _read_csv(path, params)
