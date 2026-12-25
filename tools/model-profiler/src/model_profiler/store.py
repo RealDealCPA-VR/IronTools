@@ -143,13 +143,16 @@ def load_results(run_dir: str | Path) -> list[ItemResult]:
     path = run_dir / RESULTS_JSONL
     latest: dict[tuple[str, str], ItemResult] = {}
     if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
             line = line.strip()
             if not line:
                 continue
             try:
-                r = ItemResult.from_dict(json.loads(line))
-            except (json.JSONDecodeError, TypeError):
+                raw = json.loads(line)
+                if not isinstance(raw, dict):
+                    continue
+                r = ItemResult.from_dict(raw)
+            except (json.JSONDecodeError, TypeError, AttributeError):
                 continue  # partial write from an interrupted run
             latest[r.key] = r
     elif (run_dir / RESULTS_DB).exists():
@@ -169,4 +172,4 @@ def load_results(run_dir: str | Path) -> list[ItemResult]:
 
 def load_meta(run_dir: str | Path) -> dict[str, Any]:
     path = Path(run_dir) / RUN_JSON
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else {}

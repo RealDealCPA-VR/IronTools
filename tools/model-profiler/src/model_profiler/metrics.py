@@ -46,7 +46,7 @@ class CostModel:
 
     @classmethod
     def load(cls, path: str) -> "CostModel":
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             return cls.from_dict(json.load(fh))
 
     def to_dict(self) -> dict[str, Any]:

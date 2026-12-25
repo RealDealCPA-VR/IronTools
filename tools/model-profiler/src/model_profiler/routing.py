@@ -11,6 +11,7 @@ Selection per category:
 from __future__ import annotations
 
 import json
+import math
 import pprint
 import time
 from dataclasses import asdict, dataclass, field
@@ -36,11 +37,16 @@ class Weights:
         for part in text.split(","):
             if not part.strip():
                 continue
+            if "=" not in part:
+                raise ValueError(f"weight {part!r} must look like key=value")
             key, _, val = part.partition("=")
             key = key.strip().lower()
             if key not in ("quality", "latency", "cost"):
                 raise ValueError(f"unknown weight {key!r}; use quality, latency, cost")
-            setattr(w, key, float(val))
+            fv = float(val)
+            if not math.isfinite(fv) or fv < 0:
+                raise ValueError(f"weight {key!r} must be a finite number >= 0, got {val!r}")
+            setattr(w, key, fv)
         return w
 
 
@@ -86,7 +92,7 @@ class RoutingTable:
 
     def route(self, category: str, default: str | None = None) -> str | None:
         r = self.routes.get(category)
-        return r.model if r else (default or self.default)
+        return r.model if r else (default if default is not None else self.default)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,7 +107,9 @@ class RoutingTable:
         return json.dumps(self.to_dict(), indent=2)
 
     def save_json(self, path: str | Path) -> None:
-        Path(path).write_text(self.to_json(), encoding="utf-8")
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(self.to_json(), encoding="utf-8")
 
     def to_python(self) -> str:
         """Source of a standalone module exposing ``route(category)`` and ``fallbacks(category)``."""
@@ -130,7 +138,9 @@ class RoutingTable:
         )
 
     def save_python(self, path: str | Path) -> None:
-        Path(path).write_text(self.to_python(), encoding="utf-8")
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(self.to_python(), encoding="utf-8")
 
 
 def pareto_front(points: Iterable[tuple[str, float, float]]) -> list[str]:
@@ -154,22 +164,26 @@ def build_routing_table(metrics: dict[tuple[str, str], CategoryMetrics], *, weig
         ms = [m for (model, c), m in metrics.items() if c == cat]
         if not ms:
             continue
-        max_lat = max((m.latency_p50_ms for m in ms), default=0.0) or 1.0
+        working = [m for m in ms if m.n_ok > 0]
+        pareto_pool = working or ms
+        max_lat = max((m.latency_p50_ms for m in pareto_pool), default=0.0) or 1.0
         max_cost = max((m.cost_per_item for m in ms), default=0.0) or 1.0
-        front = set(pareto_front((m.model, m.accuracy, m.latency_p50_ms) for m in ms))
+        front = set(pareto_front((m.model, m.accuracy, m.latency_p50_ms) for m in pareto_pool))
+        working_names = {m.model for m in working}
         cands = []
         for m in ms:
-            s = (weights.quality * m.accuracy - weights.latency * (m.latency_p50_ms / max_lat)
+            lat_ratio = (m.latency_p50_ms / max_lat) if m.n_ok > 0 else 1.0
+            s = (weights.quality * m.accuracy - weights.latency * lat_ratio
                  - weights.cost * (m.cost_per_item / max_cost))
             cands.append(Candidate(m.model, m.accuracy, m.acc_low, m.acc_high, m.latency_p50_ms, m.cost_per_item,
                                    round(s, 6), m.model in front, m.accuracy >= min_accuracy and m.n_ok > 0))
-        cands.sort(key=lambda c: (-c.eligible, -c.score, -c.accuracy, c.latency_p50_ms, c.model))
+        cands.sort(key=lambda c: (-c.eligible, -(c.model in working_names), -c.score, -c.accuracy, c.latency_p50_ms, c.model))
         eligible = [c for c in cands if c.eligible]
         if eligible:
             best = eligible[0]
             reason = f"highest weighted score ({best.score:.3f}) among {len(eligible)} model(s) with accuracy >= {min_accuracy:g}"
         else:
-            best = max(cands, key=lambda c: (c.accuracy, -c.latency_p50_ms))
+            best = max(cands, key=lambda c: (c.accuracy, c.model in working_names, -c.latency_p50_ms))
             reason = f"no model reaches accuracy {min_accuracy:g}; picked the most accurate"
         runner = next((c for c in cands if c.model != best.model), None)
         route = Route(category=cat, model=best.model, accuracy=best.accuracy, latency_p50_ms=best.latency_p50_ms,

@@ -501,7 +501,7 @@ def load_jsonl(path: str | Path, *, name: str | None = None) -> Suite:
     items: list[Item] = []
     seen: set[str] = set()
     default_cat = name or path.stem
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for lineno, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -520,8 +520,10 @@ def load_jsonl(path: str | Path, *, name: str | None = None) -> Suite:
 
 
 def save_jsonl(items: Iterable[Item], path: str | Path) -> int:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
     n = 0
-    with open(path, "w", encoding="utf-8") as fh:
+    with p.open("w", encoding="utf-8") as fh:
         for item in items:
             fh.write(json.dumps(item.to_dict(), ensure_ascii=False) + "\n")
             n += 1

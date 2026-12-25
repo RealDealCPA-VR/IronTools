@@ -16,6 +16,7 @@ import socket
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol, runtime_checkable
@@ -91,6 +92,9 @@ def approx_tokens(text: str) -> int:
 # --------------------------------------------------------------------------- HTTP helper
 
 
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+
+
 def http_json(
     url: str,
     payload: dict[str, Any] | None = None,
@@ -100,6 +104,9 @@ def http_json(
     method: str | None = None,
 ) -> Any:
     """GET (payload None) or POST JSON to *url* and decode the JSON response."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ProviderError(f"unsupported URL scheme {parsed.scheme!r}", retryable=False)
     data = None
     hdrs = {"Accept": "application/json", "User-Agent": "irontools-model-profiler/0.1"}
     if headers:
@@ -108,8 +115,10 @@ def http_json(
         data = json.dumps(payload).encode("utf-8")
         hdrs["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method or ("POST" if data else "GET"))
+    opener = (urllib.request.build_opener(urllib.request.ProxyHandler({}))
+              if (parsed.hostname or "").lower() in _LOCAL_HOSTS else urllib.request.build_opener())
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             body = resp.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
         detail = ""
@@ -117,6 +126,8 @@ def http_json(
             detail = exc.read().decode("utf-8", errors="replace")[:300]
         except Exception:  # pragma: no cover - defensive
             pass
+        finally:
+            exc.close()
         retryable = exc.code >= 500 or exc.code == 429
         raise ProviderError(f"HTTP {exc.code} from {url}: {detail}", retryable=retryable, status=exc.code) from exc
     except (socket.timeout, TimeoutError) as exc:
@@ -176,7 +187,9 @@ class OllamaProvider:
 
     def list_models(self, timeout: float = 10.0) -> list[str]:
         data = http_json(f"{self.base_url}/api/tags", timeout=timeout)
-        return [m.get("name") or m.get("model", "") for m in data.get("models", [])]
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected /api/tags response type: {type(data).__name__}", retryable=False)
+        return [m.get("name") or m.get("model", "") for m in data.get("models", []) if isinstance(m, dict)]
 
     def generate(self, prompt: str, *, system: str | None = None, timeout: float = 60.0,
                  max_tokens: int | None = None, temperature: float = 0.0,
@@ -194,12 +207,16 @@ class OllamaProvider:
             if self.keep_alive:
                 payload["keep_alive"] = self.keep_alive
             data = http_json(f"{self.base_url}/api/chat", payload, timeout=timeout)
+            if not isinstance(data, dict):
+                raise ProviderError(f"unexpected /api/chat response type: {type(data).__name__}", retryable=False)
             text = str((data.get("message") or {}).get("content", ""))
         else:
             payload = {"model": self.model, "prompt": prompt, "stream": False, "options": options}
             if system:
                 payload["system"] = system
             data = http_json(f"{self.base_url}/api/generate", payload, timeout=timeout)
+            if not isinstance(data, dict):
+                raise ProviderError(f"unexpected /api/generate response type: {type(data).__name__}", retryable=False)
             text = str(data.get("response", ""))
         latency = (time.perf_counter() - start) * 1000.0
         if "error" in data and not text:
@@ -233,7 +250,9 @@ class OpenAICompatProvider:
 
     def list_models(self, timeout: float = 10.0) -> list[str]:
         data = http_json(f"{self.base_url}/v1/models", timeout=timeout, headers=self._headers())
-        return [m.get("id", "") for m in data.get("data", [])]
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected /v1/models response type: {type(data).__name__}", retryable=False)
+        return [m.get("id", "") for m in data.get("data", []) if isinstance(m, dict)]
 
     def generate(self, prompt: str, *, system: str | None = None, timeout: float = 60.0,
                  max_tokens: int | None = None, temperature: float = 0.0,
@@ -249,6 +268,8 @@ class OpenAICompatProvider:
         start = time.perf_counter()
         data = http_json(f"{self.base_url}/v1/chat/completions", payload, timeout=timeout, headers=self._headers())
         latency = (time.perf_counter() - start) * 1000.0
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected /v1/chat/completions response type: {type(data).__name__}", retryable=False)
         if "error" in data and "choices" not in data:
             err = data["error"]
             raise ProviderError(f"server error: {err.get('message', err) if isinstance(err, dict) else err}",
@@ -445,9 +466,16 @@ def make_provider(spec: str | ModelSpec, *, seed: int = 0, mock_profiles: dict[s
 
 def load_mock_profiles(path: str) -> dict[str, MockProfile]:
     """Load ``{"name": {"skills": {...}, "base_latency_ms": ...}, ...}`` from JSON."""
-    with open(path, encoding="utf-8") as fh:
+    with open(path, encoding="utf-8-sig") as fh:
         data = json.load(fh)
-    return {name: MockProfile.from_dict(cfg) for name, cfg in data.items()}
+    if not isinstance(data, dict):
+        raise ValueError(f"mock profiles file {path!r} must contain a JSON object")
+    out: dict[str, MockProfile] = {}
+    for name, cfg in data.items():
+        if not isinstance(cfg, dict):
+            raise ValueError(f"mock profile {name!r} must be a JSON object")
+        out[str(name)] = MockProfile.from_dict(cfg)
+    return out
 
 
 def list_models(provider: str, base_url: str | None = None, *, timeout: float = 10.0,

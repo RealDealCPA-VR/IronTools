@@ -177,7 +177,9 @@ def cmd_report(args: argparse.Namespace) -> int:
     else:
         text = render_markdown(metrics, results, meta=meta, routing=routing)
     if args.out:
-        Path(args.out).write_text(text, encoding="utf-8")
+        out_p = Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(text, encoding="utf-8")
         print(f"wrote {args.format} report to {args.out}")
     else:
         sys.stdout.write(text)
@@ -338,7 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args) or 0)
-    except (ValueError, KeyError) as exc:
+    except (ValueError, KeyError, OSError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

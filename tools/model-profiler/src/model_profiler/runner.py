@@ -78,8 +78,10 @@ def collect_items(config: RunConfig) -> list[tuple[Suite, Item]]:
         suites.append(load_jsonl(path))
     pairs: list[tuple[Suite, Item]] = []
     seen: set[str] = set()
+    if config.limit is not None and config.limit < 0:
+        raise ValueError("limit must be >= 0")
     for suite in suites:
-        items = suite.items[: config.limit] if config.limit else suite.items
+        items = suite.items[: config.limit] if config.limit is not None else suite.items
         for item in items:
             if item.id in seen:
                 raise ValueError(f"duplicate item id {item.id!r} across suites")
@@ -91,6 +93,12 @@ def collect_items(config: RunConfig) -> list[tuple[Suite, Item]]:
 class Runner:
     def __init__(self, config: RunConfig, *, providers: dict[str, Provider] | None = None,
                  progress: ProgressFn | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
+        if config.concurrency < 1:
+            raise ValueError("concurrency must be >= 1")
+        if config.retries < 0:
+            raise ValueError("retries must be >= 0")
+        if config.timeout <= 0:
+            raise ValueError("timeout must be > 0")
         self.config = config
         self.progress = progress
         self._sleep = sleep
@@ -214,7 +222,7 @@ class Runner:
                             done.add(res.key)
                             new += 1
                             if self.progress:
-                                self.progress(res, len(done), total)
+                                self.progress(res, len(done & planned), total)
                     if stop:
                         status = "partial"
                         break

@@ -92,7 +92,9 @@ def extract_numbers(text: str) -> list[float]:
     for m in _NUM.findall(text):
         raw = m.replace("$", "").replace(",", "")
         try:
-            out.append(float(raw))
+            v = float(raw)
+            if math.isfinite(v):
+                out.append(v)
         except ValueError:
             continue
     return out
@@ -106,7 +108,12 @@ def extract_answer_number(text: str) -> float | None:
     text = strip_think(text)
     for pat in (r"\\boxed\{([^}]*)\}", r"(?i)answer\s*(?:is|:)?\s*[:=]?\s*([^\n]*)", r"=\s*([^\n=]*)$"):
         for m in reversed(list(re.finditer(pat, text, flags=re.MULTILINE))):
-            nums = extract_numbers(m.group(1))
+            seg = m.group(1)
+            if "=" in seg:
+                rhs = extract_numbers(seg.rsplit("=", 1)[1])
+                if rhs:
+                    return rhs[0]
+            nums = extract_numbers(seg)
             if nums:
                 return nums[0]
     nums = extract_numbers(text)
@@ -144,6 +151,16 @@ _TYPES: dict[str, tuple[type, ...]] = {
 }
 
 
+def _strict_eq(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_strict_eq(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_strict_eq(x, y) for x, y in zip(a, b))
+    return a == b
+
+
 def validate_schema(instance: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
     """Validate *instance* against a JSON-Schema subset; return a list of error strings.
 
@@ -168,9 +185,9 @@ def validate_schema(instance: Any, schema: dict[str, Any], path: str = "$") -> l
                 ok = True
         if not ok:
             return [f"{path}: expected {'/'.join(types)}, got {type(instance).__name__}"]
-    if "enum" in schema and instance not in schema["enum"]:
+    if "enum" in schema and not any(_strict_eq(instance, e) for e in schema["enum"]):
         errors.append(f"{path}: {instance!r} not in {schema['enum']}")
-    if "const" in schema and instance != schema["const"]:
+    if "const" in schema and not _strict_eq(instance, schema["const"]):
         errors.append(f"{path}: expected const {schema['const']!r}")
     if isinstance(instance, dict):
         for key in schema.get("required", []):
@@ -247,6 +264,8 @@ def score_normalized_exact(response: str, reference: Any, spec: dict[str, Any], 
         else:
             found = []
             for nc in norm_choices:
+                if not nc:
+                    continue
                 m = re.search(rf"(?<![a-z0-9]){re.escape(nc)}(?![a-z0-9])", resp)
                 if m:
                     found.append((m.start(), -len(nc), nc))
@@ -258,8 +277,10 @@ def score_normalized_exact(response: str, reference: Any, spec: dict[str, Any], 
 @register_scorer("regex")
 def score_regex(response: str, reference: Any, spec: dict[str, Any], ctx: ScoreContext) -> ScoreResult:
     pattern = spec.get("pattern") or str(reference)
-    flags = re.IGNORECASE if "i" in spec.get("flags", "") else 0
-    flags |= re.DOTALL if "s" in spec.get("flags", "") else 0
+    spec_flags = spec.get("flags", "")
+    flags = re.IGNORECASE if "i" in spec_flags else 0
+    flags |= re.DOTALL if "s" in spec_flags else 0
+    flags |= re.MULTILINE if "m" in spec_flags else 0
     m = re.search(pattern, strip_think(response), flags)
     if not m:
         return _binary(False, "no match")
@@ -303,7 +324,7 @@ def score_json(response: str, reference: Any, spec: dict[str, Any], ctx: ScoreCo
     if expected is None:
         return _binary(True, "valid JSON")
     if spec.get("strict"):
-        return _binary(obj == expected, "strict equality")
+        return _binary(_strict_eq(obj, expected), "strict equality")
     if isinstance(expected, dict) and isinstance(obj, dict):
         if not expected:
             return _binary(True)
@@ -390,7 +411,8 @@ def check_constraint(response: str, c: dict[str, Any]) -> tuple[bool, str]:
         return True, "response is a bare JSON document"
     if kind == "ends_with":
         tail = re.sub(r"[\s.!?\"']+$", "", text).lower()
-        return tail.endswith(str(val).lower()), f"ends with {val!r}"
+        target = str(val).lower()
+        return text.lower().endswith(target) or tail.endswith(target), f"ends with {val!r}"
     if kind == "starts_with":
         return text.lower().startswith(str(val).lower()), f"starts with {val!r}"
     if kind == "includes":

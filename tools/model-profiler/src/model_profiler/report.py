@@ -14,6 +14,10 @@ from .store import ItemResult
 PALETTE = ["#2563eb", "#ea580c", "#16a34a", "#9333ea", "#dc2626", "#0891b2", "#ca8a04", "#db2777"]
 
 
+def _md(text: Any) -> str:
+    return " ".join(str(text).split()).replace("|", "\\|")
+
+
 def _fmt_ms(v: float) -> str:
     return f"{v / 1000:.2f} s" if v >= 1000 else f"{v:.0f} ms"
 
@@ -86,8 +90,8 @@ def render_markdown(metrics: dict[tuple[str, str], CategoryMetrics], results: li
                   "|---|---|---|---|---|---|---|"]
         for c, r in sorted(routing.routes.items()):
             sig = "—" if r.significant is None else ("yes" if r.significant else f"no (p={r.p_value})")
-            lines.append(f"| {c} | `{r.model}` | {r.accuracy:.0%} | {_fmt_ms(r.latency_p50_ms)} | "
-                         f"{', '.join(r.pareto)} | {sig} | {r.reason} |")
+            lines.append(f"| {_md(c)} | `{_md(r.model)}` | {r.accuracy:.0%} | {_fmt_ms(r.latency_p50_ms)} | "
+                         f"{_md(', '.join(r.pareto))} | {sig} | {_md(r.reason)} |")
     fails = _failures(results)
     if fails:
         lines += ["", "## Sample failures", ""]
@@ -155,7 +159,7 @@ def svg_hbars(labels: list[str], values: list[float], *, unit: str = "ms", width
              f'aria-label="{html.escape(title)}">']
     for i, (lab, v) in enumerate(zip(labels, values)):
         y = top + i * row_h
-        w = plot_w * v / vmax
+        w = plot_w * max(0.0, v) / vmax
         parts.append(f'<text x="{left - 8}" y="{y + 16}" font-size="12" text-anchor="end" fill="#374151">{html.escape(lab)}</text>')
         parts.append(f'<rect x="{left}" y="{y + 4}" width="{w:.1f}" height="{row_h - 8}" fill="{PALETTE[i % len(PALETTE)]}" rx="2"/>')
         val = _fmt_ms(v) if unit == "ms" else f"{v:.1f} {unit}"

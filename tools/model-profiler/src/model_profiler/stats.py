@@ -13,6 +13,8 @@ def mean(xs: Sequence[float]) -> float:
 
 def percentile(xs: Sequence[float], q: float) -> float:
     """Linear-interpolated percentile (``q`` in [0, 100]), same as numpy's default."""
+    if not 0 <= q <= 100:
+        raise ValueError(f"percentile q must be in [0, 100], got {q}")
     if not xs:
         return 0.0
     s = sorted(xs)
@@ -60,6 +62,8 @@ def bootstrap_ci(xs: Sequence[float], *, stat: Callable[[Sequence[float]], float
 
 def wilson_interval(successes: int, n: int, confidence: float = 0.95) -> Interval:
     """Wilson score interval for a binomial proportion (useful for tiny samples)."""
+    if n < 0 or successes < 0 or successes > n:
+        raise ValueError(f"invalid counts: successes={successes}, n={n}")
     if n == 0:
         return Interval(0.0, 0.0, 0.0)
     z = _z_for(confidence)
@@ -99,7 +103,7 @@ class PairedResult:
 
     @property
     def significant(self) -> bool:
-        return self.n > 0 and (self.ci_low > 0 or self.ci_high < 0)
+        return self.n >= 2 and (self.ci_low > 0 or self.ci_high < 0)
 
     def verdict(self, name_a: str = "A", name_b: str = "B", alpha: float = 0.05) -> str:
         if self.n == 0:
@@ -126,6 +130,8 @@ def paired_bootstrap(a: Sequence[float], b: Sequence[float], *, n_resamples: int
         return 0.0, 0.0, 0.0, 1.0
     d = [x - y for x, y in zip(a, b)]
     obs = mean(d)
+    if len(d) == 1:
+        return obs, obs, obs, 1.0
     if all(v == d[0] for v in d):
         return obs, obs, obs, (1.0 if obs == 0 else 0.0)
     rng = random.Random(seed)
@@ -141,6 +147,8 @@ def paired_bootstrap(a: Sequence[float], b: Sequence[float], *, n_resamples: int
 
 def sign_test(a: Sequence[float], b: Sequence[float]) -> tuple[int, int, int, float]:
     """Exact two-sided sign test. Returns (wins_a, wins_b, ties, p-value). Ties are dropped."""
+    if len(a) != len(b):
+        raise ValueError("paired samples must have equal length")
     wins_a = sum(1 for x, y in zip(a, b) if x > y)
     wins_b = sum(1 for x, y in zip(a, b) if y > x)
     ties = len(a) - wins_a - wins_b

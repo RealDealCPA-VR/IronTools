@@ -22,8 +22,10 @@ HARNESS = r'''
 import json, sys, io, contextlib
 results = []
 ns = {"__name__": "solution"}
-src = open("solution.py", encoding="utf-8").read()
-tests = json.load(open("tests.json", encoding="utf-8"))
+with open("solution.py", encoding="utf-8") as _f:
+    src = _f.read()
+with open("tests.json", encoding="utf-8") as _f:
+    tests = json.load(_f)
 sink = io.StringIO()
 try:
     with contextlib.redirect_stdout(sink):
@@ -100,10 +102,15 @@ def run_tests(code: str, tests: list[str], *, timeout: float = 10.0) -> ExecResu
         if not marker:
             err = (proc.stderr or proc.stdout or "no output").strip().splitlines()
             return ExecResult(0, len(tests), error=(err[-1] if err else "crashed")[:300])
-        payload = json.loads(marker[-1][len("@@RESULT@@"):])
+        try:
+            payload = json.loads(marker[-1][len("@@RESULT@@"):])
+        except json.JSONDecodeError as exc:
+            return ExecResult(0, len(tests), error=f"malformed harness output: {exc}")
         if payload.get("compile_error"):
             return ExecResult(0, len(tests), error=payload["compile_error"][:300])
-        results = payload["results"]
+        results = payload.get("results")
+        if not isinstance(results, list) or len(results) != len(tests):
+            return ExecResult(0, len(tests), error="harness returned unexpected result count")
         passed = sum(1 for ok, _ in results if ok)
         failures = [f"{tests[i]} -> {msg}" for i, (ok, msg) in enumerate(results) if not ok]
         return ExecResult(passed, len(tests), failures=failures[:5])
