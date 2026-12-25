@@ -81,17 +81,23 @@ class CloneMeta:
     name: str
     source: str
     created: float
-    strategy: str = "copy"
+    strategy: str = "auto"
+    link_mode: str = "auto"
+    clone_strategy: str = "copy"
     ttl: float | None = None
     expires: float | None = None
     labels: dict[str, str] = field(default_factory=dict)
     parent: str | None = None
     venv: str | None = None
+    base_venv: str | None = None
+    share_pip_cache: bool = True
+    pip_cache_dir: str | None = None
     excludes: dict[str, Any] = field(default_factory=dict)
     file_count: int = 0
     bytes: int = 0
     linked_files: int = 0
     copied_files: int = 0
+    reflinked_files: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -166,6 +172,10 @@ class Workspace:
     @property
     def clones_dir(self) -> Path:
         return self.root / "clones"
+
+    @property
+    def pip_cache_dir(self) -> Path:
+        return self.root / "pip-cache"
 
     def clone_dir(self, clone_id: str) -> Path:
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", clone_id):

@@ -35,6 +35,10 @@ def summarize(meta: CloneMeta, now: float | None = None) -> dict[str, Any]:
         "labels": meta.labels,
         "parent": meta.parent,
         "strategy": meta.strategy,
+        "link_mode": meta.link_mode,
+        "clone_strategy": meta.clone_strategy,
+        "reflinked_files": meta.reflinked_files,
+        "share_pip_cache": meta.share_pip_cache,
         "files": meta.file_count,
         "venv": bool(meta.venv),
     }
@@ -144,4 +148,12 @@ def disk_usage(ws: Workspace) -> dict[str, Any]:
         clones.append({"id": m.id, "name": m.name, "bytes": size})
         total += size
     store = ws.store.size()
-    return {"workspace": str(ws.root), "clones": clones, "clones_bytes": total, "store_bytes": store, "total_bytes": total + store}
+    pip_cache = dir_size(ws.pip_cache_dir) if ws.pip_cache_dir.is_dir() else 0
+    return {
+        "workspace": str(ws.root),
+        "clones": clones,
+        "clones_bytes": total,
+        "store_bytes": store,
+        "pip_cache_bytes": pip_cache,
+        "total_bytes": total + store + pip_cache,
+    }

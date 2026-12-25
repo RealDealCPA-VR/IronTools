@@ -34,7 +34,12 @@ def _write_or_print(args: argparse.Namespace, text: str) -> None:
 
 
 def _load(args: argparse.Namespace, path: str | None = None) -> UITree:
-    return load_tree(path or args.input, getattr(args, "format", "auto") or "auto")
+    return load_tree(
+        path or args.input,
+        getattr(args, "format", "auto") or "auto",
+        target=getattr(args, "target", None),
+        timeout=getattr(args, "timeout", 15.0) or 15.0,
+    )
 
 
 def _import(args: argparse.Namespace) -> int:
@@ -54,15 +59,28 @@ def cmd_import_html(args: argparse.Namespace) -> int:
 
 
 def cmd_import_json(args: argparse.Namespace) -> int:
-    args.format = {"auto": "auto", "generic": "generic", "uia": "uia", "ax": "ax", "atspi": "atspi", "tree": "tree"}[args.platform]
+    args.format = {"auto": "auto", "generic": "generic", "uia": "uia", "ax": "ax", "atspi": "atspi", "cdp": "cdp", "tree": "tree"}[args.platform]
     return _import(args)
 
 
 def cmd_capture(args: argparse.Namespace) -> int:
     plat = args.platform
     if plat == "auto":
-        plat = "uia" if sys.platform == "win32" else "ax" if sys.platform == "darwin" else "atspi"
-    if plat == "uia":
+        if getattr(args, "url", None):
+            plat = "cdp"
+        else:
+            plat = "uia" if sys.platform == "win32" else "ax" if sys.platform == "darwin" else "atspi"
+    if plat == "cdp":
+        from .adapters.cdp import capture_cdp
+
+        tree = capture_cdp(
+            args.url or "cdp://127.0.0.1:9222",
+            target=args.target or args.title or None,
+            max_depth=args.depth,
+            max_nodes=args.max_nodes,
+            timeout=args.timeout,
+        )
+    elif plat == "uia":
         from .adapters.uia import capture_uia
 
         tree = capture_uia(title=args.title or "", process=args.process or "", max_depth=args.depth, max_nodes=args.max_nodes, timeout=args.timeout)
@@ -217,22 +235,26 @@ def build_parser() -> argparse.ArgumentParser:
         sp = sub.add_parser(name, help=help_, parents=[common])
         sp.set_defaults(func=func)
         if with_input:
-            sp.add_argument("input", help="HTML file, tree JSON or platform dump")
+            sp.add_argument("input", help="HTML file, tree JSON, platform dump, or cdp://host:port URL")
             if with_format:
                 sp.add_argument("--format", choices=FORMATS, default="auto", help="input format (default: detect)")
+                sp.add_argument("--target", help="CDP page target filter (URL/title substring) for cdp:// inputs")
+                sp.add_argument("--timeout", type=float, default=15.0, help="timeout in seconds for live cdp:// inputs")
         return sp
 
     sp = add("import-html", "convert an HTML page to a UI tree", cmd_import_html, with_format=False)
     sp.add_argument("-o", "--output")
-    sp = add("import-json", "convert a JSON dump (generic, UIA, AX, AT-SPI) to a UI tree", cmd_import_json, with_format=False)
-    sp.add_argument("--platform", choices=["auto", "generic", "uia", "ax", "atspi", "tree"], default="auto")
+    sp = add("import-json", "convert a JSON dump (generic, UIA, AX, AT-SPI, CDP) to a UI tree", cmd_import_json, with_format=False)
+    sp.add_argument("--platform", choices=["auto", "generic", "uia", "ax", "atspi", "cdp", "tree"], default="auto")
     sp.add_argument("-o", "--output")
 
-    sp = add("capture", "capture a live window (Windows UIA / macOS AX / Linux AT-SPI)", cmd_capture, with_input=False)
-    sp.add_argument("--title", help="window title substring (UIA)")
+    sp = add("capture", "capture a live window or browser tab (CDP / Windows UIA / macOS AX / Linux AT-SPI)", cmd_capture, with_input=False)
+    sp.add_argument("--url", help="CDP endpoint URL (e.g. cdp://127.0.0.1:9222)")
+    sp.add_argument("--target", help="CDP target filter (URL or title substring)")
+    sp.add_argument("--title", help="window title substring (UIA / CDP)")
     sp.add_argument("--process", help="process name or PID (UIA)")
     sp.add_argument("--app", help="application name (AX / AT-SPI)")
-    sp.add_argument("--platform", choices=["auto", "uia", "ax", "atspi"], default="auto")
+    sp.add_argument("--platform", choices=["auto", "uia", "ax", "atspi", "cdp"], default="auto")
     sp.add_argument("--depth", type=int, default=25)
     sp.add_argument("--max-nodes", type=int, default=4000)
     sp.add_argument("--timeout", type=float, default=60.0)
@@ -272,6 +294,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("old")
     sp.add_argument("new")
     sp.add_argument("--format", choices=FORMATS, default="auto")
+    sp.add_argument("--target", help="CDP page target filter for cdp:// inputs")
+    sp.add_argument("--timeout", type=float, default=15.0, help="timeout in seconds for live cdp:// inputs")
     sp.add_argument("--threshold", type=float, default=0.55, help="similarity needed to pair renamed controls")
     sp.add_argument("--fail-on-broken", action="store_true", help="exit 1 when selectors break")
 

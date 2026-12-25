@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS embedding(
     symbol_id INTEGER PRIMARY KEY REFERENCES symbol(id) ON DELETE CASCADE, vec BLOB);
 CREATE INDEX IF NOT EXISTS ix_symbol_name ON symbol(name);
 CREATE INDEX IF NOT EXISTS ix_symbol_file ON symbol(file_id);
+CREATE INDEX IF NOT EXISTS ix_symbol_repo ON symbol(repo_id);
+CREATE INDEX IF NOT EXISTS ix_symbol_qualname ON symbol(qualname);
+CREATE INDEX IF NOT EXISTS ix_file_repo_lang ON file(repo_id, lang);
 CREATE INDEX IF NOT EXISTS ix_ref_target ON ref(target_id);
 CREATE INDEX IF NOT EXISTS ix_ref_file ON ref(file_id);
 CREATE INDEX IF NOT EXISTS ix_call_caller ON call_edge(caller_id);
@@ -69,14 +72,19 @@ class Store:
         try:
             self.conn.row_factory = sqlite3.Row
             self.conn.execute("PRAGMA foreign_keys = ON")
+            self.conn.execute("PRAGMA busy_timeout = 5000")
             if read_only:
                 existing = self.get_meta("fts")
                 self.fts = (existing == "1") and fts5_available(self.conn)
                 if use_fts is False:
                     self.fts = False
             else:
-                self.conn.execute("PRAGMA journal_mode = MEMORY")
-                self.conn.execute("PRAGMA synchronous = OFF")
+                if self.path == ":memory:":
+                    self.conn.execute("PRAGMA journal_mode = MEMORY")
+                    self.conn.execute("PRAGMA synchronous = OFF")
+                else:
+                    self.conn.execute("PRAGMA journal_mode = WAL")
+                    self.conn.execute("PRAGMA synchronous = NORMAL")
                 self.conn.executescript(SCHEMA)
                 existing = self.get_meta("fts")
                 if existing is not None:
@@ -145,6 +153,11 @@ class Store:
         try:
             if not self.read_only:
                 self.conn.commit()
+                if self.path != ":memory:":
+                    try:
+                        self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    except sqlite3.Error:
+                        pass
         finally:
             self.conn.close()
 

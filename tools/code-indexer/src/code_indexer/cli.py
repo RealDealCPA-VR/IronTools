@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
+from .formats import REPORT_FORMATS, format_cycles, format_dead
 from .graph import Graph
 from .indexer import CodeIndex
 from .search import Searcher
@@ -98,7 +99,12 @@ def cmd_index(args) -> int:
                 roots.append((path, name))
             else:
                 roots.append(p)
-        stats = idx.index(roots, excludes=args.exclude or (), full=args.full)
+        stats = idx.index(
+            roots,
+            excludes=args.exclude or (),
+            full=args.full,
+            respect_gitignore=not args.no_gitignore,
+        )
     finally:
         idx.close()
 
@@ -279,13 +285,8 @@ def cmd_cycles(args) -> int:
         comps = g.cycles(args.repo)
         data = [{"modules": [m.to_dict() for m in c], "path": [m.module for m in g.cycle_path(c)]} for c in comps]
 
-    def text(d):
-        if not d:
-            print("no import cycles")
-        for i, c in enumerate(d, 1):
-            repos = ", ".join(sorted({m["repo"] for m in c["modules"]}))
-            print(f"cycle {i} ({repos}, {len(c['modules'])} modules): {' -> '.join(c['path'])}")
-    _emit(args, data, text)
+    fmt = "json" if args.json else args.format
+    print(format_cycles(data, fmt, version=__version__))
     return 1 if (args.fail and comps) else 0
 
 
@@ -293,13 +294,10 @@ def cmd_dead(args) -> int:
     with _open(args) as idx:
         g = Graph(idx)
         syms = g.dead(args.repo, include_public=args.include_public, include_tests=args.include_tests)
+        data = [s.to_dict() for s in syms]
 
-    def text(_):
-        if not syms:
-            print("no dead-code candidates")
-        for s in syms:
-            print(f"{s.location}  {s.display}  [{s.kind}]")
-    _emit(args, [s.to_dict() for s in syms], text)
+    fmt = "json" if args.json else args.format
+    print(format_dead(data, fmt, version=__version__))
     return 1 if (args.fail and syms) else 0
 
 
@@ -355,7 +353,7 @@ def cmd_export(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="irontools-code-indexer",
                                 description="Semantic code indexer: search and graph queries "
-                                "over Python and JS/TS repositories.")
+                                "over Python, JS/TS, Go, Rust, Java, and C# repositories.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--db", help=f"index database (default: $CODE_INDEXER_DB or {DEFAULT_DB})")
@@ -365,6 +363,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("index", parents=[common], help="index or incrementally re-index repositories")
     s.add_argument("paths", nargs="*", help="repository roots; NAME=PATH sets the repo name")
     s.add_argument("--exclude", action="append", help="glob of files to skip (repeatable)")
+    s.add_argument("--no-gitignore", action="store_true", help="do not skip files matched by .gitignore")
     s.add_argument("--full", action="store_true", help="re-parse every file even if unchanged")
     s.add_argument("--remove", action="append", metavar="NAME", help="drop a repository from the index")
     s.set_defaults(func=cmd_index)
@@ -374,7 +373,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("-n", "--limit", type=int, default=10)
     s.add_argument("--kind", action="append", help="restrict to symbol kind (function, method, class, ...)")
     s.add_argument("--repo")
-    s.add_argument("--lang", choices=["python", "javascript", "typescript"])
+    s.add_argument("--lang", choices=["python", "javascript", "typescript", "go", "rust", "java", "csharp"])
     s.add_argument("--alpha", type=float, default=0.3, help="vector weight in [0,1] (0 = lexical only)")
     s.add_argument("--no-synonyms", action="store_true")
     s.add_argument("--no-fts", action="store_true", help="do not use the FTS5 prefilter")
@@ -423,6 +422,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("cycles", parents=[common], help="detect import cycles (Tarjan SCC)")
     s.add_argument("--repo")
+    s.add_argument("--format", choices=list(REPORT_FORMATS), default="text", help="output format")
     s.add_argument("--fail", action="store_true", help="exit 1 when cycles exist (CI)")
     s.set_defaults(func=cmd_cycles)
 
@@ -430,6 +430,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--repo")
     s.add_argument("--include-public", action="store_true")
     s.add_argument("--include-tests", action="store_true")
+    s.add_argument("--format", choices=list(REPORT_FORMATS), default="text", help="output format")
     s.add_argument("--fail", action="store_true", help="exit 1 when candidates exist (CI)")
     s.set_defaults(func=cmd_dead)
 

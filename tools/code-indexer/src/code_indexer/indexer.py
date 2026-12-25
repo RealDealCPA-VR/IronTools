@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 from .embeddings import EmbeddingProvider, HashedEmbedding, pack, symbol_text
+from .gitignore import GitIgnoreMatcher
 from .jsparse import JS_EXTS, parse_js
 from .model import FileIndex
+from .polyparse import POLY_EXTS, parse_polyglot
 from .pyparse import module_name_for, parse_python
 from .store import Store
 from .textutil import split_identifier, tokenize
@@ -22,7 +24,8 @@ SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "ven
              ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build", ".next", ".cache", "coverage",
              ".idea", ".vscode", "site-packages", ".eggs"}
 PY_EXTS = (".py",)
-CALLABLE_KINDS = ("function", "method", "class")
+CALLABLE_KINDS = ("function", "method", "class", "struct")
+CONTAINER_KINDS = ("class", "struct", "interface", "trait", "enum")
 # method names so common on builtin containers/strings/promises that a unique-name guess would mislead
 COMMON_METHODS = frozenset("""
 get set items keys values append extend pop push shift unshift map filter reduce find forEach some every join split
@@ -59,28 +62,45 @@ def lang_for(path: str) -> str | None:
         return "python"
     if path.endswith(JS_EXTS):
         return "typescript" if path.endswith((".ts", ".tsx", ".mts", ".cts")) else "javascript"
+    for ext, lang in POLY_EXTS.items():
+        if path.endswith(ext):
+            return lang
     return None
 
 
-def iter_source_files(root: Path, excludes: Sequence[str] = ()) -> Iterable[Path]:
+def iter_source_files(root: Path, excludes: Sequence[str] = (), respect_gitignore: bool = True) -> Iterable[Path]:
     norm_excludes = tuple(pat.replace("\\", "/") for pat in excludes)
+    gi = GitIgnoreMatcher(root) if respect_gitignore else None
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")
-                             and not d.endswith(".egg-info"))
+        rel_dir = Path(dirpath).relative_to(root).as_posix()
+        rel_dir = "" if rel_dir == "." else rel_dir
+        kept_dirs: list[str] = []
+        for d in sorted(dirnames):
+            if d in SKIP_DIRS or d.startswith(".") or d.endswith(".egg-info"):
+                continue
+            d_rel = f"{rel_dir}/{d}" if rel_dir else d
+            if gi is not None and gi.is_ignored(d_rel, is_dir=True):
+                continue
+            kept_dirs.append(d)
+        dirnames[:] = kept_dirs
         for fn in sorted(filenames):
             full = Path(dirpath) / fn
-            rel = full.relative_to(root).as_posix()
+            rel = f"{rel_dir}/{fn}" if rel_dir else fn
             if lang_for(fn) is None or fn.endswith((".min.js",)):
+                continue
+            if gi is not None and gi.is_ignored(rel, is_dir=False):
                 continue
             if any(fnmatch.fnmatch(rel, pat) or fnmatch.fnmatch(fn, pat) for pat in norm_excludes):
                 continue
             yield full
 
 
-def parse_source(text: str, rel: str) -> FileIndex:
+def parse_source(text: str, rel: str, *, use_tree_sitter: bool = False) -> FileIndex:
     if rel.endswith(PY_EXTS):
         return parse_python(text, rel)
-    return parse_js(text, rel)
+    if rel.endswith(JS_EXTS):
+        return parse_js(text, rel)
+    return parse_polyglot(text, rel, use_tree_sitter=use_tree_sitter)
 
 
 def _search_fields(sym, path: str, module: str) -> tuple[str, str, str, str, str]:
@@ -126,7 +146,7 @@ class CodeIndex:
 
     # ------------------------------------------------------------------ indexing
     def index(self, roots: Sequence[str | Path | tuple[str | Path, str]], excludes: Sequence[str] = (),
-              full: bool = False) -> IndexStats:
+              full: bool = False, respect_gitignore: bool = True) -> IndexStats:
         """Index (or incrementally re-index) repositories. ``roots`` items are paths or (path, name)."""
         t0 = time.monotonic()
         stats = IndexStats()
@@ -145,7 +165,7 @@ class CodeIndex:
                 resolved.append((root, name))
         for root, name in resolved:
             stats.repos.append(name)
-            self._index_repo(root, name, excludes, full, stats)
+            self._index_repo(root, name, excludes, full, stats, respect_gitignore=respect_gitignore)
         self._backfill_embeddings()
         self.resolve()
         stats.symbols = int(self.conn.execute("SELECT count(*) FROM symbol").fetchone()[0])
@@ -167,7 +187,8 @@ class CodeIndex:
             self.conn.execute("INSERT OR REPLACE INTO embedding(symbol_id, vec) VALUES (?, ?)", (sid, pack(vec)))
         self.store.commit()
 
-    def _index_repo(self, root: Path, name: str, excludes: Sequence[str], full: bool, stats: IndexStats) -> None:
+    def _index_repo(self, root: Path, name: str, excludes: Sequence[str], full: bool, stats: IndexStats,
+                    respect_gitignore: bool = True) -> None:
         package = None
         pj = root / "package.json"
         if pj.is_file():
@@ -179,7 +200,7 @@ class CodeIndex:
         repo_id = self.store.upsert_repo(name, str(root), package, time.time())
         existing = self.store.file_hashes(repo_id)
         seen: set[str] = set()
-        for full_path in iter_source_files(root, excludes):
+        for full_path in iter_source_files(root, excludes, respect_gitignore=respect_gitignore):
             rel = full_path.relative_to(root).as_posix()
             try:
                 data = full_path.read_bytes()
@@ -297,6 +318,10 @@ class Resolver:
         self.files: dict[int, dict] = {}
         self.repo_files: dict[int, dict[str, int]] = {}
         self.py_modules: dict[str, list[int]] = {}
+        self.go_pkg_files: dict[tuple[int, str], list[int]] = {}
+        self.rust_modules: dict[str, list[int]] = {}
+        self.java_pkg_files: dict[tuple[int, str], list[int]] = {}
+        self.cs_ns_files: dict[tuple[int, str], list[int]] = {}
         for r in self.c.execute("SELECT id, repo_id, path, lang, module, exports, all_names FROM file"):
             d = dict(r)
             d["exports"] = json.loads(d["exports"] or "{}")
@@ -310,10 +335,24 @@ class Resolver:
                     literal = literal[: -len(".__init__")]
                 if literal != d["module"]:
                     self.py_modules.setdefault(literal, []).append(d["id"])
+            elif d["lang"] == "go":
+                pkg_dir = posixpath.dirname(d["path"])
+                pkg_dir = "" if pkg_dir == "." else pkg_dir
+                self.go_pkg_files.setdefault((d["repo_id"], pkg_dir), []).append(d["id"])
+            elif d["lang"] == "rust":
+                self.rust_modules.setdefault(d["module"], []).append(d["id"])
+            elif d["lang"] == "java":
+                pkg = d["exports"].get("__package__", "")
+                self.java_pkg_files.setdefault((d["repo_id"], pkg), []).append(d["id"])
+            elif d["lang"] == "csharp":
+                ns = d["exports"].get("__namespace__", "")
+                self.cs_ns_files.setdefault((d["repo_id"], ns), []).append(d["id"])
         self.packages: dict[str, tuple[int, str | None]] = {}
         self.repo_roots: dict[int, str] = {}
-        for r in self.c.execute("SELECT id, root, package FROM repo"):
+        self.repo_names: dict[int, str] = {}
+        for r in self.c.execute("SELECT id, name, root, package FROM repo"):
             self.repo_roots[r["id"]] = r["root"]
+            self.repo_names[r["id"]] = r["name"]
             if r["package"]:
                 pkg = json.loads(r["package"])
                 if pkg.get("name"):
@@ -323,6 +362,8 @@ class Resolver:
         self.module_sym: dict[int, int] = {}
         self.methods_by_name: dict[str, list[int]] = {}
         self.members: dict[int, dict[str, int]] = {}
+        self.java_types: dict[str, tuple[int, int]] = {}
+        self.cs_types: dict[str, tuple[int, int]] = {}
         for r in self.c.execute("SELECT id, file_id, name, qualname, kind, parent, bases FROM symbol"):
             d = dict(r)
             self.symbols[d["id"]] = d
@@ -331,11 +372,32 @@ class Resolver:
                 self.module_sym[d["file_id"]] = d["id"]
             if d["kind"] in ("method", "attribute"):
                 self.methods_by_name.setdefault(d["name"], []).append(d["id"])
+            f = self.files.get(d["file_id"])
+            if f and d["kind"] in CONTAINER_KINDS and not d["parent"]:
+                if f["lang"] == "java":
+                    pkg = f["exports"].get("__package__", "")
+                    fqn = f"{pkg}.{d['name']}" if pkg else d["name"]
+                    self.java_types[fqn] = (d["file_id"], d["id"])
+                elif f["lang"] == "csharp":
+                    ns = f["exports"].get("__namespace__", "")
+                    fqn = f"{ns}.{d['name']}" if ns else d["name"]
+                    self.cs_types[fqn] = (d["file_id"], d["id"])
         for sid, d in self.symbols.items():
             if d["parent"]:
                 pid = self.by_file.get(d["file_id"], {}).get(d["parent"])
                 if pid is not None:
                     self.members.setdefault(pid, {})[d["name"]] = sid
+                else:
+                    # Go receiver methods may live in a sibling file of the same package
+                    f = self.files.get(d["file_id"])
+                    if f and f["lang"] == "go":
+                        pkg_dir = posixpath.dirname(f["path"])
+                        pkg_dir = "" if pkg_dir == "." else pkg_dir
+                        for sfid in self.go_pkg_files.get((f["repo_id"], pkg_dir), ()):
+                            pid2 = self.by_file.get(sfid, {}).get(d["parent"])
+                            if pid2 is not None:
+                                self.members.setdefault(pid2, {})[d["name"]] = sid
+                                break
 
     # ------------------------------------------------------------------ imports
     def _py_module_file(self, module: str, repo_id: int) -> int | None:
@@ -344,6 +406,45 @@ class Resolver:
             return None
         same = [i for i in ids if self.files[i]["repo_id"] == repo_id]
         return (same or ids)[0]
+
+    def _rust_module_file(self, module: str, repo_id: int) -> int | None:
+        ids = self.rust_modules.get(module)
+        if not ids:
+            return None
+        same = [i for i in ids if self.files[i]["repo_id"] == repo_id]
+        return (same or ids)[0]
+
+    def _go_import_target(self, spec: str, repo_id: int) -> tuple[int, str] | None:
+        best: tuple[int, int, tuple[int, str]] | None = None
+        for (rid, pkg_dir), fids in self.go_pkg_files.items():
+            if not fids:
+                continue
+            matched = False
+            score_len = 0
+            if pkg_dir:
+                if spec == pkg_dir or spec.endswith("/" + pkg_dir):
+                    matched = True
+                    score_len = len(pkg_dir)
+            else:
+                rname = self.repo_names.get(rid, "")
+                if rname and (spec == rname or spec.endswith("/" + rname)):
+                    matched = True
+                    score_len = len(rname)
+            if matched:
+                cand = (1 if rid == repo_id else 0, score_len, (rid, pkg_dir))
+                if best is None or cand[:2] > best[:2]:
+                    best = cand
+        return best[2] if best else None
+
+    def _pkg_files(self, table: dict[tuple[int, str], list[int]], pkg: str, repo_id: int) -> list[int]:
+        same = table.get((repo_id, pkg))
+        if same:
+            return same
+        out: list[int] = []
+        for (_, p), fids in table.items():
+            if p == pkg:
+                out.extend(fids)
+        return out
 
     def _js_file(self, spec: str, from_file: int) -> int | None:
         f = self.files[from_file]
@@ -464,7 +565,7 @@ class Resolver:
                         if tfile is not None:
                             tsym = self.module_sym.get(tfile)
                     external = int(tfile is None and r["level"] == 0)
-                else:
+                elif f["lang"] in ("javascript", "typescript"):
                     tfile = self._js_file(r["module"], r["file_id"])
                     if tfile is not None:
                         if r["name"] in (None, "*") or r["kind"] in ("export_all",):
@@ -472,6 +573,55 @@ class Resolver:
                         else:
                             tsym = self._export_symbol(tfile, r["name"])
                     external = int(tfile is None and not r["module"].startswith("."))
+                elif f["lang"] == "go":
+                    hit = self._go_import_target(r["module"], f["repo_id"])
+                    if hit is not None:
+                        fids = self.go_pkg_files[hit]
+                        tfile = fids[0]
+                        tsym = self.module_sym.get(tfile)
+                    external = int(tfile is None)
+                elif f["lang"] == "rust":
+                    mod = r["module"]
+                    if r["name"] and r["name"] != "*":
+                        sub = self._rust_module_file(f"{mod}.{r['name']}", f["repo_id"])
+                        if sub is not None:
+                            tfile, tsym = sub, self.module_sym.get(sub)
+                        else:
+                            tfile = self._rust_module_file(mod, f["repo_id"])
+                            if tfile is not None:
+                                tsym = self.by_file.get(tfile, {}).get(r["name"])
+                    else:
+                        tfile = self._rust_module_file(mod, f["repo_id"])
+                        if tfile is not None:
+                            tsym = self.module_sym.get(tfile)
+                    external = int(tfile is None)
+                elif f["lang"] == "java":
+                    if r["kind"] == "java_static" and r["name"] and r["name"] != "*":
+                        thit = self.java_types.get(r["module"])
+                        if thit is not None:
+                            tfile, cls_id = thit
+                            tsym = self.members.get(cls_id, {}).get(r["name"]) or cls_id
+                    elif r["name"] and r["name"] != "*":
+                        thit = self.java_types.get(f"{r['module']}.{r['name']}")
+                        if thit is not None:
+                            tfile, tsym = thit
+                    else:
+                        fids = self._pkg_files(self.java_pkg_files, r["module"], f["repo_id"])
+                        if fids:
+                            tfile = fids[0]
+                            tsym = self.module_sym.get(tfile)
+                    external = int(tfile is None)
+                elif f["lang"] == "csharp":
+                    if r["kind"] in ("csharp_using_alias", "csharp_using_static") and r["name"]:
+                        thit = self.cs_types.get(f"{r['module']}.{r['name']}")
+                        if thit is not None:
+                            tfile, tsym = thit
+                    else:
+                        fids = self._pkg_files(self.cs_ns_files, r["module"], f["repo_id"])
+                        if fids:
+                            tfile = fids[0]
+                            tsym = self.module_sym.get(tfile)
+                    external = int(tfile is None)
                 if (r["target_file_id"], r["target_symbol_id"], r["external"]) != (tfile, tsym, external):
                     changed = True
                 r["target_file_id"], r["target_symbol_id"], r["external"] = tfile, tsym, external
@@ -499,6 +649,11 @@ class Resolver:
                     # `import a.b` binds `a`; `import a.b as c` binds c -> a.b
                     head = r["module"].split(".")[0]
                     b[r["alias"]] = ("pymodule", r["alias"] if r["alias"] == head else r["module"])
+                elif lang == "go" and r["target_file_id"]:
+                    tf = self.files[r["target_file_id"]]
+                    tdir = posixpath.dirname(tf["path"])
+                    tdir = "" if tdir == "." else tdir
+                    b[r["alias"]] = ("go_pkg", (tf["repo_id"], tdir))
                 elif r["target_file_id"]:
                     b[r["alias"]] = ("file", r["target_file_id"])
                 else:
@@ -538,7 +693,7 @@ class Resolver:
                         nxt = self._export_symbol(sym["file_id"], part)
                 if nxt is None:
                     return cur, conf * 0.6  # resolved the namespace, not the member
-            elif sym["kind"] in ("class", "interface"):
+            elif sym["kind"] in CONTAINER_KINDS:
                 nxt = self._class_member(cur, part)
                 if nxt is None:
                     return cur, conf * 0.6
@@ -555,16 +710,32 @@ class Resolver:
         while parts:
             q = ".".join(parts)
             sid = syms.get(q)
-            if sid is not None and self.symbols[sid]["kind"] == "class":
+            if sid is not None and self.symbols[sid]["kind"] in CONTAINER_KINDS:
                 return sid
             parts.pop()
+        f = self.files.get(file_id)
+        if f and f["lang"] == "go":
+            top = scope.split(".")[0]
+            pkg_dir = posixpath.dirname(f["path"])
+            pkg_dir = "" if pkg_dir == "." else pkg_dir
+            for sfid in self.go_pkg_files.get((f["repo_id"], pkg_dir), ()):
+                sid = self.by_file.get(sfid, {}).get(top)
+                if sid is not None and self.symbols[sid]["kind"] in CONTAINER_KINDS:
+                    return sid
         return None
+
+    def _resolve_in_files(self, file_ids: Sequence[int], head: str, rest: list[str]) -> tuple[int | None, float]:
+        for fid in file_ids:
+            sid = self.by_file.get(fid, {}).get(head)
+            if sid is not None:
+                return self._walk(sid, rest)
+        return None, 0.0
 
     def resolve_name(self, file_id: int, scope: str | None, name: str) -> tuple[int | None, float]:
         parts = name.split(".")
         head, rest = parts[0], parts[1:]
         syms = self.by_file.get(file_id, {})
-        if head == "super":
+        if head in ("super", "base"):
             cls = self._scope_class(file_id, scope)
             if cls is None or not rest:
                 return None, 0.0
@@ -575,12 +746,15 @@ class Resolver:
             return None, 0.0
         if head in ("self", "cls", "this"):
             cls = self._scope_class(file_id, scope)
-            if cls is None or not rest:
-                return None, 0.0
-            member = self._class_member(cls, rest[0])
-            if member is None:
-                return None, 0.0
-            return self._walk(member, rest[1:])[0], 0.9
+            if cls is not None and rest:
+                member = self._class_member(cls, rest[0])
+                if member is not None:
+                    return self._walk(member, rest[1:])[0], 0.9
+            if scope and rest:
+                direct = syms.get(f"{scope.split('.')[0]}.{rest[0]}")
+                if direct is not None:
+                    return self._walk(direct, rest[1:])[0], 0.9
+            return None, 0.0
         if head == "?":
             return self._unique_method(file_id, parts[-1], 0.5)
         # enclosing scopes (nested definitions), innermost first
@@ -588,7 +762,7 @@ class Resolver:
             sp = scope.split(".")
             while sp:
                 q = ".".join(sp) + "." + head
-                if q in syms and self.symbols[syms[q]]["kind"] in ("function", "class"):
+                if q in syms and self.symbols[syms[q]]["kind"] in ("function", "method", *CONTAINER_KINDS):
                     return self._walk(syms[q], rest)
                 sp.pop()
         if head in syms:
@@ -601,6 +775,11 @@ class Resolver:
             if kind == "file":
                 ms = self.module_sym.get(int(target))  # type: ignore[arg-type]
                 return self._walk(ms, rest) if ms else (None, 0.0)
+            if kind == "go_pkg":
+                fids = self.go_pkg_files.get(target, ())  # type: ignore[arg-type]
+                if rest:
+                    return self._resolve_in_files(fids, rest[0], rest[1:])
+                return (self.module_sym.get(fids[0]), 1.0) if fids else (None, 0.0)
             if kind == "pymodule":
                 repo = self.files[file_id]["repo_id"]
                 full = str(target).split(".") + rest
@@ -616,17 +795,54 @@ class Resolver:
                 ms = self.module_sym.get(best[0])
                 return self._walk(ms, best[1]) if ms else (None, 0.0)
             return None, 0.0
+        f = self.files[file_id]
+        if f["lang"] == "go":
+            pkg_dir = posixpath.dirname(f["path"])
+            pkg_dir = "" if pkg_dir == "." else pkg_dir
+            hit = self._resolve_in_files(self.go_pkg_files.get((f["repo_id"], pkg_dir), ()), head, rest)
+            if hit[0] is not None:
+                return hit
+        elif f["lang"] == "java":
+            pkg = f["exports"].get("__package__", "")
+            hit = self._resolve_in_files(self.java_pkg_files.get((f["repo_id"], pkg), ()), head, rest)
+            if hit[0] is not None:
+                return hit
+            for imp in self.imports_by_file.get(file_id, ()):
+                if imp["name"] == "*":
+                    hit = self._resolve_in_files(self._pkg_files(self.java_pkg_files, imp["module"], f["repo_id"]), head, rest)
+                    if hit[0] is not None:
+                        return hit
+        elif f["lang"] == "csharp":
+            ns = f["exports"].get("__namespace__", "")
+            hit = self._resolve_in_files(self.cs_ns_files.get((f["repo_id"], ns), ()), head, rest)
+            if hit[0] is not None:
+                return hit
+            for imp in self.imports_by_file.get(file_id, ()):
+                if imp["kind"] == "csharp_using":
+                    hit = self._resolve_in_files(self._pkg_files(self.cs_ns_files, imp["module"], f["repo_id"]), head, rest)
+                    if hit[0] is not None:
+                        return hit
+        elif f["lang"] == "rust":
+            for imp in self.imports_by_file.get(file_id, ()):
+                if imp["name"] == "*" and imp["target_file_id"]:
+                    hit = self._resolve_in_files([imp["target_file_id"]], head, rest)
+                    if hit[0] is not None:
+                        return hit
         if rest and len(rest) == 1 and head not in GLOBAL_HEADS:
             # unknown receiver (local variable / parameter): unique method name heuristic
             return self._unique_method(file_id, rest[0], 0.4)
         return None, 0.0
 
+    @staticmethod
+    def _lang_family(lang: str) -> str:
+        return "js" if lang in ("javascript", "typescript") else lang
+
     def _unique_method(self, file_id: int, name: str, conf: float) -> tuple[int | None, float]:
         if name in COMMON_METHODS:
             return None, 0.0
-        is_py = self.files[file_id]["lang"] == "python"
+        fam = self._lang_family(self.files[file_id]["lang"])
         cands = [c for c in self.methods_by_name.get(name, [])
-                 if (self.files[self.symbols[c]["file_id"]]["lang"] == "python") == is_py]
+                 if self._lang_family(self.files[self.symbols[c]["file_id"]]["lang"]) == fam]
         if len(cands) == 1:
             return cands[0], conf
         repo = self.files[file_id]["repo_id"]
@@ -638,13 +854,13 @@ class Resolver:
     def _resolve_bases(self) -> None:
         self.bases: dict[int, list[int]] = {}
         for sid, sym in self.symbols.items():
-            if sym["kind"] != "class":
+            if sym["kind"] not in CONTAINER_KINDS:
                 continue
             names = json.loads(sym["bases"] or "[]")
             out = []
             for bname in names:
                 tid, _ = self.resolve_name(sym["file_id"], sym["parent"], bname)
-                if tid is not None and tid != sid and self.symbols[tid]["kind"] in ("class", "interface"):
+                if tid is not None and tid != sid and self.symbols[tid]["kind"] in CONTAINER_KINDS:
                     out.append(tid)
             if out:
                 self.bases[sid] = out

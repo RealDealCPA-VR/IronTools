@@ -11,8 +11,8 @@ from .textutil import expand_query
 
 FIELDS = ("name_t", "qual_t", "sig_t", "doc_t", "comment_t")
 DEFAULT_BOOSTS = {"name_t": 3.0, "qual_t": 1.0, "sig_t": 1.5, "doc_t": 1.0, "comment_t": 0.6}
-KIND_PRIOR = {"function": 1.0, "method": 1.0, "class": 1.05, "interface": 0.95, "type": 0.9, "enum": 0.9,
-              "variable": 0.8, "attribute": 0.75, "module": 0.85}
+KIND_PRIOR = {"function": 1.0, "method": 1.0, "class": 1.05, "struct": 1.05, "interface": 0.95, "trait": 0.95,
+              "type": 0.9, "enum": 0.9, "variable": 0.8, "attribute": 0.75, "module": 0.85}
 
 
 @dataclass

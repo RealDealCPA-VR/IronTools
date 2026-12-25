@@ -1,4 +1,4 @@
-"""Load any supported input (HTML, tree JSON, platform dumps) into a :class:`UITree`."""
+"""Load any supported input (HTML, tree JSON, platform dumps, live CDP) into a :class:`UITree`."""
 
 from __future__ import annotations
 
@@ -8,18 +8,21 @@ from pathlib import Path
 from typing import Any
 
 from .adapters.atspi import looks_like_atspi, parse_atspi
+from .adapters.cdp import capture_cdp, is_cdp_source, looks_like_cdp, parse_cdp_ax_tree
 from .adapters.html import html_to_tree
 from .adapters.jsontree import json_to_tree
 from .adapters.macos import looks_like_ax, parse_ax
 from .adapters.uia import looks_like_uia, parse_uia
 from .model import SCHEMA, UITree
 
-FORMATS = ("auto", "tree", "generic", "uia", "ax", "atspi", "html")
+FORMATS = ("auto", "tree", "generic", "uia", "ax", "atspi", "html", "cdp")
 
 
 def detect_format(doc: Any) -> str:
     if isinstance(doc, dict) and doc.get("schema") == SCHEMA:
         return "tree"
+    if looks_like_cdp(doc):
+        return "cdp"
     if looks_like_uia(doc):
         return "uia"
     if looks_like_ax(doc):
@@ -35,6 +38,8 @@ def tree_from_doc(doc: Any, fmt: str = "auto", source: str = "") -> UITree:
         t = UITree.from_dict(doc)
         t.source = t.source or source
         return t
+    if fmt == "cdp":
+        return parse_cdp_ax_tree(doc, source=source)
     if fmt == "uia":
         return parse_uia(doc, source)
     if fmt == "ax":
@@ -52,7 +57,15 @@ def tree_from_doc(doc: Any, fmt: str = "auto", source: str = "") -> UITree:
     raise ValueError(f"unknown format {fmt!r} (expected one of {', '.join(FORMATS)})")
 
 
-def load_tree(path: str | os.PathLike[str], fmt: str = "auto") -> UITree:
+def load_tree(
+    path: str | os.PathLike[str],
+    fmt: str = "auto",
+    *,
+    target: str | None = None,
+    timeout: float = 15.0,
+) -> UITree:
+    if isinstance(path, str) and (is_cdp_source(path) or (fmt == "cdp" and path.startswith(("http://", "https://")))):
+        return capture_cdp(path, target=target, timeout=timeout)
     p = Path(path)
     text = p.read_text(encoding="utf-8-sig", errors="replace")
     if fmt == "html" or (fmt == "auto" and (p.suffix.lower() in (".html", ".htm", ".xhtml") or text.lstrip()[:1] == "<")):

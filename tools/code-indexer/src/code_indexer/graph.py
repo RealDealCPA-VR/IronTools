@@ -8,8 +8,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
 
-TEST_PATH_RE = re.compile(r"(^|/)(tests?|__tests__|spec)(/|$)|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[cm]?[jt]sx?$")
-ENTRY_NAMES = {"main", "__main__", "setup", "cli", "run", "app"}
+TEST_PATH_RE = re.compile(
+    r"(^|/)(tests?|__tests__|spec)(/|$)|(^|/)test_[^/]*\.py$|_test\.(py|go)$|"
+    r"\.(test|spec)\.[cm]?[jt]sx?$|Tests?\.(java|cs)$"
+)
+ENTRY_NAMES = {"main", "__main__", "setup", "cli", "run", "app", "init", "Main"}
 
 
 @dataclass
@@ -168,7 +171,7 @@ class Graph:
                                      if (sym := self.symbol(cid)) is not None)
             d["members"] = [r["qualname"] for r in self.c.execute(
                 "SELECT qualname FROM symbol s WHERE s.file_id = (SELECT file_id FROM symbol WHERE id = ?) "
-                "AND s.parent = ? ORDER BY line", (s.id, s.qualname))] if s.kind in ("class", "interface") else []
+                "AND s.parent = ? ORDER BY line", (s.id, s.qualname))] if s.kind in ("class", "struct", "interface", "trait", "enum") else []
             out.append(d)
         return out
 
@@ -338,10 +341,10 @@ class Graph:
         affected_syms: dict[int, int] = {}
         frontier = deque((s, 0) for s in sym_ids)
         seen = set(sym_ids)
-        # members of a changed class count as changed
+        # members of a changed class/struct/interface/trait count as changed
         for s in list(sym_ids):
             info = self.symbol(s)
-            if info and info.kind in ("class", "interface"):
+            if info and info.kind in ("class", "struct", "interface", "trait"):
                 for (mid,) in self.c.execute("SELECT id FROM symbol WHERE file_id = (SELECT file_id FROM symbol WHERE id = ?) "
                                              "AND parent = ?", (s, info.qualname)):
                     if mid not in seen:
@@ -444,7 +447,7 @@ class Graph:
         referenced |= {r[0] for r in self.c.execute("SELECT parent_id FROM inherit_edge")}
         sql = _SYM_SQL.replace("SELECT s.id,", "SELECT s.decorators, s.parent, f.lang, f.all_names, s.id,")
         args: tuple = ()
-        sql += " WHERE s.kind IN ('function', 'method', 'class', 'variable')"
+        sql += " WHERE s.kind IN ('function', 'method', 'class', 'struct', 'variable')"
         if repo:
             sql += " AND r.name = ?"
             args = (repo,)
@@ -459,6 +462,8 @@ class Graph:
                 continue
             if name == "constructor" and row["kind"] == "method" and row["lang"] != "python":
                 continue
+            if row["lang"] in ("java", "csharp") and row["kind"] == "method" and row["parent"] and name == row["parent"].split(".")[-1]:
+                continue  # constructor
             if name in ENTRY_NAMES or name.startswith("test"):
                 continue
             if json.loads(row["decorators"] or "[]"):
@@ -468,15 +473,19 @@ class Graph:
                 private = name.startswith("_") or (all_names is not None and row["parent"] is None and name not in all_names)
                 if row["kind"] == "variable" and not private:
                     continue
-            else:
+                if row["kind"] == "method" and not name.startswith("_") and not include_public:
+                    continue
+            elif row["lang"] in ("javascript", "typescript"):
                 if row["kind"] == "method":
                     private = name.startswith("#") or name.startswith("_")
                 else:
                     private = not row["exported"] and row["parent"] is None
                 if row["kind"] == "variable" and row["parent"] is not None:
                     continue
-            if row["kind"] == "method" and not name.startswith(("_", "#")) and not include_public:
-                continue  # public methods may be called dynamically
+                if row["kind"] == "method" and not name.startswith(("_", "#")) and not include_public:
+                    continue
+            else:
+                private = not row["exported"]
             if private or include_public:
                 out.append(_sym(row))
         return out
@@ -517,6 +526,9 @@ class Graph:
             db = Path(db_path)
             if db.is_file():
                 db_bytes = db.stat().st_size
+            wal = Path(str(db_path) + "-wal")
+            if wal.is_file():
+                db_bytes += wal.stat().st_size
         return {
             "repos": repos,
             "files": one("SELECT count(*) FROM file"),
@@ -720,7 +732,7 @@ def to_mermaid(nodes: list[dict], edges: list[dict]) -> str:
 
 
 def _strip_ext(path: str) -> str:
-    for ext in (".d.ts", ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"):
+    for ext in (".d.ts", ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts", ".go", ".rs", ".java", ".cs"):
         if path.endswith(ext):
             return path[: -len(ext)]
     return path

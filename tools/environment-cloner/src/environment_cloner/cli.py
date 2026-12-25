@@ -80,14 +80,35 @@ def cmd_drift(args: argparse.Namespace) -> int:
 
 
 def cmd_clone(args: argparse.Namespace) -> int:
-    meta = create_clone(args.source, _ws(args), name=args.name, ttl=args.ttl, labels=_kv(args.label), strategy=args.strategy,
-                        link_globs=args.link or [], use_gitignore=not args.no_gitignore, extra_excludes=args.exclude or [],
-                        venv=args.venv, venv_with_pip=not args.no_pip, install=args.install, requirements=args.requirements)
+    meta = create_clone(
+        args.source,
+        _ws(args),
+        name=args.name,
+        ttl=args.ttl,
+        labels=_kv(args.label),
+        strategy=args.strategy,
+        link_mode=args.link_mode,
+        link_globs=args.link or [],
+        use_gitignore=not args.no_gitignore,
+        extra_excludes=args.exclude or [],
+        venv=args.venv,
+        venv_with_pip=not args.no_pip,
+        install=args.install,
+        requirements=args.requirements,
+        share_pip_cache=not args.no_pip_cache,
+        reuse_venv=args.reuse_venv,
+    )
     d = meta.to_dict()
     d["tree"] = str(_ws(args).tree_dir(meta.id))
-    _out(args, d, f"{meta.id}\n  tree: {d['tree']}\n  files: {meta.file_count} ({_fmt_bytes(meta.bytes)}), "
-                  f"linked {meta.linked_files}, copied {meta.copied_files}"
-                  + (f"\n  expires in {args.ttl}" if meta.expires else "") + (f"\n  venv: {meta.venv}" if meta.venv else ""))
+    _out(
+        args,
+        d,
+        f"{meta.id}\n  tree: {d['tree']}\n  files: {meta.file_count} ({_fmt_bytes(meta.bytes)}), "
+        f"strategy={meta.clone_strategy}, linked {meta.linked_files}, copied {meta.copied_files}"
+        + (f", reflinked {meta.reflinked_files}" if meta.reflinked_files else "")
+        + (f"\n  expires in {args.ttl}" if meta.expires else "")
+        + (f"\n  venv: {meta.venv}" if meta.venv else ""),
+    )
     return 0
 
 
@@ -239,7 +260,8 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         ch = info.get("changes_since_base", {})
         print(f"{info['id']} ({info['name']}) from {info['source']}")
         print(f"  tree: {info['tree']}  [{_fmt_bytes(info['disk']['tree'])}{', venv ' + _fmt_bytes(info['disk']['venv']) if info['venv'] else ''}]")
-        print(f"  created {info['age']} ago, {'expires in ' + info['expires_in'] if info['expires_in'] else 'no ttl'}, strategy {info['strategy']}"
+        print(f"  created {info['age']} ago, {'expires in ' + info['expires_in'] if info['expires_in'] else 'no ttl'}, "
+              f"strategy {info['strategy']} ({info['clone_strategy']})"
               + (f", parent {info['parent']}" if info['parent'] else ""))
         print(f"  labels: {info['labels'] or '-'}")
         print(f"  checkpoints: {', '.join(c['id'] for c in info['checkpoints'])}")
@@ -335,10 +357,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--name")
     sp.add_argument("--ttl", help="time to live, e.g. 30m, 2h, 7d")
     sp.add_argument("--label", action="append", help="KEY=VALUE (repeatable)")
-    sp.add_argument("--strategy", choices=["copy", "hardlink", "auto"], default="copy")
-    sp.add_argument("--link", action="append", help="with --strategy hardlink: only link files matching this glob")
+    sp.add_argument("--link-mode", choices=["auto", "copy", "hardlink", "reflink"], default=None,
+                    help="file cloning mode (auto prefers CoW reflink/clonefile with copy fallback)")
+    sp.add_argument("--strategy", choices=["copy", "hardlink", "auto", "reflink"], default=None,
+                    help="alias for --link-mode")
+    sp.add_argument("--link", action="append", help="with --link-mode hardlink: only link files matching this glob")
     sp.add_argument("--venv", action="store_true", help="create a virtualenv for the clone")
+    sp.add_argument("--reuse-venv", help="reuse an existing base virtualenv read-only via .pth")
     sp.add_argument("--no-pip", action="store_true", help="create the venv without pip")
+    sp.add_argument("--no-pip-cache", action="store_true", help="disable shared workspace PIP_CACHE_DIR")
     sp.add_argument("--install", action="store_true", help="pip install -r requirements into the venv (uses the network)")
     sp.add_argument("--requirements", help="requirements file relative to the project (default requirements.txt)")
     excl(sp)

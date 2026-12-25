@@ -1,6 +1,6 @@
 # Semantic Code Indexer
 
-**One SQLite file that knows every symbol, import, call and reference in your Python and JS/TS repos — with semantic search and graph queries on top.**
+**One SQLite file that knows every symbol, import, call and reference in your Python, JS/TS, Go, Rust, Java, and C# repos — with semantic search, graph queries, and CI-native reports on top.**
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen)
@@ -20,7 +20,14 @@ precise, queryable map instead:
   TypeScript through a careful tokenizer (comments, JSDoc, strings, template literals with nested
   `${}`, regex-vs-division) and a declaration parser (ESM imports/exports/re-exports, `require`,
   `module.exports`, functions, classes, methods, getters, class-field arrows, arrow functions
-  assigned to consts, TS interfaces/types/enums, call sites).
+  assigned to consts, TS interfaces/types/enums, call sites). **Go (`.go`), Rust (`.rs`),
+  Java (`.java`), and C# (`.cs`)** through zero-dependency comment- and string-aware structural
+  parsers (`polyparse.py`, with an optional lazy `tree-sitter` hook) extracting packages/namespaces,
+  imports/uses, classes/structs/interfaces/traits/enums, functions/methods, and call edges.
+- **`.gitignore` awareness & WAL scale.** Root and nested `.gitignore` files (globs, directory
+  rules, `#` comments, `!` negation, `.git/info/exclude`) are respected by default during indexing
+  (`--no-gitignore` to disable). File-backed SQLite databases run in WAL mode
+  (`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL`) with clean checkpointing on close.
 - **Resolution.** Imports are resolved to files (Python module names including `src/` layouts and
   packages; JS relative paths with extension and `index` probing; bare package names to other
   indexed repos via `package.json`), and names to symbols through imports, aliases, enclosing
@@ -119,8 +126,8 @@ Every command accepts `--db PATH` and `--json` (machine-readable output).
 
 | Command | Purpose | Key options |
 |---|---|---|
-| `index PATH... [NAME=PATH]` | index or incrementally re-index repositories | `--exclude GLOB`, `--full`, `--remove NAME` |
-| `search QUERY...` | ranked semantic symbol search with snippets | `-n`, `--kind`, `--repo`, `--lang`, `--alpha` (vector weight), `--no-synonyms`, `--no-fts`, `--snippet N` |
+| `index PATH... [NAME=PATH]` | index or incrementally re-index repositories | `--exclude GLOB`, `--no-gitignore`, `--full`, `--remove NAME` |
+| `search QUERY...` | ranked semantic symbol search with snippets | `-n`, `--kind`, `--repo`, `--lang` (`python\|javascript\|typescript\|go\|rust\|java\|csharp`), `--alpha` (vector weight), `--no-synonyms`, `--no-fts`, `--snippet N` |
 | `def SYMBOL` | definition, signature, docstring, bases/subclasses, members | `--repo` |
 | `refs SYMBOL` | every resolved reference and import of a symbol | `--repo` |
 | `callers SYMBOL` | transitive callers | `--depth`, `--repo` |
@@ -128,8 +135,8 @@ Every command accepts `--db PATH` and `--json` (machine-readable output).
 | `deps MODULE` | import dependencies (or dependents) | `--depth`, `--reverse`, `--external` |
 | `path SRC DST` | shortest import path between two modules | |
 | `impact TARGET` | symbols, modules and tests affected by changing a symbol or module | `--module`, `--depth` |
-| `cycles` | import cycles (strongly connected components) | `--repo`, `--fail` (exit 1 if any) |
-| `dead` | dead-code candidates | `--include-public`, `--include-tests`, `--fail` |
+| `cycles` | import cycles (strongly connected components) | `--repo`, `--format text\|json\|md\|sarif\|junit\|github-summary`, `--fail` (exit 1 if any) |
+| `dead` | dead-code candidates | `--include-public`, `--include-tests`, `--format text\|json\|md\|sarif\|junit\|github-summary`, `--fail` |
 | `stats` | counts, resolution rates, cross-repo edges, parse errors | |
 | `export` | graph export | `--kind modules\|calls\|classes`, `--format dot\|mermaid\|json`, `--focus`, `--depth`, `--repo`, `-o` |
 

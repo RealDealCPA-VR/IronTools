@@ -6,7 +6,7 @@
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20deps-stdlib%20only-brightgreen)
-![tests](https://img.shields.io/badge/tests-251%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-257%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why
@@ -33,6 +33,10 @@ An agent that drives GUIs needs one view of all of them. The GUI Mapper builds t
     pruning. It also computes accessible names: `aria-labelledby`, `aria-label`, `<label for>`,
     a wrapping label, `alt`, `legend`, `caption`, content, `title` and `placeholder`.
   - **Generic JSON.** Documented field aliases, flat node lists, and Android-style class names.
+  - **Live Chrome DevTools Protocol (CDP).** Pure Python stdlib HTTP target discovery
+    (`/json/list`, `/json`, `/json/version`) + RFC 6455 WebSocket client capturing
+    `Accessibility.getFullAXTree` (with fallback to `DOM.getDocument` and `Runtime.evaluate`)
+    from any `cdp://host:port` endpoint (`capture_cdp`, `CDPAdapter`).
   - **Windows UIA.** Live capture through PowerShell and `System.Windows.Automation`; a guarded
     test captures a real window.
   - **macOS AX** (`osascript` JXA) and **Linux AT-SPI** (optional `pyatspi`). Their parsers are
@@ -105,9 +109,11 @@ python -m gui_mapper diff examples/web/settings.html examples/web/settings-v2.ht
 python examples/drive_login.py   # API tour: interface -> generated client -> simulated driver
 ```
 
-Live capture of a real window:
+Live capture of a real window or Chromium tab:
 
 ```bash
+python -m gui_mapper tree cdp://127.0.0.1:9222 --target login               # Live Chrome/Chromium CDP
+python -m gui_mapper export-tools cdp://127.0.0.1:9222 --to mcp             # Live CDP -> MCP tools
 python -m gui_mapper capture --title "Notepad" -o notepad.json   # Windows (PowerShell + UIA)
 python -m gui_mapper capture --app TextEdit -o textedit.json     # macOS (needs Accessibility permission)
 python -m gui_mapper capture --app gedit -o gedit.json           # Linux (needs pyatspi)
@@ -115,9 +121,9 @@ python -m gui_mapper capture --app gedit -o gedit.json           # Linux (needs 
 
 ## CLI reference
 
-`INPUT` can be an `.html` file, a saved tree, or any supported dump; the format is detected
-automatically (override it with `--format auto|tree|generic|uia|ax|atspi|html`). Every command
-accepts `--json`.
+`INPUT` can be an `.html` file, a saved tree, a live `cdp://host:port` endpoint, or any supported dump; the format is detected
+automatically (override it with `--format auto|tree|generic|uia|ax|atspi|html|cdp`). Every command
+accepts `--json`, and input commands accept `--target` for CDP page filtering.
 
 | command | purpose |
 |---|---|

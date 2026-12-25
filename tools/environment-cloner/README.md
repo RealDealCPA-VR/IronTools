@@ -23,8 +23,12 @@ project:
 - **Clones**: an isolated copy of the project in a managed workspace. It honours `.gitignore`
   through a full gitignore engine with nested files, negation, anchoring, `**`, character classes
   and `.git/info/exclude`, plus default excludes such as `.git/`, `.venv/`, `node_modules/` and
-  `__pycache__/`. Files are copied or hardlinked (the copy fallback is automatic). A clone can get
-  its own `venv`, and carries metadata: id, source, created time, **TTL** and labels.
+  `__pycache__/`. Files are cloned using Copy-on-Write (`reflink` via Linux `FICLONE` ioctl,
+  macOS `clonefile(2)`) when supported, falling back cleanly to isolated byte copy (`auto` /
+  `reflink`), or explicit `copy` / `hardlink`. The actual strategy used (`clone_strategy`) is
+  recorded in clone metadata. A clone can get its own `venv`, share a workspace `PIP_CACHE_DIR`
+  wheel cache (`share_pip_cache=True`), or reuse a read-only base venv via `.pth`, and carries
+  metadata: id, source, created time, **TTL** and labels.
 - **Runs**: commands run inside a clone as argv lists, never through a shell. Each run gets
   cwd = the clone, env overrides, a timeout that kills the process group, and captured
   stdout/stderr. Every run is logged to `runs.jsonl`.
@@ -117,7 +121,7 @@ Every subcommand accepts `--workspace DIR` and `--json`.
 |---|---|
 | `capture [SRC] [-o FILE] [--env-allow GLOB] [--python EXE] [--no-files] [--no-mask] [--exclude PAT] [--no-gitignore]` | write a manifest (prints JSON when there is no `-o`) |
 | `drift A.json B.json [--ignore-files] [--fail]` | compare manifests; `--fail` exits 1 on drift |
-| `clone [SRC] [--name] [--ttl 30m/2h/7d] [--label k=v] [--strategy copy/hardlink/auto] [--link GLOB] [--venv [--no-pip] [--install] [--requirements F]] [--exclude PAT] [--no-gitignore]` | create a clone |
+| `clone [SRC] [--name] [--ttl 30m/2h/7d] [--label k=v] [--link-mode auto/copy/hardlink/reflink] [--link GLOB] [--venv [--reuse-venv DIR] [--no-pip] [--no-pip-cache] [--install] [--requirements F]] [--exclude PAT] [--no-gitignore]` | create a clone |
 | `fork ID [-n N] [--name] [--ttl] [--label k=v]` | N parallel copies of a clone (labels inherited, `fork_of` added) |
 | `run ID [--env K=V] [--timeout S] [--cwd SUBDIR] [--dry-run] -- CMD ARGS…` | run inside the clone. Exit code is passed through; 124 = timeout, 127 = not found |
 | `runs ID [RUN]` | run log, or one run's captured output |

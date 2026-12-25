@@ -8,6 +8,7 @@ from __future__ import annotations
 
 __version__ = "0.1.0"
 
+from .adapters.cdp import CDPAdapter, capture_cdp, parse_cdp_ax_tree
 from .adapters.html import html_to_tree, load_html
 from .adapters.jsontree import json_to_tree
 from .adapters.uia import CaptureError
@@ -20,9 +21,9 @@ from .selectors import SelectorError, best_selector, generate_selectors, parse_s
 from .uidiff import diff_trees
 
 __all__ = [
-    "Bounds", "CANONICAL_ROLES", "CaptureError", "Element", "NavGraph", "SelectorError", "Step", "UITree",
-    "__version__", "best_selector", "build_graph", "detect_format", "diff_trees", "fingerprint",
+    "Bounds", "CANONICAL_ROLES", "CDPAdapter", "CaptureError", "Element", "NavGraph", "SelectorError", "Step", "UITree",
+    "__version__", "best_selector", "build_graph", "capture_cdp", "detect_format", "diff_trees", "fingerprint",
     "generate_selectors", "html_to_tree", "json_to_tree", "load_html", "load_session", "load_tree",
-    "normalize_role", "parse_selector", "resolve", "resolve_one", "session_from_doc", "session_from_irontrace",
-    "synthesize_interface", "to_mcp_tools", "to_openai_tools", "to_python_stub", "tree_from_doc",
+    "normalize_role", "parse_cdp_ax_tree", "parse_selector", "resolve", "resolve_one", "session_from_doc",
+    "session_from_irontrace", "synthesize_interface", "to_mcp_tools", "to_openai_tools", "to_python_stub", "tree_from_doc",
 ]

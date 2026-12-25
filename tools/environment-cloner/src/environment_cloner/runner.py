@@ -60,11 +60,20 @@ def _tail(data: bytes) -> str:
     return text[-TAIL_BYTES:]
 
 
-def build_env(ws: Workspace, clone_id: str, overrides: Mapping[str, str] | None, venv: str | None, inherit: bool = True) -> dict[str, str]:
+def build_env(
+    ws: Workspace,
+    clone_id: str,
+    overrides: Mapping[str, str] | None,
+    venv: str | None,
+    inherit: bool = True,
+    pip_cache_dir: str | None = None,
+) -> dict[str, str]:
     env = dict(os.environ) if inherit else {k: v for k, v in os.environ.items() if k.upper() in ("SYSTEMROOT", "PATH", "TEMP", "TMP", "HOME", "USERPROFILE", "COMSPEC")}
     tree = ws.tree_dir(clone_id)
     env["IRONTOOLS_CLONE_ID"] = clone_id
     env["IRONTOOLS_CLONE_ROOT"] = str(tree)
+    if pip_cache_dir:
+        env["PIP_CACHE_DIR"] = pip_cache_dir
     if venv:
         vb = str(venv_bin(Path(venv)))
         env["VIRTUAL_ENV"] = venv
@@ -125,7 +134,8 @@ def run_in_clone(
             raise RunError("subdir escapes the clone")
         if not cwd.is_dir():
             raise RunError(f"subdir does not exist: {subdir}")
-    child_env = build_env(ws, meta.id, env, meta.venv, inherit_env)
+    pip_cache = meta.pip_cache_dir if meta.share_pip_cache else None
+    child_env = build_env(ws, meta.id, env, meta.venv, inherit_env, pip_cache_dir=pip_cache)
     with FileLock(cdir / "clone.lock"):
         run_id = _next_run_id(cdir)
     rec = RunRecord(run_id=run_id, clone=meta.id, argv=[str(a) for a in argv], cwd=str(cwd),

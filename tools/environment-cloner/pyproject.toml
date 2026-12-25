@@ -9,10 +9,32 @@ description = "Environment Cloner: disposable, checkpointable replicas of projec
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
+authors = [
+  { name = "IronTools Contributors" },
+]
+keywords = ["environment-cloner", "sandbox", "copy-on-write", "reflink", "checkpoints", "irontools"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Testing",
+  "Topic :: System :: Archiving :: Backup",
+]
 dependencies = []
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/RealDealCPA-VR/IronTools"
+Repository = "https://github.com/RealDealCPA-VR/IronTools"
+Issues = "https://github.com/RealDealCPA-VR/IronTools/issues"
 
 [project.scripts]
 irontools-environment-cloner = "environment_cloner.cli:main"
