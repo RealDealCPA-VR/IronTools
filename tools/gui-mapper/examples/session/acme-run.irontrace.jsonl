@@ -1,0 +1,13 @@
+{"v": 1, "run_id": "run-acme-001", "seq": 0, "ts": 1767225600.0, "type": "run_start", "data": {"goal": "Change the account country to Germany", "agent": "gui-agent", "inputs": {"country": "Germany"}}}
+{"v": 1, "run_id": "run-acme-001", "seq": 1, "ts": 1767225601.0, "type": "observation", "data": {"source": "gui", "content": {"file": "../web/login.html"}}}
+{"v": 1, "run_id": "run-acme-001", "seq": 2, "ts": 1767225602.0, "type": "tool_call", "data": {"tool": "gui.set_text", "args": {"selector": "#email", "text": "ada@example.com"}, "call_id": "c1"}}
+{"v": 1, "run_id": "run-acme-001", "seq": 3, "ts": 1767225603.0, "type": "tool_result", "data": {"call_id": "c1", "ok": true, "output": null, "latency_ms": 40.0}}
+{"v": 1, "run_id": "run-acme-001", "seq": 4, "ts": 1767225604.0, "type": "tool_call", "data": {"tool": "gui.click", "args": {"selector": "#login-submit"}, "call_id": "c2"}}
+{"v": 1, "run_id": "run-acme-001", "seq": 5, "ts": 1767225605.0, "type": "tool_result", "data": {"call_id": "c2", "ok": true, "output": null, "latency_ms": 310.0}}
+{"v": 1, "run_id": "run-acme-001", "seq": 6, "ts": 1767225606.0, "type": "observation", "data": {"source": "gui", "content": {"file": "../web/dashboard.html"}}}
+{"v": 1, "run_id": "run-acme-001", "seq": 7, "ts": 1767225607.0, "type": "tool_call", "data": {"tool": "gui.click", "args": {"selector": "link[name=\"Settings\"]"}, "call_id": "c3"}}
+{"v": 1, "run_id": "run-acme-001", "seq": 8, "ts": 1767225608.0, "type": "tool_result", "data": {"call_id": "c3", "ok": true, "output": null, "latency_ms": 220.0}}
+{"v": 1, "run_id": "run-acme-001", "seq": 9, "ts": 1767225609.0, "type": "observation", "data": {"source": "gui", "content": {"file": "../web/settings.html"}}}
+{"v": 1, "run_id": "run-acme-001", "seq": 10, "ts": 1767225610.0, "type": "tool_call", "data": {"tool": "gui.select", "args": {"selector": "#country", "option": "Germany"}, "call_id": "c4"}}
+{"v": 1, "run_id": "run-acme-001", "seq": 11, "ts": 1767225611.0, "type": "tool_result", "data": {"call_id": "c4", "ok": true, "output": null, "latency_ms": 35.0}}
+{"v": 1, "run_id": "run-acme-001", "seq": 12, "ts": 1767225612.0, "type": "run_end", "data": {"status": "success", "outcome": {"country": "Germany"}}}

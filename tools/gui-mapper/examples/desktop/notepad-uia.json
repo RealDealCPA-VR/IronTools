@@ -1,0 +1,640 @@
+{
+ "platform": "windows-uia",
+ "captured": "2026-12-01T10:00:00.0000000Z",
+ "query": {
+  "title": "Notepad",
+  "process": "",
+  "max_depth": 25
+ },
+ "truncated": false,
+ "nodes": [
+  {
+   "i": 0,
+   "parent": -1,
+   "ControlType": "ControlType.Window",
+   "LocalizedControlType": "window",
+   "Name": "notes.txt - Notepad",
+   "AutomationId": "",
+   "ClassName": "Notepad",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    100,
+    100,
+    900,
+    640
+   ],
+   "Patterns": [
+    "Window",
+    "Transform"
+   ],
+   "IsModal": false
+  },
+  {
+   "i": 1,
+   "parent": 0,
+   "ControlType": "ControlType.TitleBar",
+   "LocalizedControlType": "titlebar",
+   "Name": "notes.txt - Notepad",
+   "AutomationId": "TitleBar",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    108,
+    101,
+    884,
+    30
+   ],
+   "Patterns": [
+    "Value"
+   ],
+   "Value": "notes.txt - Notepad",
+   "IsReadOnly": true
+  },
+  {
+   "i": 2,
+   "parent": 1,
+   "ControlType": "ControlType.Button",
+   "LocalizedControlType": "button",
+   "Name": "Minimize",
+   "AutomationId": "Minimize-Restore",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    846,
+    101,
+    46,
+    30
+   ],
+   "Patterns": [
+    "Invoke"
+   ]
+  },
+  {
+   "i": 3,
+   "parent": 1,
+   "ControlType": "ControlType.Button",
+   "LocalizedControlType": "button",
+   "Name": "Maximize",
+   "AutomationId": "Maximize-Restore",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    892,
+    101,
+    46,
+    30
+   ],
+   "Patterns": [
+    "Invoke"
+   ]
+  },
+  {
+   "i": 4,
+   "parent": 1,
+   "ControlType": "ControlType.Button",
+   "LocalizedControlType": "button",
+   "Name": "Close",
+   "AutomationId": "Close",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    938,
+    101,
+    46,
+    30
+   ],
+   "Patterns": [
+    "Invoke"
+   ]
+  },
+  {
+   "i": 5,
+   "parent": 0,
+   "ControlType": "ControlType.MenuBar",
+   "LocalizedControlType": "menubar",
+   "Name": "Application",
+   "AutomationId": "MenuBar",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    108,
+    131,
+    884,
+    20
+   ],
+   "Patterns": []
+  },
+  {
+   "i": 6,
+   "parent": 5,
+   "ControlType": "ControlType.MenuItem",
+   "LocalizedControlType": "menuitem",
+   "Name": "File",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "Alt+f",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    108,
+    131,
+    48,
+    20
+   ],
+   "Patterns": [
+    "ExpandCollapse",
+    "Invoke"
+   ],
+   "ExpandCollapseState": "Collapsed"
+  },
+  {
+   "i": 7,
+   "parent": 5,
+   "ControlType": "ControlType.MenuItem",
+   "LocalizedControlType": "menuitem",
+   "Name": "Edit",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "Alt+e",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    158,
+    131,
+    48,
+    20
+   ],
+   "Patterns": [
+    "ExpandCollapse",
+    "Invoke"
+   ],
+   "ExpandCollapseState": "Collapsed"
+  },
+  {
+   "i": 8,
+   "parent": 5,
+   "ControlType": "ControlType.MenuItem",
+   "LocalizedControlType": "menuitem",
+   "Name": "Format",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "Alt+o",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    208,
+    131,
+    48,
+    20
+   ],
+   "Patterns": [
+    "ExpandCollapse",
+    "Invoke"
+   ],
+   "ExpandCollapseState": "Collapsed"
+  },
+  {
+   "i": 9,
+   "parent": 5,
+   "ControlType": "ControlType.MenuItem",
+   "LocalizedControlType": "menuitem",
+   "Name": "View",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "Alt+v",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    258,
+    131,
+    48,
+    20
+   ],
+   "Patterns": [
+    "ExpandCollapse",
+    "Invoke"
+   ],
+   "ExpandCollapseState": "Collapsed"
+  },
+  {
+   "i": 10,
+   "parent": 5,
+   "ControlType": "ControlType.MenuItem",
+   "LocalizedControlType": "menuitem",
+   "Name": "Help",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "Alt+h",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    308,
+    131,
+    48,
+    20
+   ],
+   "Patterns": [
+    "ExpandCollapse",
+    "Invoke"
+   ],
+   "ExpandCollapseState": "Collapsed"
+  },
+  {
+   "i": 11,
+   "parent": 0,
+   "ControlType": "ControlType.Document",
+   "LocalizedControlType": "document",
+   "Name": "Text Editor",
+   "AutomationId": "15",
+   "ClassName": "Edit",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": true,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    108,
+    151,
+    884,
+    540
+   ],
+   "Patterns": [
+    "Value",
+    "Text",
+    "Scroll"
+   ],
+   "Value": "Buy milk\nCall Ada about the engine\n",
+   "IsReadOnly": false
+  },
+  {
+   "i": 12,
+   "parent": 11,
+   "ControlType": "ControlType.ScrollBar",
+   "LocalizedControlType": "scrollbar",
+   "Name": "Vertical",
+   "AutomationId": "NonClientVerticalScrollBar",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    975,
+    151,
+    17,
+    523
+   ],
+   "Patterns": [
+    "RangeValue"
+   ],
+   "RangeValue": {
+    "Value": 0,
+    "Minimum": 0,
+    "Maximum": 100
+   }
+  },
+  {
+   "i": 13,
+   "parent": 0,
+   "ControlType": "ControlType.StatusBar",
+   "LocalizedControlType": "statusbar",
+   "Name": "Status Bar",
+   "AutomationId": "1025",
+   "ClassName": "msctls_statusbar32",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    108,
+    691,
+    884,
+    22
+   ],
+   "Patterns": []
+  },
+  {
+   "i": 14,
+   "parent": 13,
+   "ControlType": "ControlType.Text",
+   "LocalizedControlType": "text",
+   "Name": "Ln 1, Col 1",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    700,
+    693,
+    140,
+    18
+   ],
+   "Patterns": []
+  },
+  {
+   "i": 15,
+   "parent": 13,
+   "ControlType": "ControlType.Text",
+   "LocalizedControlType": "text",
+   "Name": "100%",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    840,
+    693,
+    50,
+    18
+   ],
+   "Patterns": []
+  },
+  {
+   "i": 16,
+   "parent": 13,
+   "ControlType": "ControlType.Text",
+   "LocalizedControlType": "text",
+   "Name": "Windows (CRLF)",
+   "AutomationId": "",
+   "ClassName": "",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    890,
+    693,
+    100,
+    18
+   ],
+   "Patterns": []
+  },
+  {
+   "i": 17,
+   "parent": 0,
+   "ControlType": "ControlType.Window",
+   "LocalizedControlType": "window",
+   "Name": "Notepad",
+   "AutomationId": "",
+   "ClassName": "#32770",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    350,
+    300,
+    380,
+    160
+   ],
+   "Patterns": [
+    "Window"
+   ],
+   "IsModal": true
+  },
+  {
+   "i": 18,
+   "parent": 17,
+   "ControlType": "ControlType.Text",
+   "LocalizedControlType": "text",
+   "Name": "Do you want to save changes to notes.txt?",
+   "AutomationId": "65535",
+   "ClassName": "Static",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": false,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    370,
+    320,
+    340,
+    40
+   ],
+   "Patterns": []
+  },
+  {
+   "i": 19,
+   "parent": 17,
+   "ControlType": "ControlType.Button",
+   "LocalizedControlType": "button",
+   "Name": "Save",
+   "AutomationId": "CommandButton_6",
+   "ClassName": "CCPushButton",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": true,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    420,
+    400,
+    80,
+    26
+   ],
+   "Patterns": [
+    "Invoke"
+   ]
+  },
+  {
+   "i": 20,
+   "parent": 17,
+   "ControlType": "ControlType.Button",
+   "LocalizedControlType": "button",
+   "Name": "Don't Save",
+   "AutomationId": "CommandButton_7",
+   "ClassName": "CCPushButton",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    505,
+    400,
+    90,
+    26
+   ],
+   "Patterns": [
+    "Invoke"
+   ]
+  },
+  {
+   "i": 21,
+   "parent": 17,
+   "ControlType": "ControlType.Button",
+   "LocalizedControlType": "button",
+   "Name": "Cancel",
+   "AutomationId": "CommandButton_2",
+   "ClassName": "CCPushButton",
+   "FrameworkId": "Win32",
+   "ProcessId": 4242,
+   "IsEnabled": true,
+   "HasKeyboardFocus": false,
+   "IsKeyboardFocusable": true,
+   "IsOffscreen": false,
+   "IsPassword": false,
+   "HelpText": "",
+   "AccessKey": "",
+   "AcceleratorKey": "",
+   "BoundingRectangle": [
+    600,
+    400,
+    80,
+    26
+   ],
+   "Patterns": [
+    "Invoke"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,106 @@
+{
+  "schema": "irontools.gui-mapper/session",
+  "version": 1,
+  "app": "Acme Portal",
+  "description": "Sign in, change the country in settings, go back, create and send an invoice.",
+  "steps": [
+    {
+      "screen": {
+        "file": "../web/login.html"
+      },
+      "action": {
+        "kind": "set_text",
+        "selector": "#email",
+        "text": "ada@example.com",
+        "label": "type email"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/login.html"
+      },
+      "action": {
+        "kind": "set_text",
+        "selector": "#password",
+        "text": "********",
+        "label": "type password"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/login.html"
+      },
+      "action": {
+        "kind": "click",
+        "selector": "#login-submit",
+        "label": "click Sign in"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/dashboard.html"
+      },
+      "action": {
+        "kind": "click",
+        "selector": "link[name=\"Settings\"]",
+        "label": "open Settings"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/settings.html"
+      },
+      "action": {
+        "kind": "select",
+        "selector": "#country",
+        "option": "Germany",
+        "label": "select country"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/settings.html"
+      },
+      "action": {
+        "kind": "click",
+        "selector": "#save-btn",
+        "label": "click Save changes"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/settings.html"
+      },
+      "action": {
+        "kind": "click",
+        "selector": "link[name=\"Dashboard\"]",
+        "label": "open Dashboard"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/dashboard.html"
+      },
+      "action": {
+        "kind": "click",
+        "selector": "#new-invoice",
+        "label": "click New invoice"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/invoice.html"
+      },
+      "action": {
+        "kind": "click",
+        "selector": "#send-invoice",
+        "label": "click Send invoice"
+      }
+    },
+    {
+      "screen": {
+        "file": "../web/dashboard.html"
+      }
+    }
+  ]
+}

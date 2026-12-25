@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Acme Portal – Settings (v2)</title></head>
+<body>
+  <header>
+    <nav aria-label="Primary">
+      <a href="/dashboard">Dashboard</a>
+      <a href="/invoices">Invoices</a>
+      <a href="/settings" aria-current="page">Settings</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Settings</h1>
+    <div role="tablist" aria-label="Settings sections">
+      <button role="tab" id="tab-profile" aria-selected="true" aria-controls="panel-profile">Profile</button>
+      <button role="tab" id="tab-notifications" aria-selected="false" aria-controls="panel-notifications">Notifications</button>
+      <button role="tab" id="tab-billing" aria-selected="false" aria-controls="panel-billing">Billing</button>
+    </div>
+    <section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile">
+      <form id="profile-form" aria-label="Profile">
+        <label for="display-name">Display name</label>
+        <input id="display-name" name="display_name" value="Ada Lovelace" maxlength="60" required>
+
+        <label for="pronouns">Pronouns</label>
+        <input id="pronouns" name="pronouns" placeholder="optional">
+
+        <label for="bio">About you</label>
+        <textarea id="bio" name="bio" maxlength="280">Analytical engine enthusiast.</textarea>
+
+        <label for="country">Country</label>
+        <select id="country" name="country">
+          <option value="">Choose…</option>
+          <option value="GB" selected>United Kingdom</option>
+          <option value="US">United States</option>
+          <option value="DE">Germany</option>
+          <option value="FR">France</option>
+          <option value="ES">Spain</option>
+        </select>
+
+
+        <fieldset>
+          <legend>Theme</legend>
+          <label><input type="radio" name="theme" value="light" checked> Light</label>
+          <label><input type="radio" name="theme" value="dark"> Dark</label>
+          <label><input type="radio" name="theme" value="system"> Match system</label>
+        </fieldset>
+
+        <label><input type="checkbox" id="newsletter" name="newsletter" checked> Send me the monthly newsletter</label>
+        <div role="switch" id="beta-switch" aria-checked="false" tabindex="0" aria-label="Enable beta features"></div>
+
+        <label for="font-size">Font size</label>
+        <input id="font-size" name="font_size" type="range" min="12" max="24" value="16">
+
+        <button type="button" id="cancel-btn">Cancel</button>
+        <button type="submit" id="submit-settings">Save</button>
+      </form>
+    </section>
+    <dialog id="confirm-delete" aria-modal="true">
+      <h2>Delete account?</h2>
+      <p>This cannot be undone.</p>
+      <button>Keep account</button>
+      <button class="danger">Delete</button>
+    </dialog>
+    <p><button id="delete-account" class="danger" disabled>Delete account</button></p>
+  </main>
+</body>
+</html>

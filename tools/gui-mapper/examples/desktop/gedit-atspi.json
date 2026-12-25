@@ -1,0 +1,374 @@
+{
+ "platform": "linux-atspi",
+ "app": "gedit",
+ "root": {
+  "role": "frame",
+  "name": "notes.txt (~/Documents) - gedit",
+  "description": "",
+  "states": [
+   "enabled",
+   "sensitive",
+   "showing",
+   "visible",
+   "active",
+   "resizable"
+  ],
+  "actions": [],
+  "extents": [
+   0,
+   0,
+   1024,
+   720
+  ],
+  "children": [
+   {
+    "role": "panel",
+    "name": "",
+    "description": "",
+    "states": [
+     "enabled",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "actions": [],
+    "children": [
+     {
+      "role": "push button",
+      "name": "Open",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       10,
+       8,
+       70,
+       32
+      ],
+      "attributes": {
+       "id": "open-button"
+      },
+      "children": []
+     },
+     {
+      "role": "push button",
+      "name": "",
+      "description": "New tab",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       84,
+       8,
+       32,
+       32
+      ],
+      "attributes": {
+       "id": "new-tab-button"
+      },
+      "children": []
+     },
+     {
+      "role": "label",
+      "name": "notes.txt",
+      "description": "",
+      "states": [
+       "enabled",
+       "showing",
+       "visible"
+      ],
+      "actions": [],
+      "children": []
+     },
+     {
+      "role": "push button",
+      "name": "Save",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       880,
+       8,
+       60,
+       32
+      ],
+      "attributes": {
+       "id": "save-button"
+      },
+      "children": []
+     },
+     {
+      "role": "toggle button",
+      "name": "Main Menu",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable",
+       "checkable"
+      ],
+      "actions": [
+       "click"
+      ],
+      "extents": [
+       944,
+       8,
+       32,
+       32
+      ],
+      "children": []
+     }
+    ]
+   },
+   {
+    "role": "page tab list",
+    "name": "",
+    "description": "",
+    "states": [
+     "enabled",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "actions": [],
+    "children": [
+     {
+      "role": "page tab",
+      "name": "notes.txt",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable",
+       "selectable",
+       "selected"
+      ],
+      "actions": [
+       "click"
+      ],
+      "children": []
+     },
+     {
+      "role": "page tab",
+      "name": "todo.md",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable",
+       "selectable"
+      ],
+      "actions": [
+       "click"
+      ],
+      "children": []
+     }
+    ]
+   },
+   {
+    "role": "scroll pane",
+    "name": "",
+    "description": "",
+    "states": [
+     "enabled",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "actions": [],
+    "children": [
+     {
+      "role": "text",
+      "name": "",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable",
+       "editable",
+       "multi line",
+       "focused"
+      ],
+      "actions": [],
+      "extents": [
+       0,
+       80,
+       1008,
+       600
+      ],
+      "text": "Buy milk\nCall Ada",
+      "attributes": {
+       "id": "view"
+      },
+      "children": []
+     }
+    ]
+   },
+   {
+    "role": "status bar",
+    "name": "",
+    "description": "",
+    "states": [
+     "enabled",
+     "sensitive",
+     "showing",
+     "visible"
+    ],
+    "actions": [],
+    "children": [
+     {
+      "role": "label",
+      "name": "Plain Text",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [],
+      "children": []
+     },
+     {
+      "role": "label",
+      "name": "Ln 1, Col 1",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible"
+      ],
+      "actions": [],
+      "children": []
+     },
+     {
+      "role": "combo box",
+      "name": "Tab Width: 8",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable",
+       "expandable"
+      ],
+      "actions": [
+       "press"
+      ],
+      "extents": [
+       700,
+       690,
+       120,
+       24
+      ],
+      "children": [
+       {
+        "role": "menu",
+        "name": "",
+        "description": "",
+        "states": [
+         "enabled"
+        ],
+        "actions": [],
+        "children": [
+         {
+          "role": "menu item",
+          "name": "2",
+          "description": "",
+          "states": [
+           "enabled",
+           "sensitive",
+           "selectable"
+          ],
+          "actions": [
+           "click"
+          ],
+          "children": []
+         },
+         {
+          "role": "menu item",
+          "name": "4",
+          "description": "",
+          "states": [
+           "enabled",
+           "sensitive",
+           "selectable"
+          ],
+          "actions": [
+           "click"
+          ],
+          "children": []
+         },
+         {
+          "role": "menu item",
+          "name": "8",
+          "description": "",
+          "states": [
+           "enabled",
+           "sensitive",
+           "selectable"
+          ],
+          "actions": [
+           "click"
+          ],
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "role": "check box",
+      "name": "Use Spaces",
+      "description": "",
+      "states": [
+       "enabled",
+       "sensitive",
+       "showing",
+       "visible",
+       "focusable",
+       "checkable"
+      ],
+      "actions": [
+       "click"
+      ],
+      "children": []
+     }
+    ]
+   }
+  ]
+ }
+}

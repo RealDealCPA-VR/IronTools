@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Acme Portal – New invoice</title></head>
+<body>
+  <main>
+    <h1>New invoice</h1>
+    <form id="invoice-form" aria-label="Invoice">
+      <fieldset>
+        <legend>Customer</legend>
+        <label for="customer">Customer</label>
+        <input id="customer" name="customer" list="customers" required>
+        <datalist id="customers">
+          <option value="Babbage &amp; Co"></option>
+          <option value="Difference Engines Ltd"></option>
+        </datalist>
+        <label for="customer-email">Billing email</label>
+        <input id="customer-email" name="billing_email" type="email">
+      </fieldset>
+
+      <fieldset>
+        <legend>Details</legend>
+        <label for="invoice-no">Invoice number</label>
+        <input id="invoice-no" name="number" value="INV-2026-0042" readonly>
+        <label for="issue-date">Issue date</label>
+        <input id="issue-date" name="issued" type="date" required>
+        <label for="due-date">Due date</label>
+        <input id="due-date" name="due" type="date">
+        <label for="currency">Currency</label>
+        <select id="currency" name="currency">
+          <option>EUR</option><option selected>GBP</option><option>USD</option>
+        </select>
+      </fieldset>
+
+      <table aria-label="Line items">
+        <thead>
+          <tr><th>Description</th><th>Quantity</th><th>Unit price</th><th>VAT</th><th><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><input aria-label="Description, line 1" name="items[0][desc]" value="Consulting"></td>
+            <td><input aria-label="Quantity, line 1" name="items[0][qty]" type="number" min="1" value="10"></td>
+            <td><input aria-label="Unit price, line 1" name="items[0][price]" type="number" step="0.01" min="0" value="95.00"></td>
+            <td>
+              <select aria-label="VAT rate, line 1" name="items[0][vat]">
+                <option>0%</option><option>5%</option><option selected>20%</option>
+              </select>
+            </td>
+            <td><button type="button" aria-label="Remove line 1">✕</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <button type="button" id="add-line">Add line</button>
+
+      <label for="notes">Notes to customer</label>
+      <textarea id="notes" name="notes" placeholder="Thank you for your business"></textarea>
+
+      <label><input type="checkbox" name="send_copy" id="send-copy"> Email a copy to me</label>
+
+      <p role="status" id="total" aria-live="polite">Total: £1,140.00</p>
+      <button type="button" id="save-draft">Save draft</button>
+      <button type="submit" id="send-invoice">Send invoice</button>
+    </form>
+  </main>
+</body>
+</html>

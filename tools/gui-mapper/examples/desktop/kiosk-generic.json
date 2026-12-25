@@ -1,0 +1,50 @@
+{
+ "title": "Kiosk check-in",
+ "window": {
+  "type": "Window",
+  "label": "Kiosk check-in",
+  "children": [
+   {
+    "type": "TextField",
+    "label": "Booking reference",
+    "testId": "booking-ref",
+    "required": true,
+    "rect": {
+     "x": 40,
+     "y": 120,
+     "w": 400,
+     "h": 48
+    }
+   },
+   {
+    "type": "TextField",
+    "label": "Last name",
+    "testId": "last-name",
+    "rect": {
+     "x": 40,
+     "y": 190,
+     "w": 400,
+     "h": 48
+    }
+   },
+   {
+    "type": "Switch",
+    "label": "Print boarding pass",
+    "checked": true,
+    "testId": "print-toggle"
+   },
+   {
+    "type": "Button",
+    "label": "Find booking",
+    "testId": "find",
+    "enabled": true
+   },
+   {
+    "type": "Button",
+    "label": "Help",
+    "testId": "help",
+    "disabled": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,389 @@
+{
+ "platform": "windows-uia",
+ "root": {
+  "ControlType": "ControlType.Window",
+  "Name": "Calculator",
+  "AutomationId": "",
+  "ClassName": "ApplicationFrameWindow",
+  "FrameworkId": "Win32",
+  "IsEnabled": true,
+  "BoundingRectangle": [
+   400,
+   200,
+   320,
+   500
+  ],
+  "Patterns": [
+   "Window"
+  ],
+  "Children": [
+   {
+    "ControlType": "ControlType.Group",
+    "Name": "",
+    "AutomationId": "",
+    "ClassName": "LandmarkTarget",
+    "FrameworkId": "XAML",
+    "Children": [
+     {
+      "ControlType": "ControlType.Button",
+      "Name": "Open Navigation",
+      "AutomationId": "TogglePaneButton",
+      "FrameworkId": "XAML",
+      "IsEnabled": true,
+      "Patterns": [
+       "Invoke"
+      ],
+      "HelpText": "Open Navigation"
+     },
+     {
+      "ControlType": "ControlType.Text",
+      "Name": "Standard Calculator mode",
+      "AutomationId": "Header",
+      "FrameworkId": "XAML"
+     },
+     {
+      "ControlType": "ControlType.Text",
+      "Name": "Display is 1,234",
+      "AutomationId": "CalculatorResults",
+      "FrameworkId": "XAML"
+     },
+     {
+      "ControlType": "ControlType.Group",
+      "Name": "Memory controls",
+      "AutomationId": "MemoryPanel",
+      "Children": [
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Clear all memory",
+        "AutomationId": "ClearMemoryButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": false,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Memory recall",
+        "AutomationId": "MemRecall",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Memory add",
+        "AutomationId": "MemPlus",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Memory store",
+        "AutomationId": "memButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       }
+      ]
+     },
+     {
+      "ControlType": "ControlType.Group",
+      "Name": "Number pad",
+      "AutomationId": "NumberPad",
+      "Children": [
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "0",
+        "AutomationId": "num0Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "1",
+        "AutomationId": "num1Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "2",
+        "AutomationId": "num2Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "3",
+        "AutomationId": "num3Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "4",
+        "AutomationId": "num4Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "5",
+        "AutomationId": "num5Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "6",
+        "AutomationId": "num6Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "7",
+        "AutomationId": "num7Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "8",
+        "AutomationId": "num8Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "9",
+        "AutomationId": "num9Button",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       }
+      ]
+     },
+     {
+      "ControlType": "ControlType.Group",
+      "Name": "Standard operators",
+      "AutomationId": "StandardOperators",
+      "Children": [
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Plus",
+        "AutomationId": "plusButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Minus",
+        "AutomationId": "minusButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Multiply by",
+        "AutomationId": "multiplyButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Divide by",
+        "AutomationId": "divideButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Equals",
+        "AutomationId": "equalButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Clear",
+        "AutomationId": "clearButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Clear entry",
+        "AutomationId": "clearEntryButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Backspace",
+        "AutomationId": "backSpaceButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       },
+       {
+        "ControlType": "ControlType.Button",
+        "Name": "Decimal separator",
+        "AutomationId": "decimalSeparatorButton",
+        "ClassName": "Button",
+        "FrameworkId": "XAML",
+        "IsEnabled": true,
+        "IsKeyboardFocusable": true,
+        "Patterns": [
+         "Invoke"
+        ]
+       }
+      ]
+     },
+     {
+      "ControlType": "ControlType.ComboBox",
+      "Name": "Angle unit",
+      "AutomationId": "angleUnit",
+      "IsEnabled": true,
+      "IsOffscreen": true,
+      "Patterns": [
+       "ExpandCollapse",
+       "Selection"
+      ],
+      "ExpandCollapseState": "Collapsed",
+      "Children": [
+       {
+        "ControlType": "ControlType.ListItem",
+        "Name": "Degrees",
+        "Patterns": [
+         "SelectionItem"
+        ],
+        "IsSelected": true
+       },
+       {
+        "ControlType": "ControlType.ListItem",
+        "Name": "Radians",
+        "Patterns": [
+         "SelectionItem"
+        ],
+        "IsSelected": false
+       },
+       {
+        "ControlType": "ControlType.ListItem",
+        "Name": "Gradians",
+        "Patterns": [
+         "SelectionItem"
+        ],
+        "IsSelected": false
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

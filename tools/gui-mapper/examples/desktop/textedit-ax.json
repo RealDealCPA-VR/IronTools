@@ -1,0 +1,458 @@
+{
+ "platform": "macos-ax",
+ "app": "TextEdit",
+ "root": {
+  "AXRole": "AXWindow",
+  "AXSubrole": "AXStandardWindow",
+  "AXTitle": "Untitled",
+  "AXDescription": null,
+  "AXIdentifier": null,
+  "AXEnabled": true,
+  "AXFocused": false,
+  "AXPosition": [
+   200,
+   120
+  ],
+  "AXSize": [
+   800,
+   600
+  ],
+  "AXValue": null,
+  "AXActions": [
+   "AXRaise"
+  ],
+  "AXChildren": [
+   {
+    "AXRole": "AXButton",
+    "AXSubrole": "AXCloseButton",
+    "AXTitle": null,
+    "AXDescription": "close button",
+    "AXIdentifier": "_XCUI:CloseWindow",
+    "AXEnabled": true,
+    "AXFocused": false,
+    "AXPosition": [
+     207,
+     123
+    ],
+    "AXSize": [
+     14,
+     16
+    ],
+    "AXValue": null,
+    "AXActions": [
+     "AXPress"
+    ],
+    "AXChildren": []
+   },
+   {
+    "AXRole": "AXButton",
+    "AXSubrole": "AXMinimizeButton",
+    "AXTitle": null,
+    "AXDescription": "minimize button",
+    "AXIdentifier": "_XCUI:MinimizeWindow",
+    "AXEnabled": true,
+    "AXFocused": false,
+    "AXPosition": [
+     227,
+     123
+    ],
+    "AXSize": [
+     14,
+     16
+    ],
+    "AXValue": null,
+    "AXActions": [
+     "AXPress"
+    ],
+    "AXChildren": []
+   },
+   {
+    "AXRole": "AXToolbar",
+    "AXSubrole": null,
+    "AXTitle": null,
+    "AXDescription": "toolbar",
+    "AXIdentifier": null,
+    "AXEnabled": true,
+    "AXFocused": false,
+    "AXPosition": [
+     200,
+     140
+    ],
+    "AXSize": [
+     800,
+     40
+    ],
+    "AXValue": null,
+    "AXActions": [],
+    "AXChildren": [
+     {
+      "AXRole": "AXPopUpButton",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": "Font family",
+      "AXIdentifier": "fontFamily",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       210,
+       148
+      ],
+      "AXSize": [
+       140,
+       22
+      ],
+      "AXValue": "Helvetica",
+      "AXActions": [
+       "AXPress",
+       "AXShowMenu"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXComboBox",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": "Font size",
+      "AXIdentifier": "fontSize",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       360,
+       148
+      ],
+      "AXSize": [
+       60,
+       22
+      ],
+      "AXValue": "12",
+      "AXActions": [
+       "AXConfirm"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXCheckBox",
+      "AXSubrole": "AXToggle",
+      "AXTitle": null,
+      "AXDescription": "Bold",
+      "AXIdentifier": "bold",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       430,
+       148
+      ],
+      "AXSize": [
+       24,
+       22
+      ],
+      "AXValue": 0,
+      "AXActions": [
+       "AXPress"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXCheckBox",
+      "AXSubrole": "AXToggle",
+      "AXTitle": null,
+      "AXDescription": "Italic",
+      "AXIdentifier": "italic",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       456,
+       148
+      ],
+      "AXSize": [
+       24,
+       22
+      ],
+      "AXValue": 1,
+      "AXActions": [
+       "AXPress"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXRadioGroup",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": "Alignment",
+      "AXIdentifier": "alignment",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       500,
+       148
+      ],
+      "AXSize": [
+       100,
+       22
+      ],
+      "AXValue": null,
+      "AXActions": [],
+      "AXChildren": [
+       {
+        "AXRole": "AXRadioButton",
+        "AXSubrole": null,
+        "AXTitle": null,
+        "AXDescription": "Align Left",
+        "AXIdentifier": null,
+        "AXEnabled": true,
+        "AXFocused": false,
+        "AXPosition": [
+         500,
+         148
+        ],
+        "AXSize": [
+         24,
+         22
+        ],
+        "AXValue": 1,
+        "AXActions": [
+         "AXPress"
+        ],
+        "AXChildren": []
+       },
+       {
+        "AXRole": "AXRadioButton",
+        "AXSubrole": null,
+        "AXTitle": null,
+        "AXDescription": "Center",
+        "AXIdentifier": null,
+        "AXEnabled": true,
+        "AXFocused": false,
+        "AXPosition": [
+         526,
+         148
+        ],
+        "AXSize": [
+         24,
+         22
+        ],
+        "AXValue": 0,
+        "AXActions": [
+         "AXPress"
+        ],
+        "AXChildren": []
+       },
+       {
+        "AXRole": "AXRadioButton",
+        "AXSubrole": null,
+        "AXTitle": null,
+        "AXDescription": "Align Right",
+        "AXIdentifier": null,
+        "AXEnabled": true,
+        "AXFocused": false,
+        "AXPosition": [
+         552,
+         148
+        ],
+        "AXSize": [
+         24,
+         22
+        ],
+        "AXValue": 0,
+        "AXActions": [
+         "AXPress"
+        ],
+        "AXChildren": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "AXRole": "AXScrollArea",
+    "AXSubrole": null,
+    "AXTitle": null,
+    "AXDescription": null,
+    "AXIdentifier": null,
+    "AXEnabled": true,
+    "AXFocused": false,
+    "AXPosition": [
+     200,
+     180
+    ],
+    "AXSize": [
+     800,
+     540
+    ],
+    "AXValue": null,
+    "AXActions": [],
+    "AXChildren": [
+     {
+      "AXRole": "AXTextArea",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": "text",
+      "AXIdentifier": "First Text View",
+      "AXEnabled": true,
+      "AXFocused": true,
+      "AXPosition": [
+       200,
+       180
+      ],
+      "AXSize": [
+       785,
+       540
+      ],
+      "AXValue": "Dear Ada,\n\nThe engine works.",
+      "AXActions": [],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXScrollBar",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": null,
+      "AXIdentifier": null,
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       985,
+       180
+      ],
+      "AXSize": [
+       15,
+       540
+      ],
+      "AXValue": "0",
+      "AXActions": [],
+      "AXChildren": []
+     }
+    ]
+   },
+   {
+    "AXRole": "AXSheet",
+    "AXSubrole": null,
+    "AXTitle": null,
+    "AXDescription": null,
+    "AXIdentifier": null,
+    "AXEnabled": true,
+    "AXFocused": false,
+    "AXPosition": [
+     300,
+     160
+    ],
+    "AXSize": [
+     600,
+     300
+    ],
+    "AXValue": null,
+    "AXActions": [],
+    "AXChildren": [
+     {
+      "AXRole": "AXStaticText",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": null,
+      "AXIdentifier": null,
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       320,
+       180
+      ],
+      "AXSize": [
+       560,
+       20
+      ],
+      "AXValue": "Save As:",
+      "AXActions": [],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXTextField",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": "Save As",
+      "AXIdentifier": "saveAsNameTextField",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       400,
+       178
+      ],
+      "AXSize": [
+       300,
+       22
+      ],
+      "AXValue": "Untitled",
+      "AXActions": [
+       "AXConfirm"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXPopUpButton",
+      "AXSubrole": null,
+      "AXTitle": null,
+      "AXDescription": "File Format",
+      "AXIdentifier": "fileFormat",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       400,
+       230
+      ],
+      "AXSize": [
+       200,
+       22
+      ],
+      "AXValue": "Rich Text Document",
+      "AXActions": [
+       "AXPress"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXButton",
+      "AXSubrole": null,
+      "AXTitle": "Cancel",
+      "AXDescription": null,
+      "AXIdentifier": "cancelButton",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       700,
+       420
+      ],
+      "AXSize": [
+       80,
+       22
+      ],
+      "AXValue": null,
+      "AXActions": [
+       "AXPress"
+      ],
+      "AXChildren": []
+     },
+     {
+      "AXRole": "AXButton",
+      "AXSubrole": null,
+      "AXTitle": "Save",
+      "AXDescription": null,
+      "AXIdentifier": "OKButton",
+      "AXEnabled": true,
+      "AXFocused": false,
+      "AXPosition": [
+       790,
+       420
+      ],
+      "AXSize": [
+       80,
+       22
+      ],
+      "AXValue": null,
+      "AXActions": [
+       "AXPress"
+      ],
+      "AXChildren": []
+     }
+    ]
+   }
+  ]
+ }
+}
