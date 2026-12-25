@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import keyword
+import re
 import sys
 from pathlib import Path
 
@@ -16,13 +18,22 @@ from .trace import TraceError, expand
 from .verify import module_command, verify
 
 
+def _stdout_utf8() -> bool:
+    enc = getattr(sys.stdout, "encoding", None) or ""
+    return enc.lower().replace("_", "-") in ("utf-8", "utf8")
+
+
+def _dump_json(obj: object) -> str:
+    return json.dumps(obj, indent=2, ensure_ascii=not _stdout_utf8())
+
+
 def _settings(args: argparse.Namespace) -> Settings:
     only = None
     if getattr(args, "only", None):
         only = [s.strip() for s in args.only.split(",") if s.strip()]
         bad = [s for s in only if s not in SYNTHESIZERS]
         if bad:
-            raise SystemExit(f"error: unknown synthesizer(s): {', '.join(bad)} (known: {', '.join(SYNTHESIZERS)})")
+            raise ValueError(f"unknown synthesizer(s): {', '.join(bad)} (known: {', '.join(SYNTHESIZERS)})")
     return Settings(threshold=args.threshold, min_confidence=args.min_confidence, min_examples=args.min_examples,
                     normalize=args.normalize, synthesizers=only)
 
@@ -30,16 +41,21 @@ def _settings(args: argparse.Namespace) -> Settings:
 def _check_paths(paths: list[str]) -> None:
     missing = [p for p in paths if not Path(p).exists()]
     if missing:
-        raise SystemExit(f"error: no such file or directory: {', '.join(missing)}")
+        raise FileNotFoundError(f"no such file or directory: {', '.join(missing)}")
     if not expand(paths):
-        raise SystemExit("error: no .jsonl traces found")
+        raise ValueError("no .jsonl traces found")
+
+
+def _check_module_name(name: str) -> None:
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or keyword.iskeyword(name):
+        raise ValueError(f"invalid Python module name: {name!r}")
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
     _check_paths(args.traces)
     plan = analyze(args.traces, _settings(args), args.prices)
     if args.json:
-        print(plan.dumps(), end="")
+        print(_dump_json(plan.to_dict()))
     else:
         print(render_text(plan))
     return 0
@@ -47,21 +63,22 @@ def cmd_analyze(args: argparse.Namespace) -> int:
 
 def cmd_distill(args: argparse.Namespace) -> int:
     _check_paths(args.traces)
+    _check_module_name(args.module_name)
     out = Path(args.out)
     names = [out / f"{args.module_name}.py", out / "report.md", out / "plan.json"]
     if args.dry_run:
         plan = analyze(args.traces, _settings(args), args.prices)
         info = {"dry_run": True, "would_write": [str(p) for p in names], "replaced": len(plan.replaced),
                 "kept": len(plan.kept)}
-        print(json.dumps(info, indent=2) if args.json else
+        print(_dump_json(info) if args.json else
               "dry run; would write:\n" + "\n".join(f"  {p}" for p in names)
               + f"\n{len(plan.replaced)} call-site(s) replaced, {len(plan.kept)} kept")
         return 0
     plan, written = distill(args.traces, out, _settings(args), args.prices, args.module_name)
     t = plan.totals()
     if args.json:
-        print(json.dumps({"written": [str(p) for p in written], "replaced": len(plan.replaced),
-                          "kept": len(plan.kept), "totals": t.to_dict()}, indent=2))
+        print(_dump_json({"written": [str(p) for p in written], "replaced": len(plan.replaced),
+                          "kept": len(plan.kept), "totals": t.to_dict()}))
     else:
         print(render_text(plan))
         print()
@@ -72,16 +89,19 @@ def cmd_distill(args: argparse.Namespace) -> int:
 
 def cmd_report(args: argparse.Namespace) -> int:
     plan = Plan.load(args.plan)
-    if args.json:
-        print(json.dumps({"call_sites": len(plan.sites), "replaced": [s.name for s in plan.replaced],
-                          "kept": {s.name: s.reason for s in plan.kept}, "totals": plan.totals().to_dict()},
-                         indent=2, ensure_ascii=False))
-        return 0
-    text = render_markdown(plan) if args.format == "markdown" else render_text(plan)
     if args.module:
-        Path(args.module).write_text(render_module(plan, Path(args.module).stem), encoding="utf-8", newline="\n")
+        mod_path = Path(args.module)
+        mod_path.parent.mkdir(parents=True, exist_ok=True)
+        mod_path.write_text(render_module(plan, mod_path.stem), encoding="utf-8", newline="\n")
+    if args.json:
+        text = _dump_json({"call_sites": len(plan.sites), "replaced": [s.name for s in plan.replaced],
+                           "kept": {s.name: s.reason for s in plan.kept}, "totals": plan.totals().to_dict()})
+    else:
+        text = render_markdown(plan) if args.format == "markdown" else render_text(plan)
     if args.out:
-        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(text + ("" if text.endswith("\n") else "\n"), encoding="utf-8", newline="\n")
         print(f"wrote {args.out}")
     else:
         print(text)
@@ -91,18 +111,29 @@ def cmd_report(args: argparse.Namespace) -> int:
 def cmd_verify(args: argparse.Namespace) -> int:
     _check_paths(args.traces)
     if not args.plan and not args.module:
-        raise SystemExit("error: verify needs --plan PLAN or --module FILE")
+        raise ValueError("verify needs --plan PLAN or --module FILE")
+    if not (0.0 <= args.threshold <= 1.0):
+        raise ValueError(f"threshold must be between 0.0 and 1.0 (got {args.threshold})")
+    if args.timeout <= 0:
+        raise ValueError(f"timeout must be > 0 (got {args.timeout})")
     plan = Plan.load(args.plan) if args.plan else None
-    if args.module and args.dry_run:
-        cmd = module_command(args.module)
-        shown = [c if "\n" not in c else "<harness>" for c in cmd]
-        print(json.dumps({"dry_run": True, "command": shown, "timeout": args.timeout}) if args.json
-              else "dry run; would execute (no shell, temp cwd, timeout "
-                   f"{args.timeout:g}s): " + " ".join(shown))
+    if args.module and not Path(args.module).is_file():
+        raise FileNotFoundError(f"no such module: {args.module}")
+    if args.dry_run:
+        if args.module:
+            cmd = module_command(args.module)
+            shown = [c if "\n" not in c else "<harness>" for c in cmd]
+            print(_dump_json({"dry_run": True, "backend": "module", "command": shown, "timeout": args.timeout})
+                  if args.json else "dry run; would execute (no shell, temp cwd, timeout "
+                  f"{args.timeout:g}s): " + " ".join(shown))
+        else:
+            files = [str(p) for p in expand(args.traces)]
+            print(_dump_json({"dry_run": True, "backend": "plan", "plan": str(args.plan), "traces": files})
+                  if args.json else f"dry run; would verify {len(files)} trace(s) in-process against {args.plan}")
         return 0
     report = verify(args.traces, plan=plan, module=args.module, threshold=args.threshold,
                     normalize=args.normalize, timeout=args.timeout)
-    print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False) if args.json else report.render())
+    print(_dump_json(report.to_dict()) if args.json else report.render())
     return 0 if report.ok else 1
 
 
@@ -116,7 +147,7 @@ def _tuning(p: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="workflow-distiller",
+    ap = argparse.ArgumentParser(prog="irontools-workflow-distiller",
                                  description="Replace deterministic LLM calls in agent workflows with verified code.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -166,6 +197,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args) or 0)
-    except (TraceError, ValueError, FileNotFoundError, RuntimeError) as exc:
+    except (TraceError, ValueError, OSError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

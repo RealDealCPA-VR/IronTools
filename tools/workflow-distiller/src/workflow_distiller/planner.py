@@ -8,7 +8,7 @@ from typing import Any, Iterable
 
 from . import __version__
 from . import runtime as rt
-from .evaluate import evaluate, rank
+from .evaluate import NORMALIZERS, evaluate, rank
 from .pricing import Savings, Usage, load_prices, site_savings
 from .synthesizers import SYNTHESIZERS, Candidate, SiteData, propose
 from .templates import CallSite, Template, cluster
@@ -26,6 +26,20 @@ class Settings:
     normalize: str = "strip"
     synthesizers: list[str] | None = None
     max_candidates: int = 5
+
+    def __post_init__(self) -> None:
+        if not (0.0 <= self.threshold <= 1.0):
+            raise ValueError(f"threshold must be between 0.0 and 1.0 (got {self.threshold})")
+        if not (0.0 <= self.min_confidence <= 1.0):
+            raise ValueError(f"min_confidence must be between 0.0 and 1.0 (got {self.min_confidence})")
+        if self.min_examples < 1:
+            raise ValueError(f"min_examples must be >= 1 (got {self.min_examples})")
+        if self.normalize not in NORMALIZERS:
+            raise ValueError(f"unknown normalisation {self.normalize!r}; use one of {', '.join(NORMALIZERS)}")
+        if self.synthesizers is not None:
+            bad = [s for s in self.synthesizers if s not in SYNTHESIZERS]
+            if bad:
+                raise ValueError(f"unknown synthesizer(s): {', '.join(bad)} (known: {', '.join(SYNTHESIZERS)})")
 
     def to_dict(self) -> dict[str, Any]:
         return {"threshold": self.threshold, "min_confidence": self.min_confidence,
@@ -61,12 +75,13 @@ class SitePlan:
     def spec(self) -> dict[str, Any] | None:
         return self.best["spec"] if self.best else None
 
-    def run(self, prompt: str) -> str | None:
+    def run(self, prompt: Any) -> str | None:
         """Apply the distilled function to a raw prompt (None: not this site, or abstain)."""
         if not self.replaced or self.spec is None:
             return None
-        slots = self.template.match(prompt)
-        return None if slots is None else rt.apply(self.spec, prompt, slots)
+        text = rt.prompt_text(prompt)
+        slots = self.template.match(text)
+        return None if slots is None else rt.apply(self.spec, text, slots)
 
     def to_dict(self) -> dict[str, Any]:
         return {"id": self.id, "name": self.name, "model": self.model, "template": self.template.to_dict(),
@@ -108,14 +123,15 @@ class Plan:
         """Replaced sites, most specific template first (the order the router tries them)."""
         return sorted(self.replaced, key=lambda s: (-s.template.fixed_chars, s.id))
 
-    def route(self, prompt: str, model: str | None = None) -> tuple[SitePlan | None, str | None]:
+    def route(self, prompt: Any, model: str | None = None) -> tuple[SitePlan | None, str | None]:
+        text = rt.prompt_text(prompt)
         for site in self.routes():
             if model is not None and site.model != model:
                 continue
-            slots = site.template.match(prompt)
+            slots = site.template.match(text)
             if slots is None:
                 continue
-            return site, rt.apply(site.spec or {}, prompt, slots)
+            return site, rt.apply(site.spec or {}, text, slots)
         return None, None
 
     def to_dict(self) -> dict[str, Any]:
@@ -128,14 +144,14 @@ class Plan:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Plan":
-        if d.get("tool") != "workflow-distiller" or "call_sites" not in d:
+        if not isinstance(d, dict) or d.get("tool") != "workflow-distiller" or "call_sites" not in d:
             raise ValueError("not a workflow-distiller plan (missing tool/call_sites)")
         return cls(Settings.from_dict(d.get("settings", {})), d.get("prices", {}), d.get("traces", []),
                    [SitePlan.from_dict(s) for s in d["call_sites"]])
 
     @classmethod
     def load(cls, path: str | Path) -> "Plan":
-        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8-sig")))
 
 
 def _pct(x: float) -> str:
@@ -157,13 +173,14 @@ def decide(site: CallSite, cands: list[Candidate], settings: Settings) -> tuple[
                         f"({_pct(best.accuracy)}) < threshold {_pct(settings.threshold)}")
     if n < settings.min_examples:
         return "keep", f"only {n} example(s); at least {settings.min_examples} needed to trust a rule"
-    if site.template.fixed_chars < MIN_FIXED_CHARS and len(site.examples) > 1:
+    if site.template.slots and site.template.fixed_chars < MIN_FIXED_CHARS:
         return "keep", "prompt template has too little fixed text to recognise this call-site safely"
     if best.confidence < settings.min_confidence:
         detail = ""
         if best.loo is not None and best.loo < 1:
             detail = f"; leave-one-out accuracy {_pct(best.loo)} suggests it would not generalise"
-        return "keep", (f"{best.kind} rule is exact on the examples but confidence {best.confidence:.2f} "
+        fit = "is exact on the examples" if best.accuracy >= 1.0 else f"matches {best.correct}/{n} ({_pct(best.accuracy)})"
+        return "keep", (f"{best.kind} rule {fit} but confidence {best.confidence:.2f} "
                         f"< {settings.min_confidence:.2f}{detail}")
     return "replace", f"{best.kind}: {best.description}"
 

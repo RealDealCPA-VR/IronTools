@@ -1,6 +1,7 @@
 """Verification of candidates against every observed example, plus confidence scoring."""
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from . import runtime as rt
@@ -55,7 +56,10 @@ def rank(cands: list[Candidate]) -> list[Candidate]:
     seen: set[str] = set()
     out = []
     for c in sorted(cands, key=lambda c: (-c.accuracy, -c.confidence, c.complexity)):
-        key = repr(sorted(c.spec.items(), key=lambda kv: kv[0]))
+        try:
+            key = json.dumps(c.spec, sort_keys=True, ensure_ascii=False)
+        except TypeError:
+            key = repr(sorted(c.spec.items(), key=lambda kv: kv[0]))
         if key in seen:
             continue
         seen.add(key)

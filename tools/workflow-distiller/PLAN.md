@@ -141,4 +141,4 @@ flowchart TD
 
 ## Status
 
-All phases complete: 82 tests (unit + subprocess CLI end-to-end) pass in ~5 s. Nothing from the scope was cut.
+All phases complete: 104 tests (unit + subprocess CLI end-to-end) pass in ~6 s. Nothing from the scope was cut.

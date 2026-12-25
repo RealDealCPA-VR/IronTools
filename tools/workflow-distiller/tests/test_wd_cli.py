@@ -166,3 +166,89 @@ def test_shipped_distilled_outputs_are_current(tmp_path):
                 assert a == b, name
             else:
                 assert fresh == shipped, (name, f)
+
+
+def test_cli_prog_and_exit_code_2_on_bad_inputs(tmp_path):
+    assert "irontools-workflow-distiller" in run("--help").stdout
+    for argv in (
+        ("analyze", tmp_path / "missing"),
+        ("analyze", TRAIN, "--only", "bogus"),
+        ("analyze", EXPENSES, "--threshold", "1.5"),
+        ("distill", EXPENSES, "-o", tmp_path / "o", "--module-name", "../evil"),
+        ("report", EXPENSES),  # directory instead of plan file
+        ("verify", HOLDOUT),
+        ("verify", HOLDOUT, "--module", tmp_path / "missing.py"),
+        ("verify", HOLDOUT, "--plan", EXAMPLES / "distilled" / "support" / "plan.json", "--timeout", "0"),
+    ):
+        r = run(*map(str, argv))
+        assert r.returncode == 2, (argv, r.returncode, r.stderr)
+        assert "Traceback" not in r.stderr, (argv, r.stderr)
+
+    slow = tmp_path / "slow.py"
+    slow.write_text("import time\ndef route(p, **k):\n    time.sleep(5)\n", encoding="utf-8")
+    r_to = run("verify", EXPENSES, "--module", slow, "--timeout", "0.3")
+    assert r_to.returncode == 2 and "timed out" in r_to.stderr and "Traceback" not in r_to.stderr
+
+
+def test_verify_plan_dry_run_and_report_json_with_module(distilled, tmp_path):
+    r = run("verify", HOLDOUT, "--plan", distilled / "plan.json", "--dry-run", "--json")
+    assert r.returncode == 0, r.stderr
+    info = json.loads(r.stdout)
+    assert info["dry_run"] is True and info["backend"] == "plan" and len(info["traces"]) == 3
+
+    mod = tmp_path / "nested" / "rebuilt.py"
+    out = tmp_path / "nested" / "summary.json"
+    r2 = run("report", distilled / "plan.json", "--json", "--module", mod, "-o", out)
+    assert r2.returncode == 0, r2.stderr
+    assert mod.is_file() and "def route(" in mod.read_text(encoding="utf-8")
+    assert json.loads(out.read_text(encoding="utf-8"))["call_sites"] == 12
+
+
+def test_cp1252_json_unicode_and_generated_module_stdin_cli(distilled, tmp_path):
+    uni = tmp_path / "uni.jsonl"
+    evs = [
+        {"v": 1, "run_id": "r1", "seq": 0, "ts": 1.0, "type": "run_start",
+         "data": {"goal": "g", "agent": "a", "inputs": {}}},
+        {"v": 1, "run_id": "r1", "seq": 1, "ts": 1.1, "type": "llm_call",
+         "data": {"model": "m", "prompt": "Translate: 日本語 1", "response": "こんにちは ✅",
+                  "tokens_in": 5, "tokens_out": 5, "latency_ms": 100}},
+        {"v": 1, "run_id": "r2", "seq": 2, "ts": 1.2, "type": "llm_call",
+         "data": {"model": "m", "prompt": "Translate: 日本語 2", "response": "こんにちは ✅",
+                  "tokens_in": 5, "tokens_out": 5, "latency_ms": 100}},
+        {"v": 1, "run_id": "r3", "seq": 3, "ts": 1.3, "type": "llm_call",
+         "data": {"model": "m", "prompt": "Translate: 日本語 3", "response": "こんにちは ✅",
+                  "tokens_in": 5, "tokens_out": 5, "latency_ms": 100}},
+        {"v": 1, "run_id": "r1", "seq": 4, "ts": 1.4, "type": "run_end",
+         "data": {"status": "success", "outcome": None}},
+    ]
+    uni.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in evs) + "\n", encoding="utf-8")
+    env_cp = dict(os.environ, PYTHONPATH=str(SRC), PYTHONIOENCODING="cp1252")
+    r = subprocess.run([sys.executable, "-m", "workflow_distiller", "analyze", str(uni), "--json"],
+                       capture_output=True, text=True, encoding="cp1252", env=env_cp, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout)["call_sites"][0]["best"]["spec"]["value"] == "こんにちは ✅"
+
+    mod = distilled / "distilled_workflow.py"
+    r_ok = subprocess.run([sys.executable, str(mod)],
+                          input="Convert the date May 1, 2027 to ISO format (YYYY-MM-DD). Reply with the date only.\n",
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r_ok.returncode == 0 and r_ok.stdout.strip() == "2027-05-01"
+    r_fb = subprocess.run([sys.executable, str(mod)], input="Write a sonnet\n",
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r_fb.returncode == 3 and "<llm>" in r_fb.stderr
+
+
+def test_examples_conform_to_irontrace_v1():
+    files = sorted((EXAMPLES / "traces").rglob("*.jsonl"))
+    assert len(files) == 16
+    for path in files:
+        events = [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        assert events[0]["type"] == "run_start"
+        assert events[-1]["type"] == "run_end"
+        assert {"goal", "agent", "inputs"} <= set(events[0]["data"])
+        assert isinstance(events[0]["data"]["inputs"], dict)
+        assert {"status", "outcome"} <= set(events[-1]["data"])
+        for expected_seq, ev in enumerate(events):
+            assert ev["v"] == 1
+            assert ev["seq"] == expected_seq
+            assert isinstance(ev["ts"], (int, float)) and not isinstance(ev["ts"], bool)

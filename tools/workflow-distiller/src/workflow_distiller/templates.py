@@ -45,7 +45,7 @@ class Template:
         text = "".join(p["lit"] if "lit" in p else "{" + p["slot"] + "}" for p in self.parts)
         text = text.replace("\n", "\\n")
         if width and len(text) > width:
-            text = text[: width - 3] + "..."
+            text = (text[: width - 3] + "...") if width > 3 else text[:width]
         return text
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,6 +108,8 @@ def json_spans(text: str) -> list[tuple[int, int]]:
 
 def induce(prompts: list[str]) -> Template:
     """Induce a template (fixed text + slots) shared by all ``prompts``."""
+    if not prompts:
+        raise ValueError("induce() requires at least one prompt")
     base = tokenize(prompts[0])
     fixed = [True] * len(base)
     gaps = [False] * (len(base) + 1)
@@ -313,7 +315,7 @@ def cluster(examples: list[LLMExample]) -> list[CallSite]:
                 by_prompt.setdefault(m.prompt, []).append(m)
             for prompt, ms in by_prompt.items():
                 t = induce([prompt])
-                sites.append(CallSite("", "", model, t, ms))
+                sites.append(CallSite("", explicit or "", model, t, ms))
             continue
         sites.append(CallSite("", explicit or "", model, tmpl, members))
     used: set[str] = set()

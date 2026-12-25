@@ -1,6 +1,8 @@
 """Markdown and terminal rendering of a distillation plan."""
 from __future__ import annotations
 
+import re
+
 from .planner import Plan, SitePlan
 from .pricing import Usage
 
@@ -10,7 +12,9 @@ def money(x: float) -> str:
 
 
 def ms(x: float) -> str:
-    return f"{x / 1000:,.1f} s" if x >= 1000 else f"{x:,.0f} ms"
+    if abs(x) < 0.5:
+        x = 0.0
+    return f"{x / 1000:,.1f} s" if abs(x) >= 1000 else f"{x:,.0f} ms"
 
 
 def pct(part: float, whole: float) -> str:
@@ -18,8 +22,22 @@ def pct(part: float, whole: float) -> str:
 
 
 def _cell(text: str, n: int = 70) -> str:
-    text = text.replace("|", "\\|").replace("\n", " ")
+    text = text.replace("|", "\\|").replace("\r", " ").replace("\n", " ")
     return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def _code(text: str) -> str:
+    if "`" not in text:
+        return f"`{text}`"
+    run = max((len(m.group(0)) for m in re.finditer(r"`+", text)), default=1)
+    ticks = "`" * (run + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{ticks}{pad}{text}{pad}{ticks}"
+
+
+def _fence(*texts: str) -> str:
+    run = max((len(m.group(0)) for t in texts for m in re.finditer(r"`+", t)), default=0)
+    return "`" * max(3, run + 1)
 
 
 def method(site: SitePlan) -> str:
@@ -56,8 +74,8 @@ def render_markdown(plan: Plan) -> str:
         acc = f"{best.get('accuracy', 0) * 100:.0f}%" if best else "-"
         conf = f"{best.get('confidence', 0):.2f}" if best else "-"
         dec = "✅ replace" if site.replaced else "🤖 keep LLM"
-        lines.append(f"| `{site.name}` | {site.model} | {site.n_examples} | {dec} | {method(site)} | {acc} | {conf} | "
-                     f"{money(site.savings.saved.cost_usd)} |")
+        lines.append(f"| {_code(_cell(site.name, 70))} | {_cell(site.model, 40)} | {site.n_examples} | {dec} | "
+                     f"{method(site)} | {acc} | {conf} | {money(site.savings.saved.cost_usd)} |")
     lines += ["", "## Replaced call-sites", ""]
     if not plan.replaced:
         lines += ["_None._", ""]
@@ -76,11 +94,11 @@ def render_markdown(plan: Plan) -> str:
 
 
 def _site_section(site: SitePlan) -> list[str]:
-    out = [f"### `{site.name}` ({site.id})", ""]
-    out.append(f"- **Template:** `{_cell(site.template.display(), 160)}`")
+    out = [f"### {_code(_cell(site.name, 70))} ({_cell(site.id, 40)})", ""]
+    out.append(f"- **Template:** {_code(_cell(site.template.display(), 160))}")
     if site.template.slots:
-        out.append(f"- **Slots:** {', '.join('`' + s + '`' for s in site.template.slots)}")
-    out.append(f"- **Examples:** {site.n_examples} from {len(site.runs)} run(s), model `{site.model}`")
+        out.append(f"- **Slots:** {', '.join(_code(s) for s in site.template.slots)}")
+    out.append(f"- **Examples:** {site.n_examples} from {len(site.runs)} run(s), model {_code(_cell(site.model, 60))}")
     out.append(f"- **Decision:** {'replace' if site.replaced else 'keep LLM'} — {site.reason}")
     sv = site.savings
     out.append(f"- **Cost:** {money(sv.before.cost_usd)} → {money(sv.after.cost_usd)}; "
@@ -92,11 +110,12 @@ def _site_section(site: SitePlan) -> list[str]:
     if site.best and site.best.get("failures") and not site.replaced:
         f = site.best["failures"][0]
         out.append("")
-        out.append(f"- First mismatch: expected `{_cell(f['expected'], 60)}`, got `{_cell(str(f['got']), 60)}`")
+        out.append(f"- First mismatch: expected {_code(_cell(f['expected'], 60))}, got {_code(_cell(str(f['got']), 60))}")
     if site.samples:
         smp = site.samples[0]
-        out += ["", "<details><summary>Sample</summary>", "", "```text", smp["prompt"], "---", smp["response"], "```",
-                "", "</details>"]
+        fence = _fence(smp["prompt"], smp["response"])
+        out += ["", "<details><summary>Sample</summary>", "", f"{fence}text", smp["prompt"], "---", smp["response"],
+                fence, "", "</details>"]
     out.append("")
     return out
 

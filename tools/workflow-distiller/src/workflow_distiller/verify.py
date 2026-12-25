@@ -23,7 +23,14 @@ from .trace import LLMExample, collect
 
 HARNESS = r"""
 import importlib.util, json, sys
+for _s in (sys.stdin, sys.stdout):
+    try:
+        _s.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
 spec = importlib.util.spec_from_file_location("distilled_under_test", sys.argv[1])
+if spec is None or spec.loader is None:
+    raise RuntimeError(f"cannot load Python module from {sys.argv[1]!r}")
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 out = []
@@ -123,8 +130,14 @@ def _tally(report: VerifyReport, examples: list[LLMExample], routed: list[tuple[
     return report
 
 
+def _check_threshold(threshold: float) -> None:
+    if not (0.0 <= threshold <= 1.0):
+        raise ValueError(f"threshold must be between 0.0 and 1.0 (got {threshold})")
+
+
 def verify_plan(plan: Plan, examples: list[LLMExample], *, threshold: float = 1.0,
                 normalize: str | None = None) -> VerifyReport:
+    _check_threshold(threshold)
     routed = []
     for ex in examples:
         site, response = plan.route(ex.prompt, ex.model)
@@ -138,15 +151,29 @@ def module_command(module: str | Path) -> list[str]:
 
 def verify_module(module: str | Path, examples: list[LLMExample], *, threshold: float = 1.0,
                   normalize: str = "strip", timeout: float = 60.0) -> VerifyReport:
-    cmd = module_command(module)
+    _check_threshold(threshold)
+    if timeout <= 0:
+        raise ValueError(f"timeout must be > 0 (got {timeout})")
+    mod_path = Path(module)
+    if not mod_path.is_file():
+        raise FileNotFoundError(f"no such module: {module}")
+    cmd = module_command(mod_path)
     payload = json.dumps([{"prompt": e.prompt, "model": e.model} for e in examples])
     with tempfile.TemporaryDirectory(prefix="wd-verify-") as tmp:
-        proc = subprocess.run(cmd, input=payload, capture_output=True, text=True, encoding="utf-8",
-                              timeout=timeout, cwd=tmp, shell=False)
+        try:
+            proc = subprocess.run(cmd, input=payload, capture_output=True, text=True, encoding="utf-8",
+                                  timeout=timeout, cwd=tmp, shell=False)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"distilled module timed out after {timeout:g}s") from exc
     if proc.returncode != 0:
         raise RuntimeError(f"distilled module failed (exit {proc.returncode}):\n{proc.stderr.strip()[-2000:]}")
-    results = json.loads(proc.stdout)
-    routed = [(r.get("site"), r.get("response")) for r in results]
+    try:
+        results = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"distilled module emitted invalid JSON: {exc.msg}") from exc
+    if not isinstance(results, list) or len(results) != len(examples):
+        raise RuntimeError("distilled module emitted an unexpected result count")
+    routed = [(r.get("site"), r.get("response")) if isinstance(r, dict) else (None, None) for r in results]
     return _tally(VerifyReport("module", threshold=threshold), examples, routed, normalize)
 
 

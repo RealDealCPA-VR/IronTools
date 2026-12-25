@@ -17,18 +17,23 @@ EXAMPLES = ROOT / "examples"
 
 def trace_lines(run_id: str, calls: Iterable[Any]) -> str:
     """Minimal IronTrace JSONL for ``calls``: (prompt, response) tuples or llm_call data dicts."""
-    events: list[dict[str, Any]] = [{"v": 1, "run_id": run_id, "seq": 1, "ts": "2026-01-01T00:00:00Z",
-                                     "type": "run_start", "span_id": None, "parent_id": None, "data": {"goal": "t"}}]
+    base_ts = 1767225600.0
+    events: list[dict[str, Any]] = [{"v": 1, "run_id": run_id, "seq": 0, "ts": base_ts,
+                                     "type": "run_start", "span_id": None, "parent_id": None,
+                                     "data": {"goal": "t", "agent": "test", "inputs": {}}}]
     for c in calls:
         data = dict(c) if isinstance(c, dict) else {"prompt": c[0], "response": c[1]}
         data.setdefault("model", "m-small")
         data.setdefault("tokens_in", max(1, len(str(data["prompt"])) // 4))
         data.setdefault("tokens_out", max(1, len(str(data["response"])) // 4))
         data.setdefault("latency_ms", 300)
-        events.append({"v": 1, "run_id": run_id, "seq": len(events) + 1, "ts": "2026-01-01T00:00:01Z",
-                       "type": "llm_call", "span_id": f"s{len(events)}", "parent_id": None, "data": data})
-    events.append({"v": 1, "run_id": run_id, "seq": len(events) + 1, "ts": "2026-01-01T00:00:02Z",
-                   "type": "run_end", "span_id": None, "parent_id": None, "data": {"status": "success"}})
+        seq = len(events)
+        events.append({"v": 1, "run_id": run_id, "seq": seq, "ts": base_ts + seq,
+                       "type": "llm_call", "span_id": f"s{seq}", "parent_id": None, "data": data})
+    seq = len(events)
+    events.append({"v": 1, "run_id": run_id, "seq": seq, "ts": base_ts + seq,
+                   "type": "run_end", "span_id": None, "parent_id": None,
+                   "data": {"status": "success", "outcome": None}})
     return "".join(json.dumps(e) + "\n" for e in events)
 
 

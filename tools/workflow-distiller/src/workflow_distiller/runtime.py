@@ -9,32 +9,42 @@ falls back to the LLM).
 from __future__ import annotations
 
 import json
+import math
 import re
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 # ----------------------------------------------------------------- prompts
 def prompt_text(prompt: Any) -> str:
     """Flatten a prompt (string or chat message list) into text."""
+    if prompt is None:
+        return ""
     if isinstance(prompt, str):
         return prompt
     if isinstance(prompt, list):
         lines = []
         for m in prompt:
             if isinstance(m, dict):
-                content = m.get("content", "")
-                if isinstance(content, list):
-                    content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
-                lines.append(f"{m.get('role', 'user')}: {content}")
+                content = m.get("content")
+                if content is None:
+                    content = ""
+                elif isinstance(content, list):
+                    content = "".join((p.get("text") or "") if isinstance(p, dict) else ("" if p is None else str(p))
+                                      for p in content)
+                lines.append(f"{m.get('role') or 'user'}: {content}")
             else:
-                lines.append(str(m))
+                lines.append("" if m is None else str(m))
         return "\n".join(lines)
     return str(prompt)
 
 
 def match_slots(pattern: str, prompt: str) -> dict[str, str] | None:
     """Match a call-site template regex; returns slot values or None."""
-    m = re.fullmatch(pattern, prompt, re.DOTALL)
+    try:
+        m = re.fullmatch(pattern, prompt, re.DOTALL)
+    except re.error:
+        return None
     return m.groupdict() if m else None
 
 
@@ -66,8 +76,10 @@ def select(source: dict[str, Any], prompt: str, slots: dict[str, str]) -> str | 
     if kind == "slot":
         return slots.get(source["name"])
     if kind == "slots":
-        parts = [slots[n] for n in source["names"] if n in slots]
-        return source.get("sep", "\n").join(parts) if parts else None
+        names = source["names"]
+        if not names or not all(n in slots for n in names):
+            return None
+        return source.get("sep", "\n").join(slots[n] for n in names)
     if kind == "after":
         i = prompt.rfind(source["marker"])
         return prompt[i + len(source["marker"]):].strip() if i >= 0 else None
@@ -82,7 +94,7 @@ def select(source: dict[str, Any], prompt: str, slots: dict[str, str]) -> str | 
 
 
 # ----------------------------------------------------------------- numbers
-_NUM = re.compile(r"(?<![\w.\-])-?\d[\d,]*(?:\.\d+)?")
+_NUM = re.compile(r"(?<![\w.\-])-?\d+(?:,\d+)*(?:\.\d+)?")
 
 
 def numbers(text: str) -> list[float]:
@@ -102,23 +114,34 @@ def numbers(text: str) -> list[float]:
 
 
 def format_number(value: float, fmt: dict[str, Any]) -> str:
+    v = float(value)
+    if not math.isfinite(v):
+        raise ValueError("non-finite number")
     decimals = fmt.get("decimals")
     if decimals is None:
-        if float(value).is_integer():
-            text = str(int(round(value)))
+        r = round(v, 10)
+        if r == 0:
+            text = "0"
+        elif r.is_integer():
+            text = str(int(r))
         else:
-            text = format(round(value, 10), "f").rstrip("0").rstrip(".")
+            text = format(r, ".10f").rstrip("0").rstrip(".")
         if fmt.get("grouping"):
             whole, _, frac = text.partition(".")
             sign = "-" if whole.startswith("-") else ""
             whole = f"{int(whole.lstrip('-')):,}"
             text = sign + whole + ("." + frac if frac else "")
     else:
+        d = int(decimals)
+        if d < 0:
+            raise ValueError("negative decimals")
         try:
-            q = Decimal(repr(float(value))).quantize(Decimal(1).scaleb(-int(decimals)), rounding=ROUND_HALF_UP)
-        except InvalidOperation:
-            return ""
-        text = f"{q:,.{int(decimals)}f}" if fmt.get("grouping") else f"{q:.{int(decimals)}f}"
+            q = Decimal(repr(v)).quantize(Decimal(1).scaleb(-d), rounding=ROUND_HALF_UP)
+        except InvalidOperation as exc:
+            raise ValueError("cannot format number") from exc
+        if q == 0:
+            q = Decimal(0).quantize(Decimal(1).scaleb(-d))
+        text = f"{q:,.{d}f}" if fmt.get("grouping") else f"{q:.{d}f}"
     return f"{fmt.get('prefix', '')}{text}{fmt.get('suffix', '')}"
 
 
@@ -127,38 +150,38 @@ def _compute(op: str, nums: list[float]) -> float | None:
         return None
     a = nums[0]
     b = nums[1] if len(nums) > 1 else None
+    res: float | None = None
     if op == "value":
-        return a
-    if op == "sum":
-        return sum(nums)
-    if op == "mean":
-        return sum(nums) / len(nums)
-    if op == "min":
-        return min(nums)
-    if op == "max":
-        return max(nums)
-    if op == "count":
-        return float(len(nums))
-    if op == "product":
+        res = a
+    elif op == "sum":
+        res = sum(nums)
+    elif op == "mean":
+        res = sum(nums) / len(nums)
+    elif op == "min":
+        res = min(nums)
+    elif op == "max":
+        res = max(nums)
+    elif op == "count":
+        res = float(len(nums))
+    elif op == "product":
         out = 1.0
         for x in nums:
             out *= x
-        return out
-    if b is None:
-        return None
-    if op == "diff":
-        return a - b
-    if op == "rdiff":
-        return b - a
-    if op == "ratio":
-        return a / b if b else None
-    if op == "percent_of":
-        return a * b / 100.0
-    if op == "share":
-        return a / b * 100.0 if b else None
-    if op == "pct_change":
-        return (b - a) / a * 100.0 if a else None
-    return None
+        res = out
+    elif b is not None:
+        if op == "diff":
+            res = a - b
+        elif op == "rdiff":
+            res = b - a
+        elif op == "ratio":
+            res = a / b if b else None
+        elif op == "percent_of":
+            res = a * b / 100.0
+        elif op == "share":
+            res = a / b * 100.0 if b else None
+        elif op == "pct_change":
+            res = (b - a) / a * 100.0 if a else None
+    return res if res is not None and math.isfinite(res) else None
 
 
 def arithmetic(prompt: str, slots: dict[str, str], *, op: str, source: dict[str, Any], fmt: dict[str, Any],
@@ -168,11 +191,16 @@ def arithmetic(prompt: str, slots: dict[str, str], *, op: str, source: dict[str,
         return None
     nums = numbers(text)
     if indices is not None:
-        if any(i >= len(nums) for i in indices):
+        if any(not isinstance(i, int) or isinstance(i, bool) or i < -len(nums) or i >= len(nums) for i in indices):
             return None
         nums = [nums[i] for i in indices]
     value = _compute(op, nums)
-    return None if value is None else format_number(value, fmt)
+    if value is None:
+        return None
+    try:
+        return format_number(value, fmt)
+    except ValueError:
+        return None
 
 
 # -------------------------------------------------------------- extraction
@@ -181,7 +209,7 @@ def extract(prompt: str, slots: dict[str, str], *, source: dict[str, Any], patte
     if text is None:
         return None
     m = re.search(pattern, text, re.DOTALL)
-    return m.group(1).strip() if m else None
+    return m.group(1).strip() if m and m.lastindex and m.group(1) is not None else None
 
 
 # -------------------------------------------------------------------- JSON
@@ -203,7 +231,8 @@ def get_path(value: Any, path: list[Any]) -> Any:
     for key in path:
         if isinstance(value, dict) and key in value:
             value = value[key]
-        elif isinstance(value, list) and isinstance(key, int) and -len(value) <= key < len(value):
+        elif isinstance(value, list) and isinstance(key, int) and not isinstance(key, bool) \
+                and -len(value) <= key < len(value):
             value = value[key]
         else:
             raise KeyError(key)
@@ -234,6 +263,8 @@ def json_op(prompt: str, slots: dict[str, str], *, source: dict[str, Any], op: s
             return dump_json({out: get_path(doc, p) for out, p in (fields or [])}, style)
         if op == "pluck":
             items = get_path(doc, path or [])
+            if not isinstance(items, list) or not all(isinstance(it, dict) and key in it for it in items):
+                return None
             return dump_json([it[key] for it in items], style)
         if op == "reformat":
             return dump_json(get_path(doc, path or []), style)
@@ -244,7 +275,7 @@ def json_op(prompt: str, slots: dict[str, str], *, source: dict[str, Any], op: s
 
 # ---------------------------------------------------------- classification
 def words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9][a-z0-9'\-]*", (text or "").lower()))
+    return set(re.findall(r"[^\W_](?:[^\W_]|['\-])*", (text or "").lower()))
 
 
 def classify(prompt: str, slots: dict[str, str], *, source: dict[str, Any], rules: list[list[str]],
@@ -281,7 +312,8 @@ def case(text: str, op: str) -> str:
         return " ".join(w[:1].upper() + w[1:].lower() for w in text.split(" "))
     if op == "capitalize":
         return text[:1].upper() + text[1:].lower()
-    parts = re.findall(r"[A-Za-z0-9]+", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text))
+    parts = re.findall(r"[A-Za-z0-9]+", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2",
+                                               re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text)))
     if op == "snake":
         return "_".join(p.lower() for p in parts)
     if op == "kebab":
@@ -318,18 +350,24 @@ def parse_date(text: str, fmt: str) -> tuple[int, int, int] | None:
     if not m:
         return None
     g = m.groupdict()
+    if "Y" not in g or "d" not in g:
+        return None
     if g.get("B"):
         name = g["B"].lower()
         month = next((i + 1 for i, mn in enumerate(MONTHS) if mn == name), None)
     elif g.get("b"):
         name = g["b"].lower()
         month = next((i + 1 for i, mn in enumerate(MONTHS) if mn[:3] == name), None)
-    else:
+    elif g.get("m"):
         month = int(g["m"])
+    else:
+        return None
     if month is None:
         return None
     year, day = int(g["Y"]), int(g["d"])
-    if not (1 <= month <= 12 and 1 <= day <= 31):
+    try:
+        date(year, month, day)
+    except ValueError:
         return None
     return year, month, day
 
@@ -390,8 +428,11 @@ def render_list(items: list[str], fmt: dict[str, Any]) -> str:
 
 def sort_list(prompt: str, slots: dict[str, str], *, source: dict[str, Any], in_format: dict[str, Any],
               out_format: dict[str, Any], dedupe: bool, order: str | None, key: str = "text") -> str | None:
-    items = parse_list(select(source, prompt, slots) or "", in_format)
-    if not items:
+    text = select(source, prompt, slots)
+    if text is None:
+        return None
+    items = parse_list(text, in_format)
+    if items is None or (not items and in_format.get("type") != "json"):
         return None
     if dedupe:
         seen: set[str] = set()

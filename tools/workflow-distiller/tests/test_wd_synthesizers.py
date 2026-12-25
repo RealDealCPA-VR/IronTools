@@ -271,3 +271,86 @@ def test_only_restricts_synthesizers():
     pairs = [(f"Upper-case: {x}", x.upper()) for x in ("ab", "cd", "ef")]
     _, site = site_plan(pairs, synthesizers=["constant"])
     assert not site.replaced
+
+
+def test_arithmetic_rounds_to_nearest_integer(tmp_path):
+    pairs = [(f"Round {x}% to nearest whole percent.", f"{round(x)}%") for x in (12.6, 10.2, 5.8, 99.4)]
+    plan, site = site_plan(pairs)
+    assert site.replaced and site.best["kind"] == "arithmetic"
+    assert site.best["spec"]["fmt"]["decimals"] == 0
+    assert_parity(plan, pairs, tmp_path, unseen=[("Round 7.5% to nearest whole percent.", "8%")])
+
+
+def test_json_bool_int_and_duplicate_value_disambiguation(tmp_path):
+    docs = [
+        {"active": True, "id": 1, "billing": "NY", "shipping": "NY"},
+        {"active": False, "id": 2, "billing": "LA", "shipping": "SF"},
+        {"active": True, "id": 3, "billing": "CHI", "shipping": "BOS"},
+    ]
+    pairs = [("Extract id and city:\n" + json.dumps(d), json.dumps({"id": d["id"], "city": d["shipping"]}))
+             for d in docs]
+    plan, site = site_plan(pairs)
+    assert site.replaced and site.best["spec"]["op"] == "project"
+    assert site.best["spec"]["fields"] == [["id", ["id"]], ["city", ["shipping"]]]
+    assert_parity(plan, pairs, tmp_path, unseen=[
+        ("Extract id and city:\n" + json.dumps({"active": False, "id": 9, "billing": "A", "shipping": "B"}),
+         '{"id": 9, "city": "B"}')])
+
+
+def test_json_pluck_with_empty_first_list_and_get_many_colliding_fields():
+    pluck_pairs = [
+        ("Pluck skus from this record:\n" + json.dumps({"items": []}), "[]"),
+        ("Pluck skus from this record:\n" + json.dumps({"items": [{"sku": "A"}, {"sku": "B"}]}), '["A", "B"]'),
+        ("Pluck skus from this record:\n" + json.dumps({"items": [{"sku": "C"}]}), '["C"]'),
+    ]
+    _, psite = site_plan(pluck_pairs)
+    assert psite.replaced and psite.best["spec"]["op"] == "pluck"
+
+    get_pairs = [
+        ("Get target field:\n" + json.dumps({"a": "z", "b": "z", "c": "z", "d": "z", "e": "z", "target": "z"}), "z"),
+        ("Get target field:\n" + json.dumps({"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "target": "hello"}), "hello"),
+        ("Get target field:\n" + json.dumps({"a": "1", "b": "2", "c": "3", "d": "4", "e": "5", "target": "world"}), "world"),
+    ]
+    _, gsite = site_plan(get_pairs)
+    assert gsite.replaced and gsite.best["kind"] == "json" and gsite.best["spec"]["path"] == ["target"]
+
+    ascii_docs = [{"city": "Café"}, {"city": "München"}, {"city": "Zürich"}]
+    ascii_pairs = [("Re-encode JSON as ASCII:\n" + json.dumps(d, ensure_ascii=False),
+                    json.dumps(d, ensure_ascii=True)) for d in ascii_docs]
+    _, asite = site_plan(ascii_pairs)
+    assert asite.replaced and asite.best["spec"]["style"].get("ensure_ascii") is True
+
+
+def test_sort_single_item_dedupe_and_newline_with_commas(tmp_path):
+    pairs = [
+        ("Sort and dedupe tags: b, a, b", "a, b"),
+        ("Sort and dedupe tags: x, x", "x"),
+        ("Sort and dedupe tags: d, c, a", "a, c, d"),
+    ]
+    plan, site = site_plan(pairs)
+    assert site.replaced and site.best["kind"] == "sort"
+    assert_parity(plan, pairs, tmp_path, unseen=[("Sort and dedupe tags: z, z", "z")])
+
+    nl_pairs = [
+        ("Sort lines:\nHotel, 2 nights\nFlight\nDinner, client", "Dinner, client\nFlight\nHotel, 2 nights"),
+        ("Sort lines:\nTaxi\nCoffee, morning\nBus", "Bus\nCoffee, morning\nTaxi"),
+        ("Sort lines:\nZebra\nApple, pie", "Apple, pie\nZebra"),
+    ]
+    _, nlsite = site_plan(nl_pairs)
+    assert nlsite.replaced and nlsite.best["kind"] == "sort"
+
+
+def test_fill_short_slots_and_unicode_classify():
+    fill_pairs = [(f"Format grade {g} for student {s}.", f"{s}: Grade {g}")
+                  for g, s in [("A", "Ann"), ("B", "Bob"), ("C", "Cy")]]
+    _, fsite = site_plan(fill_pairs)
+    assert fsite.replaced and fsite.best["kind"] == "fill"
+
+    assert learn_decision_list([], []) == ([], "")
+    fr_tickets = [
+        ("Je veux un remboursement svp", "billing"), ("Demande de remboursement urgent", "billing"),
+        ("Remboursement facture double", "billing"), ("Problème de connexion réseau", "tech"),
+        ("Gros problème avec le serveur", "tech"), ("Problème technique ce matin", "tech"),
+    ]
+    _, csite = site_plan([(f"Classer le ticket:\n{t}", lab) for t, lab in fr_tickets])
+    assert csite.replaced and csite.best["kind"] == "classify"

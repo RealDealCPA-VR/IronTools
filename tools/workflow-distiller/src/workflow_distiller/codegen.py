@@ -8,6 +8,7 @@ from the distilled functions and falls back to the real LLM for everything else.
 from __future__ import annotations
 
 import keyword
+import math
 import pprint
 import re
 from pathlib import Path
@@ -15,6 +16,19 @@ from pathlib import Path
 from . import __version__
 from . import runtime as rt
 from .planner import Plan, SitePlan
+
+_KIND_META: dict[str, tuple[str, frozenset[str]]] = {
+    "constant": ("constant", frozenset({"value"})),
+    "lookup": ("lookup", frozenset({"source", "table"})),
+    "arithmetic": ("arithmetic", frozenset({"op", "source", "fmt", "indices"})),
+    "extract": ("extract", frozenset({"source", "pattern"})),
+    "json": ("json_op", frozenset({"source", "op", "style", "path", "fields", "key"})),
+    "classify": ("classify", frozenset({"source", "rules", "default"})),
+    "fill": ("fill", frozenset({"parts"})),
+    "transform": ("transform", frozenset({"source", "op"})),
+    "date": ("date_format", frozenset({"source", "in_format", "out_format"})),
+    "sort": ("sort_list", frozenset({"source", "in_format", "out_format", "dedupe", "order", "key"})),
+}
 
 
 def runtime_source() -> str:
@@ -25,7 +39,7 @@ def runtime_source() -> str:
 
 
 def py_ident(name: str, used: set[str]) -> str:
-    base = re.sub(r"\W+", "_", name).strip("_").lower() or "site"
+    base = re.sub(r"[^A-Za-z0-9_]+", "_", name).strip("_").lower() or "site"
     if base[0].isdigit() or keyword.iskeyword(base):
         base = "s_" + base
     ident = f"site_{base}"
@@ -37,30 +51,61 @@ def py_ident(name: str, used: set[str]) -> str:
     return ident
 
 
+def _check_lit(value: object) -> None:
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"non-finite float literal in candidate spec: {value!r}")
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _check_lit(item)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            _check_lit(k)
+            _check_lit(v)
+    elif value is not None and not isinstance(value, (bool, int, str)):
+        raise ValueError(f"unsupported literal type in candidate spec: {type(value).__name__}")
+
+
 def _lit(value: object, indent: int) -> str:
+    _check_lit(value)
     text = pprint.pformat(value, width=100 - indent, sort_dicts=False)
     pad = " " * indent
     return text.replace("\n", "\n" + pad)
 
 
 def _doc(text: str) -> str:
-    return text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    s = str(text).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    if s.endswith('"'):
+        s = s[:-1] + '\\"'
+    return s
+
+
+def _doc_inline(text: str) -> str:
+    return _doc(re.sub(r"[\r\n]+", " ", str(text)))
+
+
+def _comment(text: str) -> str:
+    return re.sub(r"[\r\n]+", " ", str(text))
 
 
 def render_site(site: SitePlan, ident: str) -> str:
     spec = dict(site.spec or {})
-    kind = spec.pop("kind")
-    fn = {"constant": "constant", "lookup": "lookup", "arithmetic": "arithmetic", "extract": "extract",
-          "json": "json_op", "classify": "classify", "fill": "fill", "transform": "transform",
-          "date": "date_format", "sort": "sort_list"}[kind]
+    kind = spec.pop("kind", None)
+    if not isinstance(kind, str) or kind not in _KIND_META:
+        raise ValueError(f"unknown candidate kind for site {site.id!r}: {kind!r}")
+    fn, allowed = _KIND_META[kind]
+    bad_keys = [k for k in spec if not isinstance(k, str) or k not in allowed]
+    if bad_keys:
+        raise ValueError(f"invalid parameter(s) for {kind!r} in site {site.id!r}: {', '.join(map(str, bad_keys))}")
     best = site.best or {}
     lines = [
         f"def {ident}(prompt: str, slots: dict | None = None) -> str | None:",
         f'    """{_doc(best.get("description", kind))}',
         "",
-        f"    Call-site {site.id} ({site.model}); verified on {site.n_examples} example(s), "
+        f"    Call-site {_doc_inline(site.id)} ({_doc_inline(site.model)}); verified on {site.n_examples} example(s), "
         f"accuracy {best.get('accuracy', 0) * 100:.0f}%, confidence {best.get('confidence', 0):.2f}.",
         '    """',
+        "    prompt = prompt_text(prompt)",
         "    if slots is None:",
         f"        slots = match_slots(PATTERNS[{site.id!r}], prompt)",
         "        if slots is None:",
@@ -153,7 +198,15 @@ class DistilledLLM:
 if __name__ == "__main__":  # tiny CLI: read a prompt on stdin, print the distilled answer
     import sys as _sys
 
-    _r = route(_sys.stdin.read())
+    for _stream in (_sys.stdout, _sys.stderr):
+        try:
+            _stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    _text = _sys.stdin.read()
+    _r = route(_text)
+    if _r.response is None and _text.endswith(("\\r", "\\n")):
+        _r = route(_text.rstrip("\\r\\n"))
     if _r.response is None:
         print("<llm>", file=_sys.stderr)
         _sys.exit(3)
@@ -167,13 +220,13 @@ def render_module(plan: Plan, module: str = "distilled_workflow") -> str:
     summary = (f"{len(replaced)} of {len(plan.sites)} call-site(s) replaced with deterministic code; "
                f"{total.saved.calls} of {total.before.calls} observed LLM calls "
                f"(${total.saved.cost_usd:.4f} of ${total.before.cost_usd:.4f}) would have been avoided.")
-    out = [HEADER.format(version=__version__, summary=summary, module=module)]
+    out = [HEADER.format(version=_doc_inline(__version__), summary=_doc(summary), module=_doc_inline(module))]
     out.append("# ------------------------------------------------------- runtime (verbatim)\n")
     out.append(runtime_source())
     out.append("\n# ------------------------------------------------------ call-site patterns\n")
     out.append("PATTERNS = {\n")
     for s in plan.sites:
-        out.append(f"    {s.id!r}: {s.template.regex!r},  # {s.name}\n")
+        out.append(f"    {s.id!r}: {s.template.regex!r},  # {_comment(s.name)}\n")
     out.append("}\n\n")
     out.append("# --------------------------------------------------- distilled functions\n\n")
     used: set[str] = set()

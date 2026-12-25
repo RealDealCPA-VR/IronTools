@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from workflow_distiller.templates import cluster, induce, json_spans, tokenize
 from workflow_distiller.trace import LLMExample
 
@@ -87,3 +89,11 @@ def test_cluster_single_run_falls_back_to_similarity():
 def test_cluster_assigns_slots_to_examples():
     sites = cluster([ex("r1", "Upper-case this: abc"), ex("r2", "Upper-case this: xyz")])
     assert [e.slots for e in sites[0].examples] == [{"case": "abc"}, {"case": "xyz"}]
+
+
+def test_induce_empty_raises_and_display_small_width():
+    with pytest.raises(ValueError):
+        induce([])
+    t = induce(["Hello world"])
+    assert t.display(width=2) == "He"
+    assert t.display(width=5) == "He..."

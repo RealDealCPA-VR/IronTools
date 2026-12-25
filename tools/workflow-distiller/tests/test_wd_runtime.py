@@ -111,3 +111,57 @@ def test_apply_abstains_on_bad_spec_or_input():
     assert rt.apply({"kind": "arithmetic", "op": "sum"}, "p", {}) is None  # missing params
     assert rt.apply({"kind": "constant", "value": "ok"}, "anything", {}) == "ok"
     assert rt.apply({"kind": "lookup", "source": {"kind": "prompt"}, "table": {"a": "b"}}, "zzz", {}) is None
+
+
+def test_prompt_text_handles_none_and_null_content():
+    assert rt.prompt_text(None) == ""
+    assert rt.prompt_text([{"role": "assistant", "content": None}]) == "assistant: "
+    assert rt.prompt_text([{"role": "user", "content": [{"type": "text", "text": None}, "ok"]}]) == "user: ok"
+
+
+def test_numbers_grouped_with_trailing_comma():
+    assert rt.numbers("Items: 1,234, 5,678.") == [1234.0, 5678.0]
+    assert rt.numbers("1,000,000,") == [1000000.0]
+    assert rt.numbers("-1,234, -5,678") == [-1234.0, -5678.0]
+
+
+def test_format_number_precision_zero_and_nonfinite():
+    assert rt.format_number(1e-7, {"decimals": None}) == "0.0000001"
+    assert rt.format_number(0.12345678, {"decimals": None}) == "0.12345678"
+    assert rt.format_number(-1e-12, {"decimals": None}) == "0"
+    assert rt.format_number(-0.001, {"decimals": 2}) == "0.00"
+    with pytest.raises(ValueError):
+        rt.format_number(float("inf"), {"decimals": 2})
+    with pytest.raises(ValueError):
+        rt.format_number(1.5, {"decimals": -1})
+    big = "1" + "0" * 200
+    assert rt.arithmetic(f"{big} and {big}", {}, op="product", source={"kind": "prompt"}, fmt={"decimals": 2}) is None
+    assert rt.arithmetic("10 and 20", {}, op="sum", source={"kind": "prompt"}, fmt={"decimals": 2},
+                         indices=[-5]) is None
+
+
+def test_parse_date_rejects_invalid_calendar_dates():
+    assert rt.parse_date("2026-02-31", "%Y-%m-%d") is None
+    assert rt.parse_date("2026-04-31", "%Y-%m-%d") is None
+    assert rt.parse_date("2025-02-29", "%Y-%m-%d") is None
+    assert rt.parse_date("2024-02-29", "%Y-%m-%d") == (2024, 2, 29)
+
+
+def test_json_op_rejects_non_list_pluck_and_bool_index():
+    assert rt.json_op('{"x": {}}', {}, source={"kind": "prompt"}, op="pluck", style={}, path=["x"], key="a") is None
+    assert rt.json_op('{"x": "abc"}', {}, source={"kind": "prompt"}, op="pluck", style={}, path=["x"], key="a") is None
+    with pytest.raises(KeyError):
+        rt.get_path(["zero", "one"], [True])
+
+
+def test_select_slots_requires_all_named_slots_and_bad_regex_abstains():
+    assert rt.select({"kind": "slots", "names": ["a", "b"]}, "", {"a": "1"}) is None
+    assert rt.match_slots("[unclosed", "abc") is None
+    assert rt.extract("abc", {}, source={"kind": "prompt"}, pattern="abc") is None  # no capture group
+
+
+def test_unicode_words_acronyms_and_empty_json_sort():
+    assert {"café", "remboursement"} <= rt.words("Demande de remboursement au café!")
+    assert rt.case("HTTPServer", "snake") == "http_server"
+    assert rt.sort_list("[]", {}, source={"kind": "prompt"}, in_format={"type": "json"},
+                        out_format={"type": "json"}, dedupe=False, order="asc") == "[]"

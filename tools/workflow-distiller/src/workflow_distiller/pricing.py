@@ -7,6 +7,7 @@ prices. Unknown models fall back to ``default``.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -16,11 +17,23 @@ DEFAULT_PRICES: dict[str, dict[str, float]] = {"default": {"input": 3.0, "output
 DISTILLED_LATENCY_MS = 0.05
 
 
+def _price_val(value: Any, model: str, field_name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"price {field_name!r} for {model!r} must be a non-negative number")
+    try:
+        num = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"price {field_name!r} for {model!r} must be a non-negative number") from exc
+    if not math.isfinite(num) or num < 0:
+        raise ValueError(f"price {field_name!r} for {model!r} must be a finite non-negative number")
+    return num
+
+
 def load_prices(path: str | Path | None) -> dict[str, dict[str, float]]:
     prices = {k: dict(v) for k, v in DEFAULT_PRICES.items()}
     if path is None:
         return prices
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict):
         raise ValueError("price table must be a JSON object of {model: {input, output}}")
     for model, row in data.items():
@@ -28,7 +41,8 @@ def load_prices(path: str | Path | None) -> dict[str, dict[str, float]]:
             continue  # comments
         if not isinstance(row, dict) or not {"input", "output"} <= set(row):
             raise ValueError(f"price row for {model!r} needs 'input' and 'output' (USD per 1M tokens)")
-        prices[model] = {"input": float(row["input"]), "output": float(row["output"])}
+        prices[model] = {"input": _price_val(row["input"], model, "input"),
+                         "output": _price_val(row["output"], model, "output")}
     return prices
 
 

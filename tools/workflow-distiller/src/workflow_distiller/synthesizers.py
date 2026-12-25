@@ -174,12 +174,45 @@ JSON_STYLES: list[dict[str, Any]] = [
 
 def detect_style(value: Any, text: str) -> dict[str, Any] | None:
     text = text.strip()
-    for base in JSON_STYLES:
-        for sort_keys in (False, True):
-            style = dict(base, sort_keys=sort_keys)
-            if rt.dump_json(value, style) == text:
-                return style
+    for ensure_ascii in (False, True):
+        for base in JSON_STYLES:
+            for sort_keys in (False, True):
+                style = dict(base, sort_keys=sort_keys)
+                if ensure_ascii:
+                    style["ensure_ascii"] = True
+                if rt.dump_json(value, style) == text:
+                    return style
     return None
+
+
+def _detect_common_style(values: list[Any], texts: list[str]) -> dict[str, Any]:
+    stripped = [t.strip() for t in texts]
+    for ensure_ascii in (False, True):
+        for base in JSON_STYLES:
+            for sort_keys in (False, True):
+                style = dict(base, sort_keys=sort_keys)
+                if ensure_ascii:
+                    style["ensure_ascii"] = True
+                if all(rt.dump_json(v, style) == t for v, t in zip(values, stripped)):
+                    return style
+    return detect_style(values[0], stripped[0]) or {} if values else {}
+
+
+def _json_eq(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_json_eq(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_json_eq(a[k], b[k]) for k in a)
+    return a == b
+
+
+def _safe_get_eq(doc: Any, path: tuple[Any, ...], target: Any) -> bool:
+    try:
+        return _json_eq(rt.get_path(doc, list(path)), target)
+    except (KeyError, TypeError, IndexError):
+        return False
 
 
 def leaf_paths(value: Any, path: tuple[Any, ...] = (), depth: int = 0) -> Iterable[tuple[tuple[Any, ...], Any]]:
@@ -294,37 +327,43 @@ def synth_arithmetic(site: SiteData) -> list[Candidate]:
     if parsed is None:
         return []
     fmt, _ = parsed
+    fmts = [fmt]
+    if fmt["decimals"] is None and all("." not in r for r in site.responses):
+        fmts.append(dict(fmt, decimals=0))  # rounded-to-integer outputs (e.g. 12.6% -> 13%)
     best = Best(site)
-    for src in selectors(site):
-        texts = site.texts(src)
-        if texts is None:
-            continue
-        nums = [rt.numbers(t) for t in texts]
-        if not all(nums):
-            continue
-        for op in ONE_ARG + TWO_ARG:
-            spec = {"kind": "arithmetic", "op": op, "source": src, "fmt": fmt}
-            best.offer(Candidate("arithmetic", spec, f"{op} of numbers in {describe_source(src)}",
-                                 complexity=1.0 + (0.5 if op in TWO_ARG else 0) + (0.3 if src["kind"] == "prompt" else 0)))
-        if best.full:
-            break
-        k = min(len(x) for x in nums)
-        if 2 <= k <= 8:  # explicit operand positions
-            for op in TWO_ARG + ["sum", "product", "value"]:
-                if op == "value":
-                    pairs = [(i,) for i in range(k)]
-                elif op in ("sum", "product"):
-                    pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
-                else:
-                    pairs = [(i, j) for i in range(k) for j in range(k) if i != j]
-                for idx in pairs:
-                    spec = {"kind": "arithmetic", "op": op, "source": src, "fmt": fmt, "indices": list(idx)}
-                    if best.offer(Candidate("arithmetic", spec,
-                                            f"{op} of numbers #{', #'.join(str(i) for i in idx)} in {describe_source(src)}",
-                                            complexity=2.5)):
-                        break
+    for cur_fmt in fmts:
+        for src in selectors(site):
+            texts = site.texts(src)
+            if texts is None:
+                continue
+            nums = [rt.numbers(t) for t in texts]
+            if not all(nums):
+                continue
+            for op in ONE_ARG + TWO_ARG:
+                spec = {"kind": "arithmetic", "op": op, "source": src, "fmt": cur_fmt}
+                best.offer(Candidate("arithmetic", spec, f"{op} of numbers in {describe_source(src)}",
+                                     complexity=1.0 + (0.5 if op in TWO_ARG else 0) + (0.3 if src["kind"] == "prompt" else 0)))
             if best.full:
                 break
+            k = min(len(x) for x in nums)
+            if 2 <= k <= 8:  # explicit operand positions
+                for op in TWO_ARG + ["sum", "product", "value"]:
+                    if op == "value":
+                        pairs = [(i,) for i in range(k)]
+                    elif op in ("sum", "product"):
+                        pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
+                    else:
+                        pairs = [(i, j) for i in range(k) for j in range(k) if i != j]
+                    for idx in pairs:
+                        spec = {"kind": "arithmetic", "op": op, "source": src, "fmt": cur_fmt, "indices": list(idx)}
+                        if best.offer(Candidate("arithmetic", spec,
+                                                f"{op} of numbers #{', #'.join(str(i) for i in idx)} in {describe_source(src)}",
+                                                complexity=2.5)):
+                            break
+                if best.full:
+                    break
+        if best.full:
+            break
     return best.result()
 
 
@@ -376,7 +415,7 @@ def synth_extract(site: SiteData) -> list[Candidate]:
 
 
 def synth_json(site: SiteData) -> list[Candidate]:
-    out: list[Candidate] = []
+    best = Best(site)
     for src in selectors(site):
         texts = site.texts(src)
         if texts is None:
@@ -392,51 +431,52 @@ def synth_json(site: SiteData) -> list[Candidate]:
                 parsed.append(None)
         specs: list[tuple[dict[str, Any], str, float]] = []
         if all(isinstance(p, dict) for p in parsed):
-            styles = [detect_style(p, r) for p, r in zip(parsed, site.responses)]
-            style = styles[0] if styles[0] is not None and all(s == styles[0] for s in styles) else {}
-            if all(p == d for p, d in zip(parsed, docs)):
-                exact = next((dict(b, sort_keys=sk) for b in JSON_STYLES for sk in (False, True)
-                              if all(rt.dump_json(d, dict(b, sort_keys=sk)) == r
-                                     for d, r in zip(docs, site.responses))), style)
+            style = _detect_common_style(parsed, site.responses)
+            if all(_json_eq(p, d) for p, d in zip(parsed, docs)):
+                exact = _detect_common_style(docs, site.responses)
                 specs.append(({"kind": "json", "op": "reformat", "source": src, "style": exact, "path": []},
                               "re-serialise the JSON" + (" with sorted keys" if exact.get("sort_keys") else ""), 1.0))
             fields = []
             for key, val in parsed[0].items():
-                path = next((list(pth) for pth, v in leaf_paths(docs[0]) if v == val and pth), None)
-                if path is None:
+                candidates_pth = [pth for pth, v in leaf_paths(docs[0]) if pth and _json_eq(v, val)]
+                chosen = next((pth for pth in candidates_pth
+                               if all(key in p and _safe_get_eq(d, pth, p[key]) for d, p in zip(docs, parsed))),
+                              candidates_pth[0] if candidates_pth else None)
+                if chosen is None:
                     fields = []
                     break
-                fields.append([key, path])
+                fields.append([key, list(chosen)])
             if fields:
                 specs.append(({"kind": "json", "op": "project", "source": src, "style": style, "fields": fields},
                               "project fields " + ", ".join(f"{k}<-{'.'.join(map(str, p))}" for k, p in fields), 1.2))
         elif all(isinstance(p, list) for p in parsed):
-            styles = [detect_style(p, r) for p, r in zip(parsed, site.responses)]
-            style = styles[0] if styles[0] is not None and all(s == styles[0] for s in styles) else {}
-            for pth, v in leaf_paths(docs[0]):
+            style = _detect_common_style(parsed, site.responses)
+            wi = next((i for i, p in enumerate(parsed) if p), 0)
+            for pth, v in leaf_paths(docs[wi]):
                 if isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
                     for key in v[0]:
-                        if [x.get(key) for x in v] == parsed[0]:
+                        if all(key in x for x in v) and _json_eq([x[key] for x in v], parsed[wi]):
                             specs.append(({"kind": "json", "op": "pluck", "source": src, "style": style,
                                            "path": list(pth), "key": key}, f"pluck {key!r} from each item", 1.3))
-                if v == parsed[0] and isinstance(v, list):
+                if isinstance(v, list) and _json_eq(v, parsed[wi]):
                     specs.append(({"kind": "json", "op": "get", "source": src, "style": style, "path": list(pth)},
                                   f"get {'.'.join(map(str, pth)) or 'root'}", 1.1))
         else:
             r0 = site.responses[0]
             for pth, v in leaf_paths(docs[0]):
-                if pth and not isinstance(v, (dict, list)) and rt.scalar_text(v).strip() == r0:
+                if pth and not isinstance(v, (dict, list)) and rt.normalize(rt.scalar_text(v), site.mode) == r0:
                     specs.append(({"kind": "json", "op": "get", "source": src, "style": {}, "path": list(pth)},
                                   f"get field {'.'.join(map(str, pth))}", 1.0))
         for spec, desc, cx in specs:
-            cand = Candidate("json", spec, desc, complexity=cx)
-            out.append(cand)
-        if out:
+            best.offer(Candidate("json", spec, desc, complexity=cx))
+        if best.full:
             break
-    return out[:4]
+    return best.result(4)
 
 
 def learn_decision_list(texts: list[str], labels: list[str]) -> tuple[list[list[str]], str]:
+    if not labels:
+        return [], ""
     sets = [rt.words(t) for t in texts]
     remaining = list(range(len(texts)))
     rules: list[list[str]] = []
@@ -505,51 +545,57 @@ def synth_fill(site: SiteData) -> list[Candidate]:
         return []
     best = Best(site)
     seen: set[str] = set()
-    for idx in range(min(3, site.n)):
-        prompt, slots, _ = site.examples[idx]
-        resp = site.responses[idx]
-        occ: list[tuple[int, int, str, str]] = []
-        for name in site.slot_names:
-            val = (slots.get(name) or "").strip()
-            if len(val) < 2:
+    order = sorted(range(site.n),
+                   key=lambda i: (-sum(1 for n in site.slot_names if len((site.examples[i][1].get(n) or "").strip()) >= 2), i))
+    sample_idxs = order[: min(3, site.n)]
+    for min_len in (2, 1):
+        for idx in sample_idxs:
+            prompt, slots, _ = site.examples[idx]
+            resp = site.responses[idx]
+            occ: list[tuple[int, int, str, str]] = []
+            for name in site.slot_names:
+                val = (slots.get(name) or "").strip()
+                if len(val) < min_len:
+                    continue
+                for op in ("identity", "upper", "lower", "title"):
+                    piece = rt.case(val, op)
+                    start = resp.find(piece)
+                    while start >= 0:
+                        occ.append((start, start + len(piece), name, op))
+                        start = resp.find(piece, start + 1)
+            if not occ:
                 continue
-            for op in ("identity", "upper", "lower", "title"):
-                piece = rt.case(val, op)
-                start = resp.find(piece)
-                while start >= 0:
-                    occ.append((start, start + len(piece), name, op))
-                    start = resp.find(piece, start + 1)
-        if not occ:
-            continue
-        occ.sort(key=lambda t: (-(t[1] - t[0]), ["identity", "upper", "lower", "title"].index(t[3]), t[0]))
-        taken = [False] * len(resp)
-        chosen = []
-        for s, e, name, op in occ:
-            if any(taken[s:e]):
+            occ.sort(key=lambda t: (-(t[1] - t[0]), ["identity", "upper", "lower", "title"].index(t[3]), t[0]))
+            taken = [False] * len(resp)
+            chosen = []
+            for s, e, name, op in occ:
+                if any(taken[s:e]):
+                    continue
+                for i in range(s, e):
+                    taken[i] = True
+                chosen.append((s, e, name, op))
+            chosen.sort()
+            parts: list[dict[str, Any]] = []
+            pos = 0
+            for s, e, name, op in chosen:
+                if s > pos:
+                    parts.append({"lit": resp[pos:s]})
+                parts.append({"slot": name, "op": op} if op != "identity" else {"slot": name})
+                pos = e
+            if pos < len(resp):
+                parts.append({"lit": resp[pos:]})
+            if all("lit" not in p for p in parts) and len(parts) == 1:
+                continue  # identity of a slot: the transform synthesizer covers it
+            spec = {"kind": "fill", "parts": parts}
+            key = json.dumps(spec, sort_keys=True)
+            if key in seen:
                 continue
-            for i in range(s, e):
-                taken[i] = True
-            chosen.append((s, e, name, op))
-        chosen.sort()
-        parts: list[dict[str, Any]] = []
-        pos = 0
-        for s, e, name, op in chosen:
-            if s > pos:
-                parts.append({"lit": resp[pos:s]})
-            parts.append({"slot": name, "op": op} if op != "identity" else {"slot": name})
-            pos = e
-        if pos < len(resp):
-            parts.append({"lit": resp[pos:]})
-        if all("lit" not in p for p in parts) and len(parts) == 1:
-            continue  # identity of a slot: the transform synthesizer covers it
-        spec = {"kind": "fill", "parts": parts}
-        key = json.dumps(spec, sort_keys=True)
-        if key in seen:
-            continue
-        seen.add(key)
-        disp = "".join(p["lit"] if "lit" in p else "{" + p["slot"] + ("|" + p["op"] if "op" in p else "") + "}"
-                       for p in parts)
-        if best.offer(Candidate("fill", spec, f"template {disp!r}", complexity=1.2, prior=0.9)):
+            seen.add(key)
+            disp = "".join(p["lit"] if "lit" in p else "{" + p["slot"] + ("|" + p["op"] if "op" in p else "") + "}"
+                           for p in parts)
+            if best.offer(Candidate("fill", spec, f"template {disp!r}", complexity=1.2, prior=0.9)):
+                return best.result(1)
+        if best.full:
             break
     return best.result(1)
 
@@ -567,7 +613,7 @@ def synth_transform(site: SiteData) -> list[Candidate]:
         for op in CASE_OPS:
             spec = {"kind": "transform", "source": src, "op": op}
             if best.offer(Candidate("transform", spec, f"{op} of {describe_source(src)}",
-                                    complexity=0.8 + (0.3 if src["kind"] == "prompt" else 0))):
+                                    complexity=0.8 + (0.3 if src["kind"] not in ("slot", "slots") else 0))):
                 break
         for in_fmt in rt.DATE_FORMATS:
             if not all(rt.parse_date(t, in_fmt) for t in texts):
@@ -584,7 +630,7 @@ def synth_transform(site: SiteData) -> list[Candidate]:
     return best.result(2)
 
 
-LIST_SEPS = [", ", ",", "\n", "; ", ";", " | ", " "]
+LIST_SEPS = ["\n", ", ", ",", "; ", ";", " | ", " "]
 
 
 def _list_format(text: str) -> dict[str, Any] | None:
@@ -604,24 +650,41 @@ def _list_format(text: str) -> dict[str, Any] | None:
     return None
 
 
+def _unify_list_formats(fmts: list[dict[str, Any] | None], texts: list[str], *, for_output: bool) -> dict[str, Any] | None:
+    non_null = [f for f in fmts if f is not None]
+    if not non_null:
+        return None
+    types = {f["type"] for f in non_null}
+    if types == {"json"}:
+        if any(f is None for f in fmts):
+            return None
+        parsed = [json.loads(t.strip()) for t in texts]
+        style = _detect_common_style(parsed, texts) if for_output else non_null[0].get("style", {})
+        return {"type": "json", "style": style, "numbers": any(f.get("numbers") for f in non_null)}
+    if types == {"split"}:
+        seps = {f["sep"] for f in non_null}
+        if len(seps) == 1:
+            sep = seps.pop()
+            return {"type": "join" if for_output else "split", "sep": sep}
+        if not for_output:
+            return {"type": "split", "sep": ","}
+    return None
+
+
 def synth_sort(site: SiteData) -> list[Candidate]:
     out_fmts = [_list_format(r) for r in site.responses]
-    if any(f is None for f in out_fmts) or any(f != out_fmts[0] for f in out_fmts):
+    out_fmt = _unify_list_formats(out_fmts, site.responses, for_output=True)
+    if out_fmt is None:
         return []
-    out_fmt = dict(out_fmts[0])  # type: ignore[arg-type]
-    if out_fmt["type"] == "split":
-        out_fmt = {"type": "join", "sep": out_fmt["sep"]}
     best = Best(site)
     for src in selectors(site):
         texts = site.texts(src)
         if texts is None:
             continue
         in_fmts = [_list_format(t) for t in texts]
-        if any(f is None for f in in_fmts):
+        in_fmt = _unify_list_formats(in_fmts, texts, for_output=False)
+        if in_fmt is None:
             continue
-        in_fmt = in_fmts[0]
-        if in_fmt["type"] == "split" and any(f.get("sep") != in_fmt.get("sep") for f in in_fmts):  # type: ignore[union-attr]
-            in_fmt = {"type": "split", "sep": ","}
         for dedupe in (False, True):
             for order in (None, "asc", "desc", "reverse"):
                 if not dedupe and order is None:

@@ -128,16 +128,16 @@ def tokens(text: str) -> int:
 
 
 class TraceWriter:
-    def __init__(self, run_id: str, goal: str, start: datetime) -> None:
+    def __init__(self, run_id: str, goal: str, start: datetime, inputs: dict | None = None) -> None:
         self.run_id = run_id
         self.events: list[dict] = []
         self.t = start
         self.n_span = 0
-        self.emit("run_start", {"goal": goal, "agent": "examples/make_traces.py"})
+        self.emit("run_start", {"goal": goal, "agent": "examples/make_traces.py", "inputs": inputs or {}})
 
     def emit(self, type_: str, data: dict, span: str | None = None, parent: str | None = None) -> None:
-        self.events.append({"v": 1, "run_id": self.run_id, "seq": len(self.events) + 1,
-                            "ts": self.t.isoformat().replace("+00:00", "Z"), "type": type_,
+        self.events.append({"v": 1, "run_id": self.run_id, "seq": len(self.events),
+                            "ts": round(self.t.timestamp(), 6), "type": type_,
                             "span_id": span, "parent_id": parent, "data": data})
 
     def llm(self, prompt: str, response: str, model: str = SMALL) -> str:
@@ -180,7 +180,7 @@ def iso_date(text: str) -> str:
 
 def support_run(i: int, t: dict) -> TraceWriter:
     w = TraceWriter(f"support-{t['id'].lower()}", f"Resolve support ticket {t['id']}",
-                    BASE_TS + timedelta(hours=i))
+                    BASE_TS + timedelta(hours=i), inputs={"ticket_id": t["id"], "customer": t["customer"]})
     msg = t["msg"]
     order_id = w.llm(f"Extract the order ID from this customer message. Reply with the ID only.\n\nMessage: {msg}",
                      t["order"])
@@ -214,7 +214,8 @@ def support_run(i: int, t: dict) -> TraceWriter:
 
 
 def expense_run(i: int, e: dict) -> TraceWriter:
-    w = TraceWriter(f"expenses-{i + 1:02d}", f"File expense report for {e['who']}", BASE_TS + timedelta(days=1, hours=i))
+    w = TraceWriter(f"expenses-{i + 1:02d}", f"File expense report for {e['who']}", BASE_TS + timedelta(days=1, hours=i),
+                    inputs={"employee": e["who"]})
     lines = [{"description": d, "amount": a} for d, a in e["items"]]
     report = {"employee": e["who"], "currency": "EUR", "lines": lines}
     w.tool("expenses.load", {"employee": e["who"]}, report)

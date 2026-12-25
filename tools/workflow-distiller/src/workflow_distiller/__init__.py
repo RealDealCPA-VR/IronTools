@@ -13,8 +13,13 @@ from .verify import VerifyReport, verify, verify_module, verify_plan  # noqa: E4
 
 def distill(paths, out_dir, settings=None, prices_path=None, module_name="distilled_workflow"):
     """Analyse traces and write ``<module_name>.py``, ``report.md`` and ``plan.json`` to ``out_dir``."""
+    import keyword
+    import re
     from pathlib import Path
 
+    if not isinstance(module_name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", module_name) \
+            or keyword.iskeyword(module_name):
+        raise ValueError(f"invalid Python module name: {module_name!r}")
     plan = analyze(paths, settings, prices_path)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
