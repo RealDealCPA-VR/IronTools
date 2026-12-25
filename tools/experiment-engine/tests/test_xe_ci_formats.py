@@ -282,3 +282,76 @@ def test_cli_run_gate_report_formats_and_cp1252(invoice_results_path: Path, tmp_
         render({}, "bogus")
     with pytest.raises(ValueError):
         render_compare({}, "bogus")
+
+
+def test_gate_sarif_junit_policy_accuracy_and_invalid_json_results(
+    invoice_results_path: Path, tmp_path: Path
+) -> None:
+    from experiment_engine import load_results, render_gate
+
+    assert callable(render_gate)
+
+    # Passing gate (exit 0) must emit 0 SARIF errors and 0 JUnit failures even when another candidate was gated out
+    p_sarif_ok = _cli("gate", str(invoice_results_path), "--candidate", "split", "--format", "sarif")
+    assert p_sarif_ok.returncode == 0
+    assert _assert_valid_sarif(p_sarif_ok.stdout)["runs"][0]["results"] == []
+
+    p_junit_ok = _cli("gate", str(invoice_results_path), "--candidate", "split", "--format", "junit")
+    assert p_junit_ok.returncode == 0
+    j_ok = ET.fromstring(p_junit_ok.stdout)
+    assert j_ok.get("failures") == "0" and j_ok.get("errors") == "0"
+
+    p_default_ok = _cli("gate", str(invoice_results_path), "--format", "sarif")
+    assert p_default_ok.returncode == 0
+    assert _assert_valid_sarif(p_default_ok.stdout)["runs"][0]["results"] == []
+
+    p_default_junit = _cli("gate", str(invoice_results_path), "--format", "junit")
+    assert p_default_junit.returncode == 0
+    assert ET.fromstring(p_default_junit.stdout).get("failures") == "0"
+
+    # Failing gate on nonexistent candidate must emit gate_policy reason in both SARIF & JUnit without unrelated buggy findings
+    p_missing_sarif = _cli("gate", str(invoice_results_path), "--candidate", "nonexistent", "--format", "sarif")
+    assert p_missing_sarif.returncode == 1
+    doc_missing = _assert_valid_sarif(p_missing_sarif.stdout)
+    res_missing = doc_missing["runs"][0]["results"]
+    assert any(r["ruleId"] == "experiment.gate_policy" and "nonexistent" in r["message"]["text"] for r in res_missing)
+    assert not any(r.get("properties", {}).get("candidate") == "buggy" for r in res_missing)
+
+    p_missing_junit = _cli("gate", str(invoice_results_path), "--candidate", "nonexistent", "--format", "junit")
+    assert p_missing_junit.returncode == 1
+    j_missing = ET.fromstring(p_missing_junit.stdout)
+    assert j_missing.get("failures") == "1"
+    policy_tc = j_missing.find("./testsuite/testcase[@name='gate-policy']/failure")
+    assert policy_tc is not None and "nonexistent" in (policy_tc.get("message") or "")
+
+    # Failing --require-winner on a tie WITH a gated-out candidate must NOT suppress the policy reason
+    tied = json.loads(invoice_results_path.read_text(encoding="utf-8"))
+    tied["decision"]["status"] = "tie"
+    tied["decision"]["winner"] = None
+    tied["decision"]["tied"] = ["regex", "split"]
+    tied_path = tmp_path / "tied.results.json"
+    tied_path.write_text(json.dumps(tied), encoding="utf-8")
+
+    p_tie_sarif = _cli("gate", str(tied_path), "--require-winner", "--format", "sarif")
+    assert p_tie_sarif.returncode == 1
+    doc_tie = _assert_valid_sarif(p_tie_sarif.stdout)
+    assert any(
+        r["ruleId"] == "experiment.gate_policy" and "expected a single winner" in r["message"]["text"]
+        for r in doc_tie["runs"][0]["results"]
+    )
+
+    p_tie_junit = _cli("gate", str(tied_path), "--require-winner", "--format", "junit")
+    assert p_tie_junit.returncode == 1
+    j_tie = ET.fromstring(p_tie_junit.stdout)
+    tie_fail = j_tie.find("./testsuite/testcase[@name='gate-policy']/failure")
+    assert tie_fail is not None and "expected a single winner" in (tie_fail.get("message") or "")
+
+    # Non-dict JSON files must raise ValueError in load_results and exit 2 cleanly in gate CLI
+    for name, content in (("num.json", "123"), ("null.json", "null"), ("list.json", "[]")):
+        bad_p = tmp_path / name
+        bad_p.write_text(content, encoding="utf-8")
+        with pytest.raises(ValueError):
+            load_results(bad_p)
+        res_bad = _cli("gate", str(bad_p))
+        assert res_bad.returncode == 2
+        assert "Traceback" not in res_bad.stderr and "error:" in res_bad.stderr

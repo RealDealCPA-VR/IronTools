@@ -637,7 +637,11 @@ def render_gate(
     passed: bool,
     reasons: list[str],
     artifact_uri: str | None = None,
+    candidate: str | None = None,
 ) -> str:
+    exp = results.get("experiment", {})
+    exp_name = str(exp.get("name", "experiment"))
+    exp_slug = _slug(exp_name)
     d = results.get("decision", {})
     if fmt == "json":
         payload = {
@@ -650,43 +654,116 @@ def render_gate(
         }
         return json.dumps(clean_json(payload), indent=2, default=repr) + "\n"
     if fmt == "sarif":
-        doc = json.loads(render_sarif(results, artifact_uri=artifact_uri))
-        if not passed and reasons and not doc["runs"][0]["results"]:
-            exp_name = str(results.get("experiment", {}).get("name", "experiment"))
-            uri = _sarif_uri(artifact_uri, fallback=f"experiments/{_slug(exp_name)}.json")
-            rule = {
+        if passed:
+            return json.dumps(_sarif_doc([], []), indent=2, ensure_ascii=False) + "\n"
+        base_doc = json.loads(render_sarif(results, artifact_uri=artifact_uri))
+        run = base_doc["runs"][0]
+        existing_results: list[dict[str, Any]] = run["results"]
+        if candidate is not None:
+            existing_results = [
+                r for r in existing_results
+                if r.get("properties", {}).get("candidate") in (None, candidate)
+            ]
+        uri = _sarif_uri(artifact_uri, fallback=f"experiments/{exp_slug}.json")
+        policy_results: list[dict[str, Any]] = []
+        for reason in reasons or ["experiment gate failed"]:
+            props: dict[str, Any] = {"experiment": exp_name}
+            if candidate is not None:
+                props["candidate"] = candidate
+            policy_results.append({
+                "ruleId": "experiment.gate_policy",
+                "level": "error",
+                "message": {"text": f"Experiment '{exp_name}' gate failed: {reason}"},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": uri}}}],
+                "properties": props,
+            })
+        combined_results = policy_results + existing_results
+        used_rule_ids = {r["ruleId"] for r in combined_results}
+        rules_by_id = {r["id"]: r for r in run["tool"]["driver"]["rules"] if r["id"] in used_rule_ids}
+        if "experiment.gate_policy" in used_rule_ids:
+            rules_by_id["experiment.gate_policy"] = {
                 "id": "experiment.gate_policy",
                 "shortDescription": {"text": "Experiment gate policy requirement failed"},
                 "defaultConfiguration": {"level": "error"},
             }
-            doc["runs"][0]["tool"]["driver"]["rules"].append(rule)
-            for reason in reasons:
-                doc["runs"][0]["results"].append({
-                    "ruleId": "experiment.gate_policy",
-                    "level": "error",
-                    "message": {"text": f"Experiment '{exp_name}' gate failed: {reason}"},
-                    "locations": [{"physicalLocation": {"artifactLocation": {"uri": uri}}}],
-                    "properties": {"experiment": exp_name},
-                })
+        ordered_rules = []
+        for r in combined_results:
+            rid = r["ruleId"]
+            if rid in rules_by_id:
+                ordered_rules.append(rules_by_id.pop(rid))
+        doc = _sarif_doc(ordered_rules, combined_results)
         return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
     if fmt == "junit":
-        xml_text = render_junit(results)
-        if not passed and reasons:
-            root = ET.fromstring(xml_text)
-            suite = root.find("testsuite")
-            if suite is not None and int(suite.get("failures", "0")) == 0:
-                tc = ET.SubElement(suite, "testcase", {"classname": "experiment.gate", "name": "gate-policy", "time": "0.000"})
-                ET.SubElement(tc, "failure", {"type": "gate_policy", "message": _xml_safe("; ".join(reasons)[:500])}).text = _xml_safe(
-                    "\n".join(reasons)
+        elapsed = f"{float(results.get('elapsed_s', 0.0)):.3f}"
+        if passed:
+            suites = ET.Element("testsuites", {"name": "irontools-experiment-engine"})
+            suite = ET.SubElement(suites, "testsuite", {"name": _xml_safe(f"{exp_name}-gate")})
+            props = ET.SubElement(suite, "properties")
+            for k, v in (
+                ("gate_passed", "true"),
+                ("status", d.get("status", "unknown")),
+                ("winner", d.get("winner") or "none"),
+                ("seed", results.get("seed", 0)),
+                ("elapsed_s", results.get("elapsed_s", 0)),
+            ):
+                ET.SubElement(props, "property", {"name": k, "value": _xml_safe(str(v))})
+            rows = leaderboard(results)
+            if candidate is not None:
+                rows = [r for r in rows if r["candidate"] == candidate]
+            gate_map = d.get("gate", {})
+            tests = 0
+            skipped = 0
+            for row in rows:
+                cand = row["candidate"]
+                tests += 1
+                wall_s = float(row["wall_time_total"] or 0.0)
+                tc = ET.SubElement(
+                    suite,
+                    "testcase",
+                    {"classname": f"experiment.gate.{exp_slug}", "name": _xml_safe(cand), "time": f"{wall_s:.3f}"},
                 )
-                tests = int(suite.get("tests", "0")) + 1
-                failures = int(suite.get("failures", "0")) + 1
-                for el in (suite, root):
-                    el.set("tests", str(tests))
-                    el.set("failures", str(failures))
-                ET.indent(root)
-                return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
-        return xml_text
+                g = gate_map.get(cand)
+                if g and not g.get("passed", True):
+                    skipped += 1
+                    ET.SubElement(tc, "skipped", {"message": "gated out (not required by gate policy)"})
+                ET.SubElement(tc, "system-out").text = _xml_safe(
+                    f"rank={row['rank']} status={row['status']} correctness={row['correctness']:.1%}"
+                )
+            tests += 1
+            ET.SubElement(suite, "testcase", {"classname": "experiment.gate", "name": "gate-policy", "time": "0.000"})
+            for el in (suite, suites):
+                el.set("tests", str(tests))
+                el.set("failures", "0")
+                el.set("errors", "0")
+                el.set("skipped", str(skipped))
+                el.set("time", elapsed)
+            ET.indent(suites)
+            return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(suites, encoding="unicode") + "\n"
+        # Failed gate: always include a failing gate-policy testcase with every policy reason
+        base_root = ET.fromstring(render_junit(results))
+        suite = base_root.find("testsuite")
+        assert suite is not None
+        if candidate is not None:
+            for tc in list(suite.findall("testcase")):
+                if tc.get("name") != candidate:
+                    suite.remove(tc)
+        policy_reasons = reasons or ["experiment gate failed"]
+        policy_tc = ET.SubElement(suite, "testcase", {"classname": "experiment.gate", "name": "gate-policy", "time": "0.000"})
+        ET.SubElement(
+            policy_tc,
+            "failure",
+            {"type": "gate_policy", "message": _xml_safe("; ".join(policy_reasons)[:500])},
+        ).text = _xml_safe("\n".join(policy_reasons))
+        tcs = suite.findall("testcase")
+        n_tests = len(tcs)
+        n_failures = sum(1 for tc in tcs if tc.find("failure") is not None)
+        n_errors = sum(1 for tc in tcs if tc.find("error") is not None)
+        for el in (suite, base_root):
+            el.set("tests", str(n_tests))
+            el.set("failures", str(n_failures))
+            el.set("errors", str(n_errors))
+        ET.indent(base_root)
+        return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(base_root, encoding="unicode") + "\n"
     if fmt == "text":
         base = render_text(results)
         prefix = "GATE: PASS\n" if passed else f"GATE: FAIL ({'; '.join(reasons)})\n"

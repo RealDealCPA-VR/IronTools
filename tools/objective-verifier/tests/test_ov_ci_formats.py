@@ -95,13 +95,87 @@ def test_sarif_passing_failing_and_negated_verdict(tmp_path: Path) -> None:
     assert "out/report.pdf" in uris
     assert "out/report.csv" in uris
 
-    # Negated check where leaf passes, causing overall NOT_ACHIEVED with 0 failing leaves
+    # Negated check where leaf passes -> emits negated leaf with its artifact location
     (tmp_path / "present.txt").write_text("hi", encoding="utf-8")
     neg = verify({"objective": "file must not exist", "checks": {"not": {"type": "file_exists", "path": "present.txt"}}}, root=tmp_path)
     assert neg.verdict == "NOT_ACHIEVED"
     doc_neg = _assert_valid_sarif(render_sarif(neg))
     assert len(doc_neg["runs"][0]["results"]) == 1
-    assert doc_neg["runs"][0]["results"][0]["ruleId"] == "objective.verdict"
+    assert doc_neg["runs"][0]["results"][0]["ruleId"] == "objective.file_exists"
+    assert doc_neg["runs"][0]["results"][0]["properties"]["negated"] is True
+    assert doc_neg["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "present.txt"
+
+    # Skipped-only INCONCLUSIVE spec falls back to objective.verdict warning
+    inc = verify(SPECS / "with_python.json")
+    assert inc.verdict == "INCONCLUSIVE"
+    doc_inc = _assert_valid_sarif(render_sarif(inc))
+    assert len(doc_inc["runs"][0]["results"]) == 1
+    assert doc_inc["runs"][0]["results"][0]["ruleId"] == "objective.verdict"
+    assert doc_inc["runs"][0]["results"][0]["level"] == "warning"
+
+
+def test_sarif_and_crosscheck_honor_any_and_not_tree_logic(tmp_path: Path) -> None:
+    (tmp_path / "a.txt").write_text("ok", encoding="utf-8")
+
+    # Satisfied `any` branch -> ACHIEVED -> 0 SARIF findings
+    any_ok = verify(
+        {
+            "objective": "either file exists",
+            "checks": {"any": [{"type": "file_exists", "path": "missing.txt"}, {"type": "file_exists", "path": "a.txt"}]},
+        },
+        root=tmp_path,
+    )
+    assert any_ok.verdict == "ACHIEVED"
+    assert _assert_valid_sarif(render_sarif(any_ok))["runs"][0]["results"] == []
+
+    # Satisfied `not` branch -> ACHIEVED -> 0 SARIF findings
+    not_ok = verify(
+        {"objective": "missing file absent", "checks": {"not": {"type": "file_exists", "path": "missing.txt"}}},
+        root=tmp_path,
+    )
+    assert not_ok.verdict == "ACHIEVED"
+    assert _assert_valid_sarif(render_sarif(not_ok))["runs"][0]["results"] == []
+
+    # Failing `all` combining a failed `not(...)` and a failed leaf -> BOTH emitted with artifact URIs
+    both_fail = verify(
+        {
+            "objective": "not a and missing",
+            "checks": {
+                "all": [
+                    {"not": {"id": "a-present", "type": "file_exists", "path": "a.txt"}},
+                    {"id": "need-missing", "type": "file_exists", "path": "missing.txt"},
+                ]
+            },
+        },
+        root=tmp_path,
+    )
+    assert both_fail.verdict == "NOT_ACHIEVED"
+    doc_both = _assert_valid_sarif(render_sarif(both_fail))
+    res_both = doc_both["runs"][0]["results"]
+    assert len(res_both) == 2
+    ids_both = {r["properties"]["checkId"] for r in res_both}
+    uris_both = {r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] for r in res_both}
+    assert ids_both == {"not(a-present)", "need-missing"}
+    assert uris_both == {"a.txt", "missing.txt"}
+
+    # Cross-check against a satisfied `any`/`not` objective -> consistent -> 0 SARIF findings and 0 JUnit failures
+    xc_any = cross_check(
+        claim_text="Done!",
+        objective={"objective": "either", "checks": {"any": [{"type": "file_exists", "path": "missing.txt"}, {"type": "file_exists", "path": "a.txt"}]}},
+        root=tmp_path,
+    )
+    assert xc_any.status == "consistent" and xc_any.discrepancy is False
+    assert _assert_valid_sarif(render_crosscheck_sarif(xc_any))["runs"][0]["results"] == []
+    assert ET.fromstring(render_crosscheck_junit(xc_any)).get("failures") == "0"
+
+    xc_not = cross_check(
+        claim_text="Done!",
+        objective={"objective": "absent", "checks": {"not": {"type": "file_exists", "path": "missing.txt"}}},
+        root=tmp_path,
+    )
+    assert xc_not.status == "consistent" and xc_not.discrepancy is False
+    assert _assert_valid_sarif(render_crosscheck_sarif(xc_not))["runs"][0]["results"] == []
+    assert ET.fromstring(render_crosscheck_junit(xc_not)).get("failures") == "0"
 
 
 def test_junit_and_github_summary_special_chars(tmp_path: Path) -> None:

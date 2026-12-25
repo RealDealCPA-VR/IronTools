@@ -198,6 +198,27 @@ def test_ci_formats_clusters_report_and_test_rules_xml_escaping(tmp_path: Path) 
         assert phys["artifactLocation"]["uri"] == "work/proj/billing/invoicing.py"
         assert phys["region"]["startLine"] == 42
 
+    # Synthetic frame filename (e.g. "<string>") must NOT attach region.startLine to fallback URI
+    with Store(tmp_path / "synth.db") as synth_store:
+        ev_synth = annotate(ErrorEvent(
+            ExceptionInfo("SyntaxError", "bad syntax", [Frame("<string>", 5, "<module>")]),
+            ts=1796400000.0,
+            source="eval",
+            location="<text>:1",
+        ))
+        synth_store.add([ev_synth])
+        s_clusters = synth_store.clusters(examples=1)
+        s_trends = {c.fingerprint: synth_store.trend(c.fingerprint) for c in s_clusters}
+        s_doc = _assert_valid_sarif(render_clusters_sarif(s_clusters, s_trends))
+        s_phys = s_doc["runs"][0]["results"][0]["locations"][0]["physicalLocation"]
+        assert s_phys["artifactLocation"]["uri"] == "exception-engine/clusters"
+        assert "region" not in s_phys
+
+    # Re-open ci.db check for JUnit & multi-format rendering
+    with Store(tmp_path / "ci.db") as store:
+        clusters = store.clusters(examples=1)
+        trends = {c.fingerprint: store.trend(c.fingerprint) for c in clusters}
+
         root = ET.fromstring(render_clusters_junit(clusters, trends))
         assert root.tag == "testsuites"
         assert root.get("tests") == "1" and root.get("failures") == "1"

@@ -194,7 +194,10 @@ def cmd_gate(args: argparse.Namespace) -> int:
             reasons.append(f"candidate {args.candidate!r} failed the correctness gate")
     passed = not reasons
     fmt = "json" if args.json else args.format
-    _write_or_print(render_gate(results, fmt, passed=passed, reasons=reasons, artifact_uri=args.results), args.out)
+    _write_or_print(
+        render_gate(results, fmt, passed=passed, reasons=reasons, artifact_uri=args.results, candidate=args.candidate),
+        args.out,
+    )
     return 0 if passed else 1
 
 

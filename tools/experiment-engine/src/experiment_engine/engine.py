@@ -284,7 +284,11 @@ def load_results(path: str | Path) -> dict[str, Any]:
     if not p.exists():
         raise FileNotFoundError(f"results file not found: {p}")
     data = json.loads(p.read_text(encoding="utf-8"))
-    if "records" not in data or "decision" not in data:
+    if (
+        not isinstance(data, dict)
+        or not isinstance(data.get("records"), list)
+        or not isinstance(data.get("decision"), dict)
+    ):
         raise ValueError(f"{p} is not an experiment-engine results file")
     return data
 

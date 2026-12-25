@@ -205,35 +205,44 @@ def _split_uri_line(raw: str | None) -> tuple[str, int | None]:
     return s, line
 
 
-def _sarif_uri(raw: str | None, fallback: str = "exception-engine/clusters") -> str:
+def _sarif_uri_or_none(raw: str | None) -> str | None:
     if not raw:
-        return fallback
+        return None
     candidate = raw.strip().replace("\\", "/")
     candidate = re.sub(r"^[A-Za-z]:/+", "", candidate)
     while candidate.startswith("./"):
         candidate = candidate[2:]
     candidate = candidate.lstrip("/")
     if not candidate or candidate in (".", "..") or candidate.startswith("<"):
-        return fallback
-    return urllib.parse.quote(candidate, safe="/-._~") or fallback
+        return None
+    encoded = urllib.parse.quote(candidate, safe="/-._~")
+    return encoded or None
+
+
+def _sarif_uri(raw: str | None, fallback: str = "exception-engine/clusters") -> str:
+    return _sarif_uri_or_none(raw) or fallback
 
 
 def _cluster_location(c: Cluster, fallback: str = "exception-engine/clusters") -> dict[str, Any]:
-    uri = fallback
+    uri: str | None = None
     start_line: int | None = None
     if c.examples:
         ex = c.examples[0]
-        if ex.frames:
-            frame = ex.frames[-1]
-            uri = _sarif_uri(frame.filename, fallback=fallback)
-            if frame.lineno is not None and frame.lineno >= 1:
-                start_line = int(frame.lineno)
-        elif ex.location:
+        for frame in reversed(ex.frames):
+            real_uri = _sarif_uri_or_none(frame.filename)
+            if real_uri is not None:
+                uri = real_uri
+                if frame.lineno is not None and frame.lineno >= 1:
+                    start_line = int(frame.lineno)
+                break
+        if uri is None and ex.location:
             path_part, line_part = _split_uri_line(ex.location)
-            uri = _sarif_uri(path_part, fallback=fallback)
-            start_line = line_part
-    phys: dict[str, Any] = {"artifactLocation": {"uri": uri}}
-    if start_line is not None and start_line >= 1:
+            loc_uri = _sarif_uri_or_none(path_part)
+            if loc_uri is not None:
+                uri = loc_uri
+                start_line = line_part
+    phys: dict[str, Any] = {"artifactLocation": {"uri": uri or fallback}}
+    if uri is not None and start_line is not None and start_line >= 1:
         phys["region"] = {"startLine": start_line}
     return {"physicalLocation": phys}
 

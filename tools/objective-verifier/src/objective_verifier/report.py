@@ -11,7 +11,7 @@ from typing import Any
 from . import __version__
 from .checks import CheckResult, explain_check
 from .crosscheck import CrossCheckResult
-from .engine import NodeResult, VerificationResult
+from .engine import NodeResult, VerificationResult, _failing_leaves
 from .nl import CompileResult
 from .spec import Check, Group, Node, Objective
 
@@ -143,8 +143,10 @@ def _sarif_uri(raw: str | None, root: str | None = None, fallback: str = "object
     return encoded or fallback
 
 
-def _sarif_check_message(r: CheckResult) -> str:
-    parts = [f"[{r.id}] ({r.type}) {r.status}"]
+def _sarif_check_message(r: CheckResult, *, negated: bool = False) -> str:
+    label = f"not({r.id})" if negated else r.id
+    status_desc = "negated check failed (expected check to fail, but it passed)" if negated else r.status
+    parts = [f"[{label}] ({r.type}) {status_desc}"]
     if r.clause:
         parts.append(f"clause: {r.clause}")
     if r.message:
@@ -157,6 +159,43 @@ def _sarif_check_message(r: CheckResult) -> str:
         obs = r.observed if isinstance(r.observed, str) else json.dumps(r.observed, default=str, ensure_ascii=False)
         parts.append(f"observed: {obs[:200]}")
     return "; ".join(parts)
+
+
+def _active_error_leaves(nr: NodeResult, negated: bool = False) -> list[tuple[str, CheckResult]]:
+    """Collect error leaves that are not inside an already-satisfied branch (e.g. a passing ``any``)."""
+    satisfied = (nr.status == "fail") if negated else (nr.status == "pass")
+    if satisfied:
+        return []
+    if nr.check is not None:
+        if nr.check.status == "error":
+            label = f"not({nr.check.id})" if negated else nr.check.id
+            return [(label, nr.check)]
+        return []
+    out: list[tuple[str, CheckResult]] = []
+    for c in nr.children:
+        out.extend(_active_error_leaves(c, negated ^ (nr.kind == "not")))
+    return out
+
+
+def _collect_tree_findings(result: VerificationResult) -> list[tuple[str, CheckResult, bool, str]]:
+    """Return ``(label, check, negated, level)`` for active failures/errors honoring ``any`` and ``not``."""
+    if result.verdict == "ACHIEVED":
+        return []
+    collected: list[tuple[str, CheckResult, bool, str]] = []
+    seen: set[tuple[str, int]] = set()
+    for label, chk in _failing_leaves(result.tree):
+        negated = label.startswith("not(") and label.endswith(")")
+        key = (label, id(chk))
+        if key not in seen:
+            seen.add(key)
+            collected.append((label, chk, negated, "error"))
+    for label, chk in _active_error_leaves(result.tree):
+        negated = label.startswith("not(") and label.endswith(")")
+        key = (label, id(chk))
+        if key not in seen:
+            seen.add(key)
+            collected.append((label, chk, negated, "warning"))
+    return collected
 
 
 def _sarif_location(uri: str, start_line: int | None = None) -> dict[str, Any]:
@@ -198,22 +237,20 @@ def render_sarif(result: VerificationResult) -> str:
                 "defaultConfiguration": {"level": default_level},
             }
 
-    for r in result.checks:
-        if r.status not in ("fail", "error"):
-            continue
+    for label, r, negated, level in _collect_tree_findings(result):
         rule_id = f"objective.{r.type}"
-        level = "error" if r.status == "fail" else "warning"
         ensure_rule(rule_id, f"Objective verification check: {r.type}", level)
         uri = _sarif_uri(r.artifact, root=result.root, fallback="objective.json")
         findings.append({
             "ruleId": rule_id,
             "level": level,
-            "message": {"text": _sarif_check_message(r)},
+            "message": {"text": _sarif_check_message(r, negated=negated)},
             "locations": [_sarif_location(uri)],
             "properties": {
-                "checkId": r.id,
+                "checkId": label,
                 "checkType": r.type,
-                "status": r.status,
+                "status": "fail" if negated else r.status,
+                "negated": negated,
                 "critical": bool(r.critical),
                 "weight": float(r.weight),
             },
@@ -453,19 +490,21 @@ def render_crosscheck_sarif(res: CrossCheckResult, *, trace_uri: str | None = No
     for scope, vr in (("objective", res.verification), ("claim", res.claim_verification)):
         if vr is None:
             continue
-        for r in vr.checks:
-            if r.status not in ("fail", "error"):
-                continue
+        for label, r, negated, level in _collect_tree_findings(vr):
             rule_id = f"crosscheck.{scope}.{r.type}"
-            level = "error" if r.status == "fail" else "warning"
             ensure_rule(rule_id, f"Cross-check {scope} check failed: {r.type}", level)
             uri = _sarif_uri(r.artifact, root=vr.root, fallback=default_uri)
             findings.append({
                 "ruleId": rule_id,
                 "level": level,
-                "message": {"text": _sarif_check_message(r)},
+                "message": {"text": _sarif_check_message(r, negated=negated)},
                 "locations": [_sarif_location(uri)],
-                "properties": {"scope": scope, "checkId": r.id, "status": r.status},
+                "properties": {
+                    "scope": scope,
+                    "checkId": label,
+                    "status": "fail" if negated else r.status,
+                    "negated": negated,
+                },
             })
 
     for fl in res.flags:
@@ -507,25 +546,35 @@ def render_crosscheck_junit(res: CrossCheckResult) -> str:
         if vr is None:
             continue
         total_time += vr.duration_ms / 1000.0
+        active_by_id = {id(chk): (label, negated, level) for label, chk, negated, level in _collect_tree_findings(vr)}
         for r in vr.checks:
             tests += 1
+            active = active_by_id.get(id(r))
+            tc_name = active[0] if active is not None else r.id
             tc = ET.SubElement(
                 suite,
                 "testcase",
                 {
                     "classname": f"crosscheck.{scope}.{r.type}",
-                    "name": _xml_safe(r.id),
+                    "name": _xml_safe(tc_name),
                     "time": f"{r.duration_ms / 1000:.3f}",
                 },
             )
             detail = _xml_safe(f"expected: {r.expected}\nobserved: {json.dumps(r.observed, default=str)}\nevidence: {r.evidence}")
-            if r.status == "fail":
-                failures += 1
-                ET.SubElement(tc, "failure", {"message": _xml_safe((r.message or r.evidence or "check failed")[:500])}).text = detail
-            elif r.status == "error":
-                errors += 1
-                ET.SubElement(tc, "error", {"message": _xml_safe((r.message or "check error")[:500])}).text = detail
-            elif r.status == "skipped":
+            if active is not None:
+                _, negated, level = active
+                if level == "error":
+                    failures += 1
+                    fail_msg = (
+                        f"negated check failed ({r.id} passed)"
+                        if negated
+                        else (r.message or r.evidence or "check failed")
+                    )
+                    ET.SubElement(tc, "failure", {"message": _xml_safe(fail_msg[:500])}).text = detail
+                else:
+                    errors += 1
+                    ET.SubElement(tc, "error", {"message": _xml_safe((r.message or "check error")[:500])}).text = detail
+            elif r.status == "skipped" and vr.verdict != "ACHIEVED":
                 skipped += 1
                 ET.SubElement(tc, "skipped", {"message": _xml_safe((r.message or "skipped")[:500])})
 
