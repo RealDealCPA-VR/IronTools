@@ -44,11 +44,11 @@ _HTML_ATTR_RE = re.compile(
 # Verification patterns for unrewritten relative links in wheel METADATA / sdist README
 _REL_ASSET_HTML_RE = re.compile(r"""(?:src|href)=["']assets/""", re.IGNORECASE)
 _REL_LINK_HTML_RE = re.compile(
-    r"""(?:src|href)=["'](?:\.\./|assets/|tools/|docs/|benchmarks/|\.github/|tests/|src/|LICENSE\b|CONVENTIONS\.md\b|CHANGELOG\.md\b|SECURITY\.md\b|CONTRIBUTING\.md\b)""",
+    r"""(?:src|href)=["'](?:\.\./|assets/|tools/|docs/|benchmarks/|examples/|\.github/|tests/|src/|LICENSE\b|PLAN\.md\b|CONVENTIONS\.md\b|CHANGELOG\.md\b|SECURITY\.md\b|CONTRIBUTING\.md\b)""",
     re.IGNORECASE,
 )
 _REL_LINK_MD_RE = re.compile(
-    r"""\]\((?:\.\./|assets/|tools/|docs/|benchmarks/|\.github/|tests/|src/|LICENSE\b|CONVENTIONS\.md\b|CHANGELOG\.md\b|SECURITY\.md\b|CONTRIBUTING\.md\b)"""
+    r"""\]\((?:\.\./|assets/|tools/|docs/|benchmarks/|examples/|\.github/|tests/|src/|LICENSE\b|PLAN\.md\b|CONVENTIONS\.md\b|CHANGELOG\.md\b|SECURITY\.md\b|CONTRIBUTING\.md\b)"""
 )
 _WHEEL_PY_TYPED_RE = re.compile(r"^[^/]+/py\.typed$")
 _WHEEL_LICENSE_RE = re.compile(r"^[^/]+\.dist-info/licenses/LICENSE$")
@@ -559,9 +559,13 @@ def verify_artifact_contents(
         with tarfile.open(sdist_path, "r:gz") as tf:
             members = tf.getnames()
             readme_members = [m for m in members if re.match(r"^[^/]+/README\.md$", m)]
-            if readme_members:
+            if not readme_members:
+                errors.append(f"{sdist_path.name}: missing README.md in sdist")
+            else:
                 fh = tf.extractfile(readme_members[0])
-                if fh is not None:
+                if fh is None:
+                    errors.append(f"{sdist_path.name}: could not extract README.md from sdist")
+                else:
                     sdist_readme = fh.read().decode("utf-8", errors="replace")
                     stripped_rm = _strip_code_for_verify(sdist_readme)
                     if _REL_ASSET_HTML_RE.search(stripped_rm):

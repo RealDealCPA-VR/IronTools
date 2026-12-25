@@ -115,12 +115,12 @@ jobs:
               for name in tools:
                   cli = bin_dir / (f"irontools-{name}.exe" if os.name == "nt" else f"irontools-{name}")
                   assert cli.is_file(), f"missing installed console script: {cli}"
-                  subprocess.run([str(cli), "--version"], check=True)
+                  subprocess.run([str(cli), "--version"], cwd=tmp, check=True)
               root_cli = bin_dir / ("irontools.exe" if os.name == "nt" else "irontools")
               assert root_cli.is_file(), f"missing root irontools console script: {root_cli}"
-              subprocess.run([str(root_cli), "--version"], check=True)
-              subprocess.run([str(root_cli), "doctor", "--strict"], check=True)
-              subprocess.run([str(root_cli), "demo"], check=True, stdout=subprocess.DEVNULL)
+              subprocess.run([str(root_cli), "--version"], cwd=tmp, check=True)
+              subprocess.run([str(root_cli), "doctor", "--strict"], cwd=tmp, check=True)
+              subprocess.run([str(root_cli), "demo"], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
           print("Release wheel smoke test and SHA256SUMS verification passed.")
           PY
 
@@ -157,8 +157,8 @@ jobs:
               )
               root_cli = bin_dir / ("irontools.exe" if os.name == "nt" else "irontools")
               fr_cli = bin_dir / ("irontools-flight-recorder.exe" if os.name == "nt" else "irontools-flight-recorder")
-              subprocess.run([str(root_cli), "--version"], check=True)
-              subprocess.run([str(fr_cli), "--version"], check=True)
+              subprocess.run([str(root_cli), "--version"], cwd=tmp, check=True)
+              subprocess.run([str(fr_cli), "--version"], cwd=tmp, check=True)
           print("Release sdist smoke test passed.")
           PY
 

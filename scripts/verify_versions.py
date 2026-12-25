@@ -79,6 +79,33 @@ def _strip_toml_comment(line: str) -> str:
     return line
 
 
+def _find_unquoted_char(text: str, target: str) -> int:
+    """Return index of first unquoted occurrence of ``target`` in ``text``, or -1."""
+    in_double = False
+    in_single = False
+    escaped = False
+    for idx, ch in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if in_double:
+            if ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_double = False
+        elif in_single:
+            if ch == "'":
+                in_single = False
+        else:
+            if ch == '"':
+                in_double = True
+            elif ch == "'":
+                in_single = True
+            elif ch == target:
+                return idx
+    return -1
+
+
 def _parse_toml_minimal_fallback(text: str) -> dict[str, Any]:
     """Minimal stdlib-only fallback parser extracting [project] and [project.optional-dependencies]."""
     cleaned = text.lstrip("\ufeff").replace("\r\n", "\n")
@@ -120,10 +147,12 @@ def _parse_toml_minimal_fallback(text: str) -> dict[str, Any]:
         if m_arr:
             key = m_arr.group(1)
             buf = m_arr.group(2)
-            while "]" not in buf and i < len(lines):
+            close_idx = _find_unquoted_char(buf, "]")
+            while close_idx == -1 and i < len(lines):
                 buf += "\n" + _strip_toml_comment(lines[i])
                 i += 1
-            body = buf.split("]", 1)[0]
+                close_idx = _find_unquoted_char(buf, "]")
+            body = buf[:close_idx] if close_idx != -1 else buf
             items = [
                 (m.group(1) if m.group(1) is not None else (m.group(2) or ""))
                 for m in _QUOTED_STR_RE.finditer(body)
@@ -338,9 +367,14 @@ def verify_versions(
             }
         )
 
-    # Check [project.optional-dependencies] irontools-* constraints
+    # Check [project.optional-dependencies] irontools-* constraints and require `all` extra
     opt_deps = project.get("optional-dependencies")
     opt_dep_reports: list[dict[str, Any]] = []
+    has_all_extra = isinstance(opt_deps, dict) and isinstance(opt_deps.get("all"), list)
+    if discovered_dist_names and not has_all_extra:
+        errors.append(
+            "root pyproject.toml is missing [project.optional-dependencies].all covering all discovered tools"
+        )
     if isinstance(opt_deps, dict):
         for extra_name, reqs in sorted(opt_deps.items()):
             if not isinstance(reqs, list):

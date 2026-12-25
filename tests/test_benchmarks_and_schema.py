@@ -202,6 +202,7 @@ def test_release_workflow_valid() -> None:
     assert "scripts/build_dists.py" in text
     assert "twine check --strict" in text
     assert "doctor" in text and "--strict" in text
+    assert "cwd=tmp" in text
     assert "gh release create" in text
     assert "gh release view" in text
     assert "CHANGELOG.md" in text
@@ -269,6 +270,12 @@ def test_community_governance_files_and_templates() -> None:
     # CHANGELOG.md
     changelog = _assert_clean_text_file(ROOT / "CHANGELOG.md")
     assert re.search(r"(?m)^##\s+\[v?0\.1\.0\]", changelog)
+    assert "C/C++" not in changelog
+    assert "C#" in changelog
+    assert "20 MCP tools" in changelog
+    assert "irontools://irontrace-schema" in changelog
+    assert "Pareto" in changelog
+    assert "PEP 639" in changelog and "py.typed" in changelog
     for tool_pkg in (
         "irontools-flight-recorder",
         "irontools-objective-verifier",
@@ -448,7 +455,7 @@ def test_verify_versions_real_repo_and_cli_exit_codes() -> None:
     )
     assert empty_tag.returncode == 2
 
-    # 4. Python 3.10 minimal fallback TOML parser handles real root pyproject.toml
+    # 4. Python 3.10 minimal fallback TOML parser handles real root pyproject.toml and quoted ']' extras
     parsed_fallback = vv.load_toml_text(
         (ROOT / "pyproject.toml").read_text(encoding="utf-8"),
         force_fallback=True,
@@ -456,6 +463,24 @@ def test_verify_versions_real_repo_and_cli_exit_codes() -> None:
     assert parsed_fallback["project"]["name"] == "irontools"
     assert parsed_fallback["project"]["version"] == "0.1.0"
     assert len(parsed_fallback["project"]["optional-dependencies"]["all"]) == 15
+
+    quoted_bracket_toml = """[project]
+name = "irontools"
+version = "0.1.0"
+
+[project.optional-dependencies]
+all = [
+    "irontools-flight-recorder>=0.1.0",
+    "irontools-code-indexer[treesitter]>=0.1.0",
+    'irontools-gui-mapper[cdp]>=0.1.0',
+]
+"""
+    parsed_brackets = vv.load_toml_text(quoted_bracket_toml, force_fallback=True)
+    assert parsed_brackets["project"]["optional-dependencies"]["all"] == [
+        "irontools-flight-recorder>=0.1.0",
+        "irontools-code-indexer[treesitter]>=0.1.0",
+        "irontools-gui-mapper[cdp]>=0.1.0",
+    ]
 
 
 def test_verify_versions_detects_all_mismatch_kinds(tmp_path: Path) -> None:
@@ -490,6 +515,26 @@ def test_verify_versions_detects_all_mismatch_kinds(tmp_path: Path) -> None:
     r5 = _make_synthetic_repo(tmp_path / "changelog_missing", changelog_ver="0.0.1")
     rep5 = vv.verify_versions(r5, expected_tools=1)
     assert rep5["ok"] is False and any("CHANGELOG.md" in e for e in rep5["errors"])
+
+    # Missing [project.optional-dependencies] completely must fail
+    r6 = _make_synthetic_repo(tmp_path / "missing_opt_deps")
+    (r6 / "pyproject.toml").write_text(
+        '[project]\nname = "irontools"\nversion = "0.1.0"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    rep6 = vv.verify_versions(r6, expected_tools=1)
+    assert rep6["ok"] is False and any("optional-dependencies" in e and ".all" in e for e in rep6["errors"])
+
+    # [project.optional-dependencies] present without `all` extra must also fail
+    r7 = _make_synthetic_repo(tmp_path / "missing_all_extra")
+    (r7 / "pyproject.toml").write_text(
+        '[project]\nname = "irontools"\nversion = "0.1.0"\n\n[project.optional-dependencies]\ndev = ["pytest>=7"]\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    rep7 = vv.verify_versions(r7, expected_tools=1)
+    assert rep7["ok"] is False and any("optional-dependencies" in e and ".all" in e for e in rep7["errors"])
 
 
 def test_build_dists_readme_rewriting_and_staging_preserves_worktree(tmp_path: Path) -> None:
@@ -600,6 +645,30 @@ def test_build_dists_verify_contents_and_sha256_pure_stdlib(tmp_path: Path) -> N
     )
     assert any("py.typed" in e for e in errs_missing)
     assert any("LICENSE" in e for e in errs_missing)
+
+    # sdist missing README.md must fail verification
+    sdist_no_readme = tmp_path / "irontools_alpha-0.1.0.tar.gz"
+    with tarfile.open(sdist_no_readme, "w:gz") as tf:
+        info = tarfile.TarInfo("irontools_alpha-0.1.0/LICENSE")
+        info.size = 4
+        tf.addfile(info, io.BytesIO(b"MIT\n"))
+    errs_no_readme = bd.verify_artifact_contents(
+        whl, sdist_no_readme, is_root=False, ref=ref, require_py_typed=False, require_license=False
+    )
+    assert any("missing README.md in sdist" in e for e in errs_no_readme)
+
+    # Unrewritten tool-local examples/ and PLAN.md links must be caught
+    whl_rel_local = tmp_path / "irontools_beta-0.1.0-py3-none-any.whl"
+    with zipfile.ZipFile(whl_rel_local, "w") as zf:
+        zf.writestr("beta/__init__.py", '__version__ = "0.1.0"\n')
+        zf.writestr(
+            "irontools_beta-0.1.0.dist-info/METADATA",
+            "Metadata-Version: 2.4\nName: irontools-beta\n\nSee [sample](examples/run.jsonl) and [plan](PLAN.md).\n",
+        )
+    errs_local = bd.verify_artifact_contents(
+        whl_rel_local, sdist, is_root=False, ref=ref, require_py_typed=False, require_license=False
+    )
+    assert any("unrewritten repo-relative link" in e for e in errs_local)
 
     # SHA256SUMS.txt formatting and digest accuracy
     sums_file = bd.write_sha256sums(tmp_path, [sdist, whl])
