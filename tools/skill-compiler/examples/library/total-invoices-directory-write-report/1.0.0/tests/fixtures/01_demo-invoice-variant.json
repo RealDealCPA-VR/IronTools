@@ -1,0 +1,86 @@
+{
+  "trace": "demo-invoice-variant",
+  "run_id": "demo-invoice-variant",
+  "params": {
+    "dir": "./inv2"
+  },
+  "calls": [
+    {
+      "tool": "list_files",
+      "args": {
+        "path": "./inv2"
+      },
+      "output": [
+        "feb.json",
+        "jan.json",
+        "mar.json"
+      ]
+    },
+    {
+      "tool": "read_file",
+      "args": {
+        "path": "./inv2/feb.json"
+      },
+      "output": "{\"amount\": \"45.25\", \"currency\": \"USD\", \"invoice\": \"I-2\", \"vendor\": \"Initech\"}"
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Extract the invoice amount as a plain number from this JSON:\n{\"amount\": \"45.25\", \"currency\": \"USD\", \"invoice\": \"I-2\", \"vendor\": \"Initech\"}"
+      },
+      "output": "45.25"
+    },
+    {
+      "tool": "read_file",
+      "args": {
+        "path": "./inv2/jan.json"
+      },
+      "output": "{\"amount\": \"300.00\", \"currency\": \"USD\", \"invoice\": \"I-1\", \"vendor\": \"Initech\"}"
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Extract the invoice amount as a plain number from this JSON:\n{\"amount\": \"300.00\", \"currency\": \"USD\", \"invoice\": \"I-1\", \"vendor\": \"Initech\"}"
+      },
+      "output": "300.00"
+    },
+    {
+      "tool": "read_file",
+      "args": {
+        "path": "./inv2/mar.json"
+      },
+      "output": "{\"amount\": \"12.75\", \"currency\": \"USD\", \"invoice\": \"U-9\", \"vendor\": \"Umbrella\"}"
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Extract the invoice amount as a plain number from this JSON:\n{\"amount\": \"12.75\", \"currency\": \"USD\", \"invoice\": \"U-9\", \"vendor\": \"Umbrella\"}"
+      },
+      "output": "12.75"
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Add these amounts and reply with the total only: 45.25, 300.00, 12.75"
+      },
+      "output": "358.00"
+    },
+    {
+      "tool": "write_report",
+      "args": {
+        "content": "Invoices: 3\nTotal: 358.00 USD\n",
+        "path": "./inv2/report.txt"
+      },
+      "output": {
+        "bytes": 30,
+        "path": "./inv2/report.txt"
+      }
+    }
+  ],
+  "outcome": {
+    "files": 3,
+    "report": "./inv2/report.txt",
+    "total": 358.0
+  },
+  "check_outcome": true
+}

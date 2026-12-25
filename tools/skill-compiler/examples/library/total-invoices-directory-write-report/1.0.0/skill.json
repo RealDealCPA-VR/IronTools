@@ -1,0 +1,252 @@
+{
+  "name": "total-invoices-directory-write-report",
+  "version": "1.0.0",
+  "description": "Total the invoices in a directory and write a report",
+  "goal": "Total the invoices in a directory and write a report",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "dir": {
+        "type": "string",
+        "description": "Run input 'dir'."
+      }
+    },
+    "required": [
+      "dir"
+    ],
+    "additionalProperties": true
+  },
+  "parameter_details": [
+    {
+      "name": "dir",
+      "schema": {
+        "type": "string",
+        "description": "Run input 'dir'."
+      },
+      "required": true,
+      "default": null,
+      "origin": "input",
+      "examples": [
+        "./inv",
+        "./inv2"
+      ]
+    }
+  ],
+  "tools": [
+    "list_files",
+    "read_file",
+    "llm",
+    "write_report"
+  ],
+  "program": {
+    "steps": [
+      {
+        "var": "s1",
+        "tool": "list_files",
+        "args": {
+          "path": {
+            "ref": "params.dir"
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1
+        ],
+        "note": "List the invoice directory before reading anything",
+        "type": "step"
+      },
+      {
+        "type": "loop",
+        "var": "L1",
+        "over": {
+          "ref": "s1"
+        },
+        "body": [
+          {
+            "var": "s2",
+            "tool": "read_file",
+            "args": {
+              "path": {
+                "template": [
+                  {
+                    "ref": "params.dir"
+                  },
+                  {
+                    "lit": "/"
+                  },
+                  {
+                    "ref": "item"
+                  }
+                ]
+              }
+            },
+            "kind": "tool",
+            "model": null,
+            "optional": false,
+            "condition": null,
+            "presence": [],
+            "note": null,
+            "type": "step"
+          },
+          {
+            "var": "s3",
+            "tool": "llm",
+            "args": {
+              "prompt": {
+                "template": [
+                  {
+                    "lit": "Extract the invoice amount as a plain number from this JSON:\n"
+                  },
+                  {
+                    "ref": "s2"
+                  }
+                ]
+              }
+            },
+            "kind": "llm",
+            "model": "demo-llm",
+            "optional": false,
+            "condition": null,
+            "presence": [],
+            "note": null,
+            "type": "step"
+          }
+        ],
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1
+        ],
+        "iterations": [
+          2,
+          3
+        ]
+      },
+      {
+        "var": "s4",
+        "tool": "llm",
+        "args": {
+          "prompt": {
+            "template": [
+              {
+                "lit": "Add these amounts and reply with the total only: "
+              },
+              {
+                "join": {
+                  "ref": "L1.s3"
+                },
+                "sep": ", "
+              }
+            ]
+          }
+        },
+        "kind": "llm",
+        "model": "demo-llm",
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1
+        ],
+        "note": "All amounts extracted; ask the model for the total",
+        "type": "step"
+      },
+      {
+        "var": "s5",
+        "tool": "write_report",
+        "args": {
+          "content": {
+            "template": [
+              {
+                "lit": "Invoices: "
+              },
+              {
+                "len": {
+                  "ref": "s1"
+                }
+              },
+              {
+                "lit": "\nTotal: "
+              },
+              {
+                "ref": "s4"
+              },
+              {
+                "lit": " USD\n"
+              }
+            ]
+          },
+          "path": {
+            "template": [
+              {
+                "ref": "params.dir"
+              },
+              {
+                "lit": "/report.txt"
+              }
+            ]
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1
+        ],
+        "note": null,
+        "type": "step"
+      }
+    ]
+  },
+  "returns": {
+    "object": {
+      "files": {
+        "len": {
+          "ref": "s1"
+        }
+      },
+      "report": {
+        "ref": "s5",
+        "path": [
+          "path"
+        ]
+      },
+      "total": {
+        "num": {
+          "ref": "s4"
+        },
+        "as": "float"
+      }
+    }
+  },
+  "returns_complete": true,
+  "source_traces": [
+    "demo-invoice-success",
+    "demo-invoice-variant"
+  ],
+  "warnings": [],
+  "quality": {
+    "score": 0.967,
+    "grade": "A",
+    "coverage": 1.0,
+    "trace_acceptance": 0.667,
+    "consistency": 1.0,
+    "generality": 1.0,
+    "parameter_economy": 1.0,
+    "parameters": 1,
+    "promoted_parameters": 0,
+    "steps": 5,
+    "loops": 1,
+    "optional_steps": 0,
+    "traces_used": 2,
+    "traces_given": 3,
+    "compiler": "skill_compiler/0.1.0"
+  }
+}

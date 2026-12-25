@@ -1,0 +1,51 @@
+{
+  "trace": "backup-web-notify",
+  "run_id": "backup-web-notify",
+  "params": {
+    "src": "/srv/web/nginx.conf",
+    "dest_dir": "/mnt/archive/web",
+    "channel": "#infra"
+  },
+  "calls": [
+    {
+      "tool": "read_file",
+      "args": {
+        "path": "/srv/web/nginx.conf"
+      },
+      "output": "worker_processes auto;\nevents { worker_connections 1024; }\n"
+    },
+    {
+      "tool": "checksum",
+      "args": {
+        "content": "worker_processes auto;\nevents { worker_connections 1024; }\n"
+      },
+      "output": "sha256:54c1c472396da6d3"
+    },
+    {
+      "tool": "write_file",
+      "args": {
+        "content": "worker_processes auto;\nevents { worker_connections 1024; }\n",
+        "path": "/mnt/archive/web/nginx.conf"
+      },
+      "output": {
+        "bytes": 59,
+        "path": "/mnt/archive/web/nginx.conf"
+      }
+    },
+    {
+      "tool": "notify",
+      "args": {
+        "channel": "#infra",
+        "message": "Backed up /srv/web/nginx.conf to /mnt/archive/web/nginx.conf (sha256:54c1c472396da6d3)"
+      },
+      "output": {
+        "delivered": true
+      }
+    }
+  ],
+  "outcome": {
+    "backup": "/mnt/archive/web/nginx.conf",
+    "checksum": "sha256:54c1c472396da6d3"
+  },
+  "check_outcome": true
+}

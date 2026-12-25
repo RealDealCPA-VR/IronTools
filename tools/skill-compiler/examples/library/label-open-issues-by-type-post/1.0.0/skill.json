@@ -1,0 +1,227 @@
+{
+  "name": "label-open-issues-by-type-post",
+  "version": "1.0.0",
+  "description": "Label open issues by type and post a summary",
+  "goal": "Label open issues by type and post a summary",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "repo": {
+        "type": "string",
+        "description": "Run input 'repo'."
+      }
+    },
+    "required": [
+      "repo"
+    ],
+    "additionalProperties": true
+  },
+  "parameter_details": [
+    {
+      "name": "repo",
+      "schema": {
+        "type": "string",
+        "description": "Run input 'repo'."
+      },
+      "required": true,
+      "default": null,
+      "origin": "input",
+      "examples": [
+        "acme/api",
+        "acme/cli",
+        "acme/web"
+      ]
+    }
+  ],
+  "tools": [
+    "list_issues",
+    "llm",
+    "add_label",
+    "post_summary"
+  ],
+  "program": {
+    "steps": [
+      {
+        "var": "s1",
+        "tool": "list_issues",
+        "args": {
+          "repo": {
+            "ref": "params.repo"
+          },
+          "state": {
+            "const": "open"
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1,
+          2
+        ],
+        "note": null,
+        "type": "step"
+      },
+      {
+        "type": "loop",
+        "var": "L1",
+        "over": {
+          "ref": "s1"
+        },
+        "body": [
+          {
+            "var": "s2",
+            "tool": "llm",
+            "args": {
+              "prompt": {
+                "template": [
+                  {
+                    "lit": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: "
+                  },
+                  {
+                    "ref": "item",
+                    "path": [
+                      "title"
+                    ]
+                  },
+                  {
+                    "lit": "\nBody: "
+                  },
+                  {
+                    "ref": "item",
+                    "path": [
+                      "body"
+                    ]
+                  }
+                ]
+              }
+            },
+            "kind": "llm",
+            "model": "small-model",
+            "optional": false,
+            "condition": null,
+            "presence": [],
+            "note": null,
+            "type": "step"
+          },
+          {
+            "var": "s3",
+            "tool": "add_label",
+            "args": {
+              "label": {
+                "ref": "s2"
+              },
+              "number": {
+                "ref": "item",
+                "path": [
+                  "number"
+                ]
+              },
+              "repo": {
+                "ref": "params.repo"
+              }
+            },
+            "kind": "tool",
+            "model": null,
+            "optional": false,
+            "condition": null,
+            "presence": [],
+            "note": null,
+            "type": "step"
+          }
+        ],
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1,
+          2
+        ],
+        "iterations": [
+          2,
+          1,
+          3
+        ]
+      },
+      {
+        "var": "s4",
+        "tool": "post_summary",
+        "args": {
+          "repo": {
+            "ref": "params.repo"
+          },
+          "text": {
+            "template": [
+              {
+                "lit": "Labelled "
+              },
+              {
+                "len": {
+                  "ref": "s1"
+                }
+              },
+              {
+                "lit": " issues: "
+              },
+              {
+                "join": {
+                  "ref": "L1.s2"
+                },
+                "sep": ", "
+              }
+            ]
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1,
+          2
+        ],
+        "note": null,
+        "type": "step"
+      }
+    ]
+  },
+  "returns": {
+    "object": {
+      "labelled": {
+        "len": {
+          "ref": "s1"
+        }
+      },
+      "labels": {
+        "ref": "L1.s2"
+      }
+    }
+  },
+  "returns_complete": true,
+  "source_traces": [
+    "triage-api",
+    "triage-cli",
+    "triage-web"
+  ],
+  "warnings": [],
+  "quality": {
+    "score": 0.975,
+    "grade": "A",
+    "coverage": 1.0,
+    "trace_acceptance": 0.75,
+    "consistency": 1.0,
+    "generality": 1.0,
+    "parameter_economy": 1.0,
+    "parameters": 1,
+    "promoted_parameters": 0,
+    "steps": 4,
+    "loops": 1,
+    "optional_steps": 0,
+    "traces_used": 3,
+    "traces_given": 4,
+    "compiler": "skill_compiler/0.1.0"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "trace": "triage-web",
+  "run_id": "triage-web",
+  "params": {
+    "repo": "acme/web"
+  },
+  "calls": [
+    {
+      "tool": "list_issues",
+      "args": {
+        "repo": "acme/web",
+        "state": "open"
+      },
+      "output": [
+        {
+          "body": "Stack trace attached, happens every time.",
+          "number": 101,
+          "title": "Crash when saving profile"
+        },
+        {
+          "body": "Would love a dark theme for night use.",
+          "number": 102,
+          "title": "Add dark mode"
+        },
+        {
+          "body": "Cannot find the option.",
+          "number": 103,
+          "title": "How do I reset my password?"
+        }
+      ]
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: Crash when saving profile\nBody: Stack trace attached, happens every time."
+      },
+      "output": "bug"
+    },
+    {
+      "tool": "add_label",
+      "args": {
+        "label": "bug",
+        "number": 101,
+        "repo": "acme/web"
+      },
+      "output": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: Add dark mode\nBody: Would love a dark theme for night use."
+      },
+      "output": "feature"
+    },
+    {
+      "tool": "add_label",
+      "args": {
+        "label": "feature",
+        "number": 102,
+        "repo": "acme/web"
+      },
+      "output": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: How do I reset my password?\nBody: Cannot find the option."
+      },
+      "output": "question"
+    },
+    {
+      "tool": "add_label",
+      "args": {
+        "label": "question",
+        "number": 103,
+        "repo": "acme/web"
+      },
+      "output": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "post_summary",
+      "args": {
+        "repo": "acme/web",
+        "text": "Labelled 3 issues: bug, feature, question"
+      },
+      "output": {
+        "url": "https://example.invalid/acme/web/summary"
+      }
+    }
+  ],
+  "outcome": {
+    "labelled": 3,
+    "labels": [
+      "bug",
+      "feature",
+      "question"
+    ]
+  },
+  "check_outcome": true
+}

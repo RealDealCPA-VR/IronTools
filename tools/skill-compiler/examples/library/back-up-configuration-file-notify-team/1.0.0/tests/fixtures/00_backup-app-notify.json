@@ -1,0 +1,51 @@
+{
+  "trace": "backup-app-notify",
+  "run_id": "backup-app-notify",
+  "params": {
+    "src": "/etc/app/config.yaml",
+    "dest_dir": "/backups/2026-12-01",
+    "channel": "#ops"
+  },
+  "calls": [
+    {
+      "tool": "read_file",
+      "args": {
+        "path": "/etc/app/config.yaml"
+      },
+      "output": "port: 8080\nworkers: 4\n"
+    },
+    {
+      "tool": "checksum",
+      "args": {
+        "content": "port: 8080\nworkers: 4\n"
+      },
+      "output": "sha256:7994c310a4e77b97"
+    },
+    {
+      "tool": "write_file",
+      "args": {
+        "content": "port: 8080\nworkers: 4\n",
+        "path": "/backups/2026-12-01/config.yaml"
+      },
+      "output": {
+        "bytes": 22,
+        "path": "/backups/2026-12-01/config.yaml"
+      }
+    },
+    {
+      "tool": "notify",
+      "args": {
+        "channel": "#ops",
+        "message": "Backed up /etc/app/config.yaml to /backups/2026-12-01/config.yaml (sha256:7994c310a4e77b97)"
+      },
+      "output": {
+        "delivered": true
+      }
+    }
+  ],
+  "outcome": {
+    "backup": "/backups/2026-12-01/config.yaml",
+    "checksum": "sha256:7994c310a4e77b97"
+  },
+  "check_outcome": true
+}

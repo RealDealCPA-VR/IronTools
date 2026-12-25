@@ -1,0 +1,40 @@
+{
+  "trace": "backup-db-quiet",
+  "run_id": "backup-db-quiet",
+  "params": {
+    "src": "/etc/db/postgres.conf",
+    "dest_dir": "/backups/2026-12-02"
+  },
+  "calls": [
+    {
+      "tool": "read_file",
+      "args": {
+        "path": "/etc/db/postgres.conf"
+      },
+      "output": "max_connections = 200\nshared_buffers = 1GB\n"
+    },
+    {
+      "tool": "checksum",
+      "args": {
+        "content": "max_connections = 200\nshared_buffers = 1GB\n"
+      },
+      "output": "sha256:1ec0d6d273b99981"
+    },
+    {
+      "tool": "write_file",
+      "args": {
+        "content": "max_connections = 200\nshared_buffers = 1GB\n",
+        "path": "/backups/2026-12-02/postgres.conf"
+      },
+      "output": {
+        "bytes": 43,
+        "path": "/backups/2026-12-02/postgres.conf"
+      }
+    }
+  ],
+  "outcome": {
+    "backup": "/backups/2026-12-02/postgres.conf",
+    "checksum": "sha256:1ec0d6d273b99981"
+  },
+  "check_outcome": true
+}

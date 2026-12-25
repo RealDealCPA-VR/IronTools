@@ -1,0 +1,245 @@
+{
+  "name": "back-up-configuration-file-notify-team",
+  "version": "1.0.0",
+  "description": "Back up a configuration file and notify the team",
+  "goal": "Back up a configuration file and notify the team",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "src": {
+        "type": "string",
+        "description": "Run input 'src'."
+      },
+      "dest_dir": {
+        "type": "string",
+        "description": "Run input 'dest_dir'."
+      },
+      "channel": {
+        "type": "string",
+        "description": "Run input 'channel'."
+      }
+    },
+    "required": [
+      "src",
+      "dest_dir"
+    ],
+    "additionalProperties": true
+  },
+  "parameter_details": [
+    {
+      "name": "src",
+      "schema": {
+        "type": "string",
+        "description": "Run input 'src'."
+      },
+      "required": true,
+      "default": null,
+      "origin": "input",
+      "examples": [
+        "/etc/app/config.yaml",
+        "/etc/db/postgres.conf",
+        "/srv/web/nginx.conf"
+      ]
+    },
+    {
+      "name": "dest_dir",
+      "schema": {
+        "type": "string",
+        "description": "Run input 'dest_dir'."
+      },
+      "required": true,
+      "default": null,
+      "origin": "input",
+      "examples": [
+        "/backups/2026-12-01",
+        "/backups/2026-12-02",
+        "/mnt/archive/web"
+      ]
+    },
+    {
+      "name": "channel",
+      "schema": {
+        "type": "string",
+        "description": "Run input 'channel'."
+      },
+      "required": false,
+      "default": null,
+      "origin": "input",
+      "examples": [
+        "#ops",
+        "#infra"
+      ]
+    }
+  ],
+  "tools": [
+    "read_file",
+    "checksum",
+    "write_file",
+    "notify"
+  ],
+  "program": {
+    "steps": [
+      {
+        "var": "s1",
+        "tool": "read_file",
+        "args": {
+          "path": {
+            "ref": "params.src"
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1,
+          2
+        ],
+        "note": "Read the source file first so the checksum matches what we copy",
+        "type": "step"
+      },
+      {
+        "var": "s2",
+        "tool": "checksum",
+        "args": {
+          "content": {
+            "ref": "s1"
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1,
+          2
+        ],
+        "note": null,
+        "type": "step"
+      },
+      {
+        "var": "s3",
+        "tool": "write_file",
+        "args": {
+          "content": {
+            "ref": "s1"
+          },
+          "path": {
+            "template": [
+              {
+                "ref": "params.dest_dir"
+              },
+              {
+                "lit": "/"
+              },
+              {
+                "basename": {
+                  "ref": "params.src"
+                }
+              }
+            ]
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": false,
+        "condition": null,
+        "presence": [
+          0,
+          1,
+          2
+        ],
+        "note": null,
+        "type": "step"
+      },
+      {
+        "var": "s4",
+        "tool": "notify",
+        "args": {
+          "channel": {
+            "ref": "params.channel"
+          },
+          "message": {
+            "template": [
+              {
+                "lit": "Backed up "
+              },
+              {
+                "ref": "params.src"
+              },
+              {
+                "lit": " to "
+              },
+              {
+                "ref": "s3",
+                "path": [
+                  "path"
+                ]
+              },
+              {
+                "lit": " ("
+              },
+              {
+                "ref": "s2"
+              },
+              {
+                "lit": ")"
+              }
+            ]
+          }
+        },
+        "kind": "tool",
+        "model": null,
+        "optional": true,
+        "condition": {
+          "ref": "params.channel"
+        },
+        "presence": [
+          0,
+          2
+        ],
+        "note": "A channel was given, so tell people where the backup is",
+        "type": "step"
+      }
+    ]
+  },
+  "returns": {
+    "object": {
+      "backup": {
+        "ref": "s3",
+        "path": [
+          "path"
+        ]
+      },
+      "checksum": {
+        "ref": "s2"
+      }
+    }
+  },
+  "returns_complete": true,
+  "source_traces": [
+    "backup-app-notify",
+    "backup-db-quiet",
+    "backup-web-notify"
+  ],
+  "warnings": [],
+  "quality": {
+    "score": 0.95,
+    "grade": "A",
+    "coverage": 1.0,
+    "trace_acceptance": 1.0,
+    "consistency": 0.75,
+    "generality": 1.0,
+    "parameter_economy": 1.0,
+    "parameters": 3,
+    "promoted_parameters": 0,
+    "steps": 4,
+    "loops": 0,
+    "optional_steps": 1,
+    "traces_used": 3,
+    "traces_given": 3,
+    "compiler": "skill_compiler/0.1.0"
+  }
+}

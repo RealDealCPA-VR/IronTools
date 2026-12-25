@@ -1,0 +1,82 @@
+{
+  "trace": "triage-api",
+  "run_id": "triage-api",
+  "params": {
+    "repo": "acme/api"
+  },
+  "calls": [
+    {
+      "tool": "list_issues",
+      "args": {
+        "repo": "acme/api",
+        "state": "open"
+      },
+      "output": [
+        {
+          "body": "Requests over 30s fail with 504.",
+          "number": 7,
+          "title": "Timeout on /v1/orders"
+        },
+        {
+          "body": "Offsets are slow on big tables.",
+          "number": 9,
+          "title": "Support pagination cursors"
+        }
+      ]
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: Timeout on /v1/orders\nBody: Requests over 30s fail with 504."
+      },
+      "output": "bug"
+    },
+    {
+      "tool": "add_label",
+      "args": {
+        "label": "bug",
+        "number": 7,
+        "repo": "acme/api"
+      },
+      "output": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: Support pagination cursors\nBody: Offsets are slow on big tables."
+      },
+      "output": "feature"
+    },
+    {
+      "tool": "add_label",
+      "args": {
+        "label": "feature",
+        "number": 9,
+        "repo": "acme/api"
+      },
+      "output": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "post_summary",
+      "args": {
+        "repo": "acme/api",
+        "text": "Labelled 2 issues: bug, feature"
+      },
+      "output": {
+        "url": "https://example.invalid/acme/api/summary"
+      }
+    }
+  ],
+  "outcome": {
+    "labelled": 2,
+    "labels": [
+      "bug",
+      "feature"
+    ]
+  },
+  "check_outcome": true
+}

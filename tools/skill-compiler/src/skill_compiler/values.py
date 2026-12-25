@@ -333,8 +333,13 @@ def _bounded(text: str, start: int, end: int, piece: str) -> bool:
     if len(piece) >= MIN_SUBSTRING and not piece.replace(".", "").isdigit():
         return True
     before = text[start - 1] if start > 0 else ""
+    before2 = text[start - 2] if start > 1 else ""
     after = text[end] if end < len(text) else ""
-    return not (before.isalnum() or before == ".") and not (after.isalnum() or after == ".")
+    after2 = text[end + 1] if end + 1 < len(text) else ""
+    # a "." only glues when it continues a number (e.g. "5" inside "1.5" or "5.25")
+    glued_before = before.isalnum() or (before == "." and before2.isdigit())
+    glued_after = after.isalnum() or (after == "." and after2.isdigit())
+    return not glued_before and not glued_after
 
 
 def _cover(target: str, occ: list[tuple[int, int, Source]], key: Any) -> list[dict[str, Any]] | None:
@@ -367,8 +372,8 @@ def template_candidates(target: str, srcs: list[Source], limit: int = 3) -> list
         if src.kind in ("collection", "index"):
             continue
         piece = _text_forms(src)
-        if not piece or piece == target:
-            continue
+        if not piece or (piece == target and isinstance(src.value, str)):
+            continue  # whole-string equality is an exact match, found elsewhere
         start = target.find(piece)
         while start >= 0:
             if _bounded(target, start, start + len(piece), piece):

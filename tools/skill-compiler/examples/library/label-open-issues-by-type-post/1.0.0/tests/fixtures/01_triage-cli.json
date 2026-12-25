@@ -1,0 +1,58 @@
+{
+  "trace": "triage-cli",
+  "run_id": "triage-cli",
+  "params": {
+    "repo": "acme/cli"
+  },
+  "calls": [
+    {
+      "tool": "list_issues",
+      "args": {
+        "repo": "acme/cli",
+        "state": "open"
+      },
+      "output": [
+        {
+          "body": "pip error about long paths.",
+          "number": 55,
+          "title": "Install fails on Windows"
+        }
+      ]
+    },
+    {
+      "tool": "llm",
+      "args": {
+        "prompt": "Classify this GitHub issue as bug, feature or question. Reply with one word.\nTitle: Install fails on Windows\nBody: pip error about long paths."
+      },
+      "output": "bug"
+    },
+    {
+      "tool": "add_label",
+      "args": {
+        "label": "bug",
+        "number": 55,
+        "repo": "acme/cli"
+      },
+      "output": {
+        "ok": true
+      }
+    },
+    {
+      "tool": "post_summary",
+      "args": {
+        "repo": "acme/cli",
+        "text": "Labelled 1 issues: bug"
+      },
+      "output": {
+        "url": "https://example.invalid/acme/cli/summary"
+      }
+    }
+  ],
+  "outcome": {
+    "labelled": 1,
+    "labels": [
+      "bug"
+    ]
+  },
+  "check_outcome": true
+}

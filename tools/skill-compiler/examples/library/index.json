@@ -1,0 +1,66 @@
+{
+  "skills": {
+    "back-up-configuration-file-notify-team": {
+      "description": "Back up a configuration file and notify the team",
+      "latest": "1.0.0",
+      "versions": [
+        {
+          "bump": null,
+          "changes": [
+            "initial version"
+          ],
+          "grade": "A",
+          "path": "back-up-configuration-file-notify-team/1.0.0",
+          "quality": 0.95,
+          "source_traces": [
+            "backup-app-notify",
+            "backup-db-quiet",
+            "backup-web-notify"
+          ],
+          "version": "1.0.0"
+        }
+      ]
+    },
+    "label-open-issues-by-type-post": {
+      "description": "Label open issues by type and post a summary",
+      "latest": "1.0.0",
+      "versions": [
+        {
+          "bump": null,
+          "changes": [
+            "initial version"
+          ],
+          "grade": "A",
+          "path": "label-open-issues-by-type-post/1.0.0",
+          "quality": 0.975,
+          "source_traces": [
+            "triage-api",
+            "triage-cli",
+            "triage-web"
+          ],
+          "version": "1.0.0"
+        }
+      ]
+    },
+    "total-invoices-directory-write-report": {
+      "description": "Total the invoices in a directory and write a report",
+      "latest": "1.0.0",
+      "versions": [
+        {
+          "bump": null,
+          "changes": [
+            "initial version"
+          ],
+          "grade": "A",
+          "path": "total-invoices-directory-write-report/1.0.0",
+          "quality": 0.967,
+          "source_traces": [
+            "demo-invoice-success",
+            "demo-invoice-variant"
+          ],
+          "version": "1.0.0"
+        }
+      ]
+    }
+  }
+}
