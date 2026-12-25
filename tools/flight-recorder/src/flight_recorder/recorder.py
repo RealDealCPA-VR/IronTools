@@ -433,7 +433,7 @@ class Recorder:
         return st[-1] if st else None
 
     @contextlib.contextmanager
-    def span(self, name: str, **attrs: Any) -> Iterator[Span]:
+    def span(self, name: str, /, **attrs: Any) -> Iterator[Span]:
         """Group the events emitted inside the block under a named span."""
         sid = self.ids("span")
         handle = Span(sid, name, dict(attrs))

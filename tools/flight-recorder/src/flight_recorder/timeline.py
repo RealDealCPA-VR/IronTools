@@ -58,8 +58,12 @@ def build_tree(run: Run) -> Node:
         d = ev.data
         node: Node | None = None
         if ev.type == "span_start":
-            node = Node("span", str(d.get("name", "span")), ev.seq, _offset(run, ev),
-                        detail={"attrs": d.get("attrs")} if d.get("attrs") else {})
+            attrs = d.get("attrs") if isinstance(d.get("attrs"), dict) else {}
+            label = str(d.get("name", "span"))
+            if attrs:
+                label += " " + " ".join(f"{k}={short(v, 24) if not isinstance(v, str) else v}"
+                                        for k, v in attrs.items())
+            node = Node("span", label, ev.seq, _offset(run, ev), detail={"attrs": attrs} if attrs else {})
         elif ev.type == "tool_call":
             node = Node("tool", f"{d.get('tool')}({short(d.get('args'), 48)})", ev.seq, _offset(run, ev),
                         detail={"tool": d.get("tool"), "args": d.get("args")})

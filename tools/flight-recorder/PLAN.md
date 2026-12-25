@@ -101,31 +101,31 @@ All data-producing commands accept `--json`.
 ## Phases
 
 ### Phase 1 — core model
-- [ ] `trace.py`: event model, JSON-safe conversion, loader (tolerant of truncated tail), writer
-- [ ] `redact.py`: pattern + key-name redaction, configurable rules, email toggle
-- [ ] `recorder.py`: Recorder context manager, crash-safe incremental writes
-- [ ] `@rec.tool` decorator (bare and with name), latency, exceptions → `tool_result(ok=false)` + `error`
-- [ ] `rec.wrap_llm` (str or dict returns, token estimation), `decision`, `state` (before/after tracking), `observe`, `error`
-- [ ] nested spans via `rec.span()` and tool-inside-tool parenting
-- [ ] run_end status inference from exceptions; explicit `set_outcome` / `fail`
+- [x] `trace.py`: event model, JSON-safe conversion, loader (tolerant of truncated tail), writer
+- [x] `redact.py`: pattern + key-name redaction, configurable rules, email toggle
+- [x] `recorder.py`: Recorder context manager, crash-safe incremental writes
+- [x] `@rec.tool` decorator (bare and with name), latency, exceptions → `tool_result(ok=false)` + `error`
+- [x] `rec.wrap_llm` (str or dict returns, token estimation), `decision`, `state` (before/after tracking), `observe`, `error`
+- [x] nested spans via `rec.span()` and tool-inside-tool parenting
+- [x] run_end status inference from exceptions; explicit `set_outcome` / `fail`
 
 ### Phase 2 — engines
-- [ ] `storage.py`: RunStore with SQLite index, query/filter, reindex, import
-- [ ] `replay.py`: Replayer cassette, strict + lenient modes, first divergence seq, recorded-error replay
-- [ ] `diff.py`: aligned event diff, field-level changes, outcome diff
-- [ ] `stats.py`: per-run and aggregate stats
-- [ ] `validate.py`: schema, seq ordering, run_start/run_end, call_id pairing, parent references
+- [x] `storage.py`: RunStore with SQLite index, query/filter, reindex, import
+- [x] `replay.py`: Replayer cassette, strict + lenient modes, first divergence seq, recorded-error replay
+- [x] `diff.py`: aligned event diff, field-level changes, outcome diff
+- [x] `stats.py`: per-run and aggregate stats
+- [x] `validate.py`: schema, seq ordering, run_start/run_end, call_id pairing, parent references
 
 ### Phase 3 — CLI and outputs
-- [ ] `timeline.py`: tree + text rendering
-- [ ] `html.py`: self-contained viewer (no external assets)
-- [ ] `cli.py`: all nine commands with `--json`
-- [ ] `demo.py`: deterministic demo agent + scenarios
+- [x] `timeline.py`: tree + text rendering
+- [x] `html.py`: self-contained viewer (no external assets)
+- [x] `cli.py`: all nine commands with `--json`
+- [x] `demo.py`: deterministic demo agent + scenarios
 
 ### Phase 4 — tests, examples, docs
-- [ ] unit tests per engine, end-to-end CLI tests via subprocess
-- [ ] `examples/`: demo agent script, three sample runs (success, failure, variant), regeneration script
-- [ ] README with quickstart, CLI reference, API example, interop notes
+- [x] unit tests per engine, end-to-end CLI tests via subprocess
+- [x] `examples/`: demo agent script, three sample runs (success, failure, variant), regeneration script
+- [x] README with quickstart, CLI reference, API example, interop notes
 
 ## Test strategy
 
