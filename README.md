@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-4cc9f0?style=for-the-badge&logo=python&logoColor=white&labelColor=0b0f17" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/runtime%20deps-zero-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="zero runtime dependencies"/>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/RealDealCPA-VR/IronTools/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0b0f17" alt="CI status"/></a>
-  <img src="https://img.shields.io/badge/tests-1%2C831%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="1,831 tests passing"/>
+  <img src="https://img.shields.io/badge/tests-2%2C043%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="2,043 tests passing"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b388ff?style=for-the-badge&labelColor=0b0f17" alt="MIT license"/></a>
 </p>
 
@@ -467,22 +467,23 @@ Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and
 
 | | Tool | Source lines | Test lines | Tests | |
 |---|---|--:|--:|--:|---|
-| 01 | [skill-compiler](tools/skill-compiler) | 3,111 | 863 | **66** | `████` |
-| 02 | [exception-engine](tools/exception-engine) | 3,963 | 1,527 | **133** | `████████` |
-| 03 | [workflow-distiller](tools/workflow-distiller) | 2,898 | 1,185 | **104** | `██████` |
+| 01 | [skill-compiler](tools/skill-compiler) | 3,563 | 1,121 | **70** | `████` |
+| 02 | [exception-engine](tools/exception-engine) | 4,633 | 1,844 | **138** | `████████` |
+| 03 | [workflow-distiller](tools/workflow-distiller) | 3,349 | 1,426 | **108** | `██████` |
 | 04 | [state-inspector](tools/state-inspector) | 5,965 | 2,393 | **280** | `████████████████` |
 | 05 | [knowledge-compiler](tools/knowledge-compiler) | 5,322 | 1,400 | **130** | `███████` |
-| 06 | [flight-recorder](tools/flight-recorder) | 3,626 | 1,079 | **88** | `█████` |
-| 07 | [code-indexer](tools/code-indexer) | 4,346 | 1,301 | **83** | `█████` |
+| 06 | [flight-recorder](tools/flight-recorder) | 6,995 | 2,163 | **113** | `██████` |
+| 07 | [code-indexer](tools/code-indexer) | 7,760 | 2,128 | **103** | `██████` |
 | 08 | [scenario-generator](tools/scenario-generator) | 4,523 | 1,027 | **101** | `██████` |
-| 09 | [objective-verifier](tools/objective-verifier) | 3,162 | 1,145 | **137** | `████████` |
-| 10 | [model-profiler](tools/model-profiler) | 3,277 | 1,199 | **111** | `██████` |
-| 11 | [context-optimizer](tools/context-optimizer) | 3,371 | 911 | **74** | `████` |
-| 12 | [environment-cloner](tools/environment-cloner) | 3,298 | 1,224 | **110** | `██████` |
-| 13 | [gui-mapper](tools/gui-mapper) | 3,882 | 1,547 | **251** | `██████████████` |
-| 14 | [experiment-engine](tools/experiment-engine) | 2,791 | 1,068 | **76** | `████` |
+| 09 | [objective-verifier](tools/objective-verifier) | 3,642 | 1,442 | **142** | `████████` |
+| 10 | [model-profiler](tools/model-profiler) | 3,627 | 1,570 | **118** | `███████` |
+| 11 | [context-optimizer](tools/context-optimizer) | 3,514 | 1,053 | **78** | `████` |
+| 12 | [environment-cloner](tools/environment-cloner) | 3,638 | 1,605 | **125** | `███████` |
+| 13 | [gui-mapper](tools/gui-mapper) | 5,034 | 2,387 | **261** | `███████████████` |
+| 14 | [experiment-engine](tools/experiment-engine) | 3,572 | 1,425 | **81** | `█████` |
 | 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
-| | **Total** | **56,752** | **19,115** | **1,831** | 15 / 15 suites green |
+| — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 5,279 | 2,564 | **108** | `██████` |
+| | **Total** | **73,633** | **26,794** | **2,043** | 16 / 16 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
