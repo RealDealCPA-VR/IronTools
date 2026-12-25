@@ -12,9 +12,9 @@ from typing import Any
 from . import __version__
 from .models import ErrorEvent, ExceptionInfo, SEVERITIES, severity_rank
 from .normalize import annotate
-from .parsers import FORMATS, iter_paths, parse_file
+from .parsers import FORMATS, iter_parse_file, iter_paths, parse_file
 from .remediation import build_runbook, classify, execute_runbook
-from .report import fmt_ts, render_report
+from .report import FORMATS as OUTPUT_FORMATS, fmt_ts, render_clusters, render_report_format, render_rule_tests
 from .rules import RuleError, RuleSet, generate_rules, run_cases, self_test
 from .store import Store, sparkline
 from .testgen import generate_test, parse_tool_map
@@ -24,6 +24,14 @@ DEFAULT_DB = ".exception-engine.db"
 
 def _out(obj: Any) -> None:
     print(json.dumps(obj, indent=2, default=str, ensure_ascii=False))
+
+
+def _write_or_print(text: str, out: str | None) -> None:
+    if out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
 
 
 def _remediation_id(ev: ErrorEvent) -> str | None:
@@ -50,7 +58,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
     total = {"seen": 0, "added": 0, "duplicates": 0, "new_clusters": 0}
     with _open(args) as store:
         for p in iter_paths(args.paths):
-            events = parse_file(p, fmt=args.format, source=args.source)
+            events = iter_parse_file(p, fmt=args.format, source=args.source)
             res = store.add(events, remediation_for=_remediation_id)
             per_file.append({"file": str(p), **res.to_dict()})
             for k, v in res.to_dict().items():
@@ -68,19 +76,18 @@ def cmd_ingest(args: argparse.Namespace) -> int:
 
 
 def cmd_clusters(args: argparse.Namespace) -> int:
+    fmt = "json" if args.json else args.format
+    need_examples = 1 if fmt in ("sarif", "junit") else 0
     with _open(args) as store:
-        clusters = store.clusters(sort=args.sort, limit=args.limit, examples=0, min_count=args.min_count)
+        clusters = store.clusters(
+            sort=args.sort,
+            limit=args.limit,
+            offset=args.offset,
+            examples=need_examples,
+            min_count=args.min_count,
+        )
         trends = {c.fingerprint: store.trend(c.fingerprint) for c in clusters}
-    if args.json:
-        _out([dict(c.to_dict(with_examples=False), trend=trends[c.fingerprint]["direction"]) for c in clusters])
-        return 0
-    if not clusters:
-        print("no clusters (run `ingest` first)")
-        return 0
-    print(f"{'fingerprint':<16}  {'count':>5}  {'last seen':<16}  {'trend':<8}  {'class':<17}  failure")
-    for c in clusters:
-        print(f"{c.fingerprint:<16}  {c.count:>5}  {fmt_ts(c.last_seen):<16}  {trends[c.fingerprint]['direction']:<8}  "
-              f"{(c.remediation or '-'):<17}  {c.short_type}: {c.template[:70]}")
+    _write_or_print(render_clusters(clusters, trends, fmt), args.out)
     return 0
 
 
@@ -202,12 +209,8 @@ def cmd_test_rules(args: argparse.Namespace) -> int:
         raise ValueError(f"{args.cases}: expected a list of cases or {{\"cases\": [...]}}")
     results = run_cases(rules, cases)
     failed = [r for r in results if not r.passed]
-    if args.json:
-        _out({"passed": len(results) - len(failed), "failed": len(failed), "results": [r.to_dict() for r in results]})
-    else:
-        for r in results:
-            print(f"{'PASS' if r.passed else 'FAIL'}  {r.name}  matched={r.matched}" + (f"  -- {r.detail}" if r.detail else ""))
-        print(f"{len(results) - len(failed)}/{len(results)} rule cases passed")
+    fmt = "json" if args.json else args.format
+    _write_or_print(render_rule_tests(results, fmt, cases_uri=args.cases), args.out)
     return 1 if failed else 0
 
 
@@ -250,14 +253,16 @@ def cmd_remediate(args: argparse.Namespace) -> int:
 
 def cmd_report(args: argparse.Namespace) -> int:
     rules = RuleSet.load(args.rules) if args.rules else None
+    fmt = "json" if args.json else args.format
     with _open(args) as store:
-        md = render_report(store, rules=rules, top=args.top, title=args.title)
+        text = render_report_format(store, fmt, rules=rules, top=args.top, title=args.title)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(md, encoding="utf-8")
-        print(f"wrote report to {args.out}")
+        Path(args.out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+        if not args.json:
+            print(f"wrote report to {args.out}")
     else:
-        print(md)
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
     return 0
 
 
@@ -285,7 +290,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("clusters", help="list failure groups")
     s.add_argument("--sort", choices=["count", "last_seen", "first_seen", "type"], default="count")
     s.add_argument("--limit", type=int)
+    s.add_argument("--offset", type=int, default=0)
     s.add_argument("--min-count", type=int, default=1)
+    s.add_argument("--format", choices=list(OUTPUT_FORMATS), default="text")
+    s.add_argument("--out")
     add_json(s)
     s.set_defaults(func=cmd_clusters)
 
@@ -327,6 +335,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("test-rules", help="run rule test cases")
     s.add_argument("--rules", required=True)
     s.add_argument("--cases", required=True)
+    s.add_argument("--format", choices=list(OUTPUT_FORMATS), default="text")
+    s.add_argument("--out")
     add_json(s)
     s.set_defaults(func=cmd_test_rules)
 
@@ -344,11 +354,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_json(s)
     s.set_defaults(func=cmd_remediate)
 
-    s = sub.add_parser("report", help="markdown incident report")
+    s = sub.add_parser("report", help="incident report (md, text, json, sarif, junit, github-summary)")
     s.add_argument("--out")
     s.add_argument("--rules")
     s.add_argument("--top", type=int, default=10)
     s.add_argument("--title", default="Incident report")
+    s.add_argument("--format", choices=list(OUTPUT_FORMATS), default="md")
+    add_json(s)
     s.set_defaults(func=cmd_report)
     return p
 

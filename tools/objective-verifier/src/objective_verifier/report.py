@@ -1,19 +1,35 @@
-"""Renderers: markdown (humans), JSON (machines), JUnit XML (CI)."""
+"""Renderers: text, markdown, JSON, SARIF 2.1.0, JUnit XML, and GitHub Job Summary."""
 from __future__ import annotations
 
 import json
 import re
+import urllib.parse
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from typing import Any
 
-from .checks import explain_check
+from . import __version__
+from .checks import CheckResult, explain_check
 from .crosscheck import CrossCheckResult
 from .engine import NodeResult, VerificationResult
 from .nl import CompileResult
 from .spec import Check, Group, Node, Objective
 
+SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+SARIF_VERSION = "2.1.0"
+INFO_URI = "https://github.com/RealDealCPA-VR/IronTools"
+FORMATS = ("text", "json", "md", "sarif", "junit", "github-summary")
+
 ICON = {"pass": "✅", "fail": "❌", "error": "⚠️", "skipped": "⏭️"}
 VERDICT_ICON = {"ACHIEVED": "✅", "NOT_ACHIEVED": "❌", "PARTIAL": "🟡", "INCONCLUSIVE": "❔"}
+CROSSCHECK_ICON = {
+    "consistent": "✅",
+    "claimed_success_but_failed": "❌",
+    "overclaimed_partial": "🟡",
+    "claimed_failure_but_achieved": "⚠️",
+    "unverifiable": "❔",
+    "no_claim": "❔",
+}
 
 
 def _cell(v: Any, n: int = 80) -> str:
@@ -80,7 +96,183 @@ def render_json(result: VerificationResult) -> str:
     return json.dumps(result.to_dict(), indent=2, default=str, ensure_ascii=False)
 
 
-_XML_BAD_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+def render_text(result: VerificationResult) -> str:
+    c = result.counts
+    lines = [
+        f"Objective: {result.objective}",
+        f"Verdict: {result.verdict} (confidence {result.confidence:.2f}, score {result.score:.2f}, "
+        f"coverage {result.coverage:.0%})",
+        f"Counts: {c['pass']} passed, {c['fail']} failed, {c['error']} errors, {c['skipped']} skipped "
+        f"({result.duration_ms:.0f} ms)",
+    ]
+    if result.reasons:
+        lines.append("Reasons:")
+        for reason in result.reasons:
+            lines.append(f"  - {reason}")
+    lines.append("Checks:")
+    for r in result.checks:
+        tag = {"pass": "PASS", "fail": "FAIL", "error": "ERROR", "skipped": "SKIP"}.get(r.status, r.status.upper())
+        crit = " [critical]" if r.critical else ""
+        detail = r.message or r.evidence or ""
+        lines.append(f"  [{tag:<5}] {r.id} ({r.type}){crit}: {detail}")
+    return "\n".join(lines) + "\n"
+
+
+def _sarif_uri(raw: str | None, root: str | None = None, fallback: str = "objective.json") -> str:
+    if not raw:
+        return fallback
+    candidate = raw.strip()
+    if not candidate:
+        return fallback
+    if root:
+        try:
+            root_path = Path(root).resolve()
+            p = Path(candidate)
+            if p.is_absolute():
+                candidate = p.resolve().relative_to(root_path).as_posix()
+        except (OSError, ValueError):
+            pass
+    candidate = candidate.replace("\\", "/")
+    candidate = re.sub(r"^[A-Za-z]:/+", "", candidate)
+    while candidate.startswith("./"):
+        candidate = candidate[2:]
+    candidate = candidate.lstrip("/")
+    if not candidate or candidate in (".", ".."):
+        return fallback
+    encoded = urllib.parse.quote(candidate, safe="/-._~")
+    return encoded or fallback
+
+
+def _sarif_check_message(r: CheckResult) -> str:
+    parts = [f"[{r.id}] ({r.type}) {r.status}"]
+    if r.clause:
+        parts.append(f"clause: {r.clause}")
+    if r.message:
+        parts.append(r.message)
+    elif r.evidence:
+        parts.append(r.evidence)
+    if r.expected:
+        parts.append(f"expected: {r.expected}")
+    if r.observed is not None:
+        obs = r.observed if isinstance(r.observed, str) else json.dumps(r.observed, default=str, ensure_ascii=False)
+        parts.append(f"observed: {obs[:200]}")
+    return "; ".join(parts)
+
+
+def _sarif_location(uri: str, start_line: int | None = None) -> dict[str, Any]:
+    phys: dict[str, Any] = {"artifactLocation": {"uri": uri}}
+    if start_line is not None and start_line >= 1:
+        phys["region"] = {"startLine": int(start_line)}
+    return {"physicalLocation": phys}
+
+
+def _sarif_doc(rules: list[dict[str, Any]], results: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "$schema": SARIF_SCHEMA,
+        "version": SARIF_VERSION,
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "irontools-objective-verifier",
+                        "version": __version__,
+                        "informationUri": INFO_URI,
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+
+
+def render_sarif(result: VerificationResult) -> str:
+    rules_by_id: dict[str, dict[str, Any]] = {}
+    findings: list[dict[str, Any]] = []
+
+    def ensure_rule(rule_id: str, short_desc: str, default_level: str) -> None:
+        if rule_id not in rules_by_id:
+            rules_by_id[rule_id] = {
+                "id": rule_id,
+                "shortDescription": {"text": short_desc},
+                "defaultConfiguration": {"level": default_level},
+            }
+
+    for r in result.checks:
+        if r.status not in ("fail", "error"):
+            continue
+        rule_id = f"objective.{r.type}"
+        level = "error" if r.status == "fail" else "warning"
+        ensure_rule(rule_id, f"Objective verification check: {r.type}", level)
+        uri = _sarif_uri(r.artifact, root=result.root, fallback="objective.json")
+        findings.append({
+            "ruleId": rule_id,
+            "level": level,
+            "message": {"text": _sarif_check_message(r)},
+            "locations": [_sarif_location(uri)],
+            "properties": {
+                "checkId": r.id,
+                "checkType": r.type,
+                "status": r.status,
+                "critical": bool(r.critical),
+                "weight": float(r.weight),
+            },
+        })
+
+    if result.verdict != "ACHIEVED" and not findings:
+        rule_id = "objective.verdict"
+        level = "error" if result.verdict == "NOT_ACHIEVED" else "warning"
+        ensure_rule(rule_id, "Objective verification verdict not achieved", level)
+        reason_text = "; ".join(result.reasons) if result.reasons else f"verdict was {result.verdict}"
+        findings.append({
+            "ruleId": rule_id,
+            "level": level,
+            "message": {"text": f"Objective '{result.objective}' verdict {result.verdict}: {reason_text}"},
+            "locations": [_sarif_location("objective.json")],
+            "properties": {"verdict": result.verdict, "score": float(result.score)},
+        })
+
+    doc = _sarif_doc(list(rules_by_id.values()), findings)
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def render_github_summary(result: VerificationResult) -> str:
+    c = result.counts
+    icon = VERDICT_ICON.get(result.verdict, "❔")
+    lines = [
+        f"## {icon} Objective Verification: {result.objective}",
+        "",
+        "| Verdict | Confidence | Score | Coverage | Passed | Failed | Errors | Skipped | Duration |",
+        "|---|---|---|---|---|---|---|---|---|",
+        f"| {icon} **{result.verdict}** | {result.confidence:.2f} | {result.score:.2f} | {result.coverage:.0%} "
+        f"| {c['pass']} | {c['fail']} | {c['error']} | {c['skipped']} | {result.duration_ms:.0f} ms |",
+        "",
+    ]
+    if result.reasons:
+        lines += ["### Summary", ""] + [f"- {r}" for r in result.reasons] + [""]
+    lines += [
+        "### Checks",
+        "",
+        "| Status | Check | Type | Expected | Observed | Evidence |",
+        "|---|---|---|---|---|---|",
+    ]
+    for r in result.checks:
+        crit = " **(critical)**" if r.critical else ""
+        lines.append(
+            f"| {ICON.get(r.status, r.status)} `{r.status}` | `{r.id}`{crit} | `{r.type}` | "
+            f"{_cell(r.expected, 50)} | {_cell(r.observed, 40)} | {_cell(r.message or r.evidence, 90)} |"
+        )
+    lines.append("")
+    problems = [r for r in result.checks if r.status != "pass"]
+    if problems:
+        lines += ["<details>", f"<summary>Non-passing check details ({len(problems)})</summary>", ""]
+        for r in problems:
+            lines.append(f"- **{ICON.get(r.status, '')} `{r.id}` ({r.status})**: {_cell(r.message or r.evidence or r.expected, 200)}")
+        lines += ["", "</details>", ""]
+    return "\n".join(lines)
+
+
+_XML_BAD_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
 def _xml_safe(text: str) -> str:
@@ -120,10 +312,16 @@ def render_junit(result: VerificationResult) -> str:
 
 
 def render(result: VerificationResult, fmt: str) -> str:
+    if fmt == "text":
+        return render_text(result)
     if fmt == "json":
         return render_json(result)
+    if fmt == "sarif":
+        return render_sarif(result)
     if fmt == "junit":
         return render_junit(result)
+    if fmt == "github-summary":
+        return render_github_summary(result)
     if fmt in ("md", "markdown"):
         return render_markdown(result)
     raise ValueError(f"unknown format {fmt!r}")
@@ -206,3 +404,197 @@ def render_crosscheck(res: CrossCheckResult) -> str:
                 lines.append(f"| {ICON.get(r.status, r.status)} | `{r.id}` | {_cell(r.expected, 50)} | {_cell(r.message or r.evidence, 100)} |")
             lines.append("")
     return "\n".join(lines)
+
+
+def render_crosscheck_json(res: CrossCheckResult) -> str:
+    return json.dumps(res.to_dict(), indent=2, default=str, ensure_ascii=False)
+
+
+def render_crosscheck_text(res: CrossCheckResult) -> str:
+    lines = [
+        f"Cross-check status: {res.status} (discrepancy={res.discrepancy})",
+        f"Claimed: {res.claim.status} (source={res.claim.source})",
+    ]
+    if res.claim.text:
+        lines.append(f"Claim: {' '.join(res.claim.text.split())[:300]}")
+    if res.verification:
+        v = res.verification
+        lines.append(f"Objective verdict: {v.verdict} (confidence {v.confidence:.2f}, score {v.score:.2f})")
+    if res.claim_verification:
+        cv = res.claim_verification
+        lines.append(
+            f"Claim checks: {cv.counts['pass']} passed, {cv.counts['fail']} failed, "
+            f"{cv.counts['error'] + cv.counts['skipped']} unverifiable"
+        )
+    if res.flags:
+        lines.append("Flags:")
+        for fl in res.flags:
+            lines.append(f"  - {fl}")
+    if res.trace_warnings:
+        lines.append("Trace warnings:")
+        for w in res.trace_warnings:
+            lines.append(f"  - {w}")
+    return "\n".join(lines) + "\n"
+
+
+def render_crosscheck_sarif(res: CrossCheckResult, *, trace_uri: str | None = None) -> str:
+    rules_by_id: dict[str, dict[str, Any]] = {}
+    findings: list[dict[str, Any]] = []
+    default_uri = _sarif_uri(trace_uri, fallback="trace.jsonl")
+
+    def ensure_rule(rule_id: str, short_desc: str, default_level: str) -> None:
+        if rule_id not in rules_by_id:
+            rules_by_id[rule_id] = {
+                "id": rule_id,
+                "shortDescription": {"text": short_desc},
+                "defaultConfiguration": {"level": default_level},
+            }
+
+    for scope, vr in (("objective", res.verification), ("claim", res.claim_verification)):
+        if vr is None:
+            continue
+        for r in vr.checks:
+            if r.status not in ("fail", "error"):
+                continue
+            rule_id = f"crosscheck.{scope}.{r.type}"
+            level = "error" if r.status == "fail" else "warning"
+            ensure_rule(rule_id, f"Cross-check {scope} check failed: {r.type}", level)
+            uri = _sarif_uri(r.artifact, root=vr.root, fallback=default_uri)
+            findings.append({
+                "ruleId": rule_id,
+                "level": level,
+                "message": {"text": _sarif_check_message(r)},
+                "locations": [_sarif_location(uri)],
+                "properties": {"scope": scope, "checkId": r.id, "status": r.status},
+            })
+
+    for fl in res.flags:
+        rule_id = f"crosscheck.{res.status}" if res.discrepancy else "crosscheck.flag"
+        ensure_rule(rule_id, "Agent claim contradicted by independent evidence", "error")
+        findings.append({
+            "ruleId": rule_id,
+            "level": "error",
+            "message": {"text": fl},
+            "locations": [_sarif_location(default_uri)],
+            "properties": {"status": res.status, "claimed": res.claim.status},
+        })
+
+    for w in res.trace_warnings:
+        rule_id = "crosscheck.trace_warning"
+        ensure_rule(rule_id, "Internal inconsistency in agent trace", "warning")
+        findings.append({
+            "ruleId": rule_id,
+            "level": "warning",
+            "message": {"text": w},
+            "locations": [_sarif_location(default_uri)],
+            "properties": {"status": res.status},
+        })
+
+    doc = _sarif_doc(list(rules_by_id.values()), findings)
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def render_crosscheck_junit(res: CrossCheckResult) -> str:
+    suites = ET.Element("testsuites", {"name": "irontools-objective-verifier"})
+    suite = ET.SubElement(suites, "testsuite", {"name": "claim-crosscheck"})
+    tests = 0
+    failures = 0
+    errors = 0
+    skipped = 0
+    total_time = 0.0
+
+    for scope, vr in (("objective", res.verification), ("claim", res.claim_verification)):
+        if vr is None:
+            continue
+        total_time += vr.duration_ms / 1000.0
+        for r in vr.checks:
+            tests += 1
+            tc = ET.SubElement(
+                suite,
+                "testcase",
+                {
+                    "classname": f"crosscheck.{scope}.{r.type}",
+                    "name": _xml_safe(r.id),
+                    "time": f"{r.duration_ms / 1000:.3f}",
+                },
+            )
+            detail = _xml_safe(f"expected: {r.expected}\nobserved: {json.dumps(r.observed, default=str)}\nevidence: {r.evidence}")
+            if r.status == "fail":
+                failures += 1
+                ET.SubElement(tc, "failure", {"message": _xml_safe((r.message or r.evidence or "check failed")[:500])}).text = detail
+            elif r.status == "error":
+                errors += 1
+                ET.SubElement(tc, "error", {"message": _xml_safe((r.message or "check error")[:500])}).text = detail
+            elif r.status == "skipped":
+                skipped += 1
+                ET.SubElement(tc, "skipped", {"message": _xml_safe((r.message or "skipped")[:500])})
+
+    tests += 1
+    status_tc = ET.SubElement(suite, "testcase", {"classname": "crosscheck", "name": "claim-consistency", "time": "0.000"})
+    if res.discrepancy:
+        failures += 1
+        msg = _xml_safe(f"discrepancy: {res.status}")
+        body = _xml_safe("\n".join(res.flags or [f"claimed {res.claim.status}, status={res.status}"]))
+        ET.SubElement(status_tc, "failure", {"message": msg}).text = body
+    elif res.status == "unverifiable":
+        skipped += 1
+        ET.SubElement(status_tc, "skipped", {"message": "claim could not be verified"})
+
+    for el in (suite, suites):
+        el.set("tests", str(tests))
+        el.set("failures", str(failures))
+        el.set("errors", str(errors))
+        el.set("skipped", str(skipped))
+        el.set("time", f"{total_time:.3f}")
+    ET.indent(suites)
+    return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(suites, encoding="unicode") + "\n"
+
+
+def render_crosscheck_github_summary(res: CrossCheckResult) -> str:
+    icon = CROSSCHECK_ICON.get(res.status, "❔")
+    lines = [
+        f"## {icon} Claim Cross-Check: {res.status.upper().replace('_', ' ')}",
+        "",
+        "| Field | Value |",
+        "|---|---|",
+        f"| Status | {icon} `{res.status}` |",
+        f"| Discrepancy | {'❌ Yes' if res.discrepancy else '✅ No'} |",
+        f"| Claimed | **{res.claim.status}** ({res.claim.source}) |",
+    ]
+    if res.verification:
+        v = res.verification
+        lines.append(f"| Objective verdict | {VERDICT_ICON.get(v.verdict, '')} **{v.verdict}** (score {v.score:.2f}, confidence {v.confidence:.2f}) |")
+    if res.claim_verification:
+        cv = res.claim_verification
+        lines.append(f"| Concrete claims | {cv.counts['pass']} passed · {cv.counts['fail']} failed · {cv.counts['error'] + cv.counts['skipped']} unverifiable |")
+    lines.append("")
+    if res.flags:
+        lines += ["### Flags", ""] + [f"- ❌ {f}" for f in res.flags] + [""]
+    if res.trace_warnings:
+        lines += ["### Trace warnings", ""] + [f"- ⚠️ {w}" for w in res.trace_warnings] + [""]
+    for title, vr in (("Objective checks", res.verification), ("Claim checks", res.claim_verification)):
+        if vr and vr.checks:
+            lines += [f"### {title}", "", "| Status | Check | Type | Expected | Evidence |", "|---|---|---|---|---|"]
+            for r in vr.checks:
+                lines.append(
+                    f"| {ICON.get(r.status, r.status)} `{r.status}` | `{r.id}` | `{r.type}` | "
+                    f"{_cell(r.expected, 50)} | {_cell(r.message or r.evidence, 100)} |"
+                )
+            lines.append("")
+    return "\n".join(lines)
+
+
+def render_crosscheck_format(res: CrossCheckResult, fmt: str, *, trace_uri: str | None = None) -> str:
+    if fmt == "text":
+        return render_crosscheck_text(res)
+    if fmt == "json":
+        return render_crosscheck_json(res)
+    if fmt == "sarif":
+        return render_crosscheck_sarif(res, trace_uri=trace_uri)
+    if fmt == "junit":
+        return render_crosscheck_junit(res)
+    if fmt == "github-summary":
+        return render_crosscheck_github_summary(res)
+    if fmt in ("md", "markdown"):
+        return render_crosscheck(res)
+    raise ValueError(f"unknown format {fmt!r}")

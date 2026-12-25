@@ -1,17 +1,20 @@
 """Loading candidate sources: files, directories, docs, chat history, tool outputs, logs, IronTrace runs."""
 from __future__ import annotations
 
+from collections import deque
 import fnmatch
 import json
 import os
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Iterable, Iterator, Sequence
 
 from .model import CHAT, CODE, DOC, LOG, TEXT, TOOL, TRACE, Source
 
 SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", "env", ".tox", ".mypy_cache",
              ".pytest_cache", ".ruff_cache", "dist", "build", ".next", ".cache", "coverage", ".idea", ".vscode"}
 MAX_BYTES = 1_000_000
+MAX_TRACE_BYTES = 50_000_000
+MAX_TRACE_EVENTS = 10_000
 
 CODE_EXTS = {
     ".py": "python", ".pyi": "python", ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript",
@@ -84,8 +87,140 @@ def _looks_like_tool(obj) -> bool:
                                ("output" in i or "result" in i or "stdout" in i) for i in items[:5])
 
 
-def load_file(path: str | Path, base: str | Path | None = None, order: int = 0) -> Source | None:
+def iter_jsonl_file(path: str | Path, *, max_bytes: int | None = None) -> Iterator[dict]:
+    """Stream JSON dict records line by line from a JSONL file.
+
+    Handles UTF-8 BOM automatically and tolerates crash-truncated trailing lines without
+    loading the full raw text or splitting the entire file in memory.
+    """
     p = Path(path)
+    bytes_read = 0
+    if max_bytes is not None and max_bytes <= 0:
+        return
+    with p.open("r", encoding="utf-8-sig", errors="replace") as fh:
+        for raw in fh:
+            if max_bytes is not None:
+                line_bytes = len(raw.encode("utf-8", errors="replace"))
+                if bytes_read + line_bytes > max_bytes and bytes_read > 0:
+                    break
+                bytes_read += line_bytes
+            s = raw.strip()
+            if not s:
+                continue
+            try:
+                obj = json.loads(s)
+            except ValueError:
+                continue
+            if isinstance(obj, dict):
+                yield obj
+
+
+def _is_priority_trace_event(ev: dict) -> bool:
+    t = ev.get("type")
+    if t == "error":
+        return True
+    if t == "tool_result":
+        data = ev.get("data")
+        if isinstance(data, dict) and data.get("ok") is False:
+            return True
+    return False
+
+
+def load_trace_events(
+    path: str | Path,
+    *,
+    max_events: int | None = MAX_TRACE_EVENTS,
+    max_bytes: int | None = MAX_TRACE_BYTES,
+) -> list[dict]:
+    """Stream IronTrace JSONL events with bounded memory retention.
+
+    For traces within ``max_events``, every valid event is returned in order. For larger
+    traces, retains ``run_start`` (when present), priority error/failed-tool events, and
+    the most recent tail events up to ``max_events`` in original order.
+    """
+    if max_events is None:
+        return list(iter_jsonl_file(path, max_bytes=max_bytes))
+    if max_events <= 0:
+        return []
+    head_run_start: tuple[int, dict] | None = None
+    priority_cap = max(1, max_events // 2)
+    priority: deque[tuple[int, dict]] = deque(maxlen=priority_cap)
+    tail: deque[tuple[int, dict]] = deque(maxlen=max_events)
+    total = 0
+    for idx, ev in enumerate(iter_jsonl_file(path, max_bytes=max_bytes)):
+        total += 1
+        if head_run_start is None and ev.get("type") == "run_start":
+            head_run_start = (idx, ev)
+        if _is_priority_trace_event(ev):
+            priority.append((idx, ev))
+        tail.append((idx, ev))
+    if total <= max_events:
+        return [ev for _, ev in tail]
+    selected: dict[int, dict] = {}
+    if head_run_start is not None:
+        selected[head_run_start[0]] = head_run_start[1]
+    # Keep newest events first, then fill remaining budget with priority error events.
+    tail_items = list(tail)
+    priority_items = list(priority)
+    # Reserve slots for run_start + priority errors (up to priority_cap), rest for tail.
+    reserved_budget = min(len(priority_items), max(0, max_events - len(selected) - 1))
+    for idx, ev in priority_items[-reserved_budget:] if reserved_budget else []:
+        selected[idx] = ev
+    for idx, ev in reversed(tail_items):
+        if len(selected) >= max_events:
+            break
+        selected.setdefault(idx, ev)
+    return [selected[i] for i in sorted(selected)]
+
+
+def _sniff_jsonl_file(p: Path) -> tuple[str, str] | None:
+    try:
+        with p.open("rb") as bfh:
+            head = bfh.read(4096)
+    except OSError:
+        return None
+    if b"\x00" in head:
+        return None
+    try:
+        with p.open("r", encoding="utf-8-sig", errors="replace") as tfh:
+            for raw in tfh:
+                s = raw.strip()
+                if s:
+                    return detect_kind(p, s)
+    except OSError:
+        return None
+    return LOG, "jsonl"
+
+
+def load_file(
+    path: str | Path,
+    base: str | Path | None = None,
+    order: int = 0,
+    *,
+    max_trace_events: int | None = MAX_TRACE_EVENTS,
+    max_trace_bytes: int | None = MAX_TRACE_BYTES,
+) -> Source | None:
+    p = Path(path)
+    if p.suffix.lower() in (".jsonl", ".ndjson"):
+        try:
+            mtime = p.stat().st_mtime
+        except OSError:
+            return None
+        sniffed = _sniff_jsonl_file(p)
+        if sniffed is None:
+            return None
+        kind, lang = sniffed
+        if kind == TRACE:
+            events = load_trace_events(p, max_events=max_trace_events, max_bytes=max_trace_bytes)
+            return Source(
+                path=_display(p, Path(base) if base else None),
+                kind=TRACE,
+                text="",
+                lang=lang,
+                mtime=mtime,
+                data=events,
+                order=order,
+            )
     try:
         data = p.read_bytes()
     except OSError:

@@ -10,13 +10,21 @@ from typing import Any, Sequence
 from . import __version__
 from .compare import compare_results
 from .engine import Engine, clean_json, load_results, save_results
-from .report import leaderboard, render_html, render_markdown
+from .report import FORMATS, leaderboard, render, render_compare, render_gate, render_html, render_markdown
 from .selection import _fmt
 from .spec import SpecError, load_experiment, validate
 
 
 def _print_json(data: Any) -> None:
     print(json.dumps(clean_json(data), indent=2, default=repr))
+
+
+def _write_or_print(text: str, out: str | None) -> None:
+    if out:
+        Path(out).parent.mkdir(parents=True, exist_ok=True)
+        Path(out).write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    else:
+        sys.stdout.write(text if text.endswith("\n") else text + "\n")
 
 
 def _progress(unit: dict[str, Any], done: int, total: int) -> None:
@@ -71,7 +79,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         exp.tournament.enabled = True
     if args.keep_workdirs:
         exp.execution.keep_workdirs = True
-    engine = Engine(exp, progress=None if (args.quiet or args.json) else _progress)
+    fmt = "json" if args.json else args.format
+    quiet_progress = args.quiet or fmt in ("json", "sarif", "junit")
+    engine = Engine(exp, progress=None if quiet_progress else _progress)
     if args.dry_run:
         try:
             problems = validate(exp)
@@ -79,7 +89,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         except Exception as exc:  # noqa: BLE001
             print(f"error: {exc}", file=sys.stderr)
             return 2
-        if args.json:
+        if fmt == "json":
             _print_json({**plan, "problems": problems})
         else:
             print(f"dry run of {plan['experiment']}: {len(plan['candidates'])} candidates x {plan['cases']} cases "
@@ -101,12 +111,23 @@ def cmd_run(args: argparse.Namespace) -> int:
     save_results(results, out)
     if args.report:
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)
-        text = render_html(results) if args.report.endswith((".html", ".htm")) else render_markdown(results)
+        if args.report.endswith((".html", ".htm")):
+            rep_fmt = "html"
+        elif args.report.endswith(".sarif"):
+            rep_fmt = "sarif"
+        elif args.report.endswith(".xml"):
+            rep_fmt = "junit"
+        else:
+            rep_fmt = "md"
+        text = render(results, rep_fmt, artifact_uri=args.experiment)
         Path(args.report).write_text(text, encoding="utf-8")
     d = results["decision"]
-    if args.json:
+    if fmt == "json":
         _print_json({"results": out, "status": d["status"], "winner": d["winner"], "tied": d["tied"],
                      "ranking": d["ranking"], "justification": d["justification"], "elapsed_s": results["elapsed_s"]})
+        return 0
+    if fmt != "text":
+        sys.stdout.write(render(results, fmt, artifact_uri=args.experiment))
         return 0
     print()
     _print_board(results)
@@ -133,8 +154,11 @@ def cmd_report(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    fmt = args.format or ("html" if args.out and args.out.endswith((".html", ".htm")) else "md")
-    text = render_html(results) if fmt == "html" else render_markdown(results)
+    if args.json:
+        fmt = "json"
+    else:
+        fmt = args.format or ("html" if args.out and args.out.endswith((".html", ".htm")) else "md")
+    text = render(results, fmt, artifact_uri=args.results)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(text, encoding="utf-8")
@@ -142,6 +166,36 @@ def cmd_report(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(text)
     return 0
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    try:
+        results = load_results(args.results)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    d = results["decision"]
+    gate_map = d.get("gate", {})
+    reasons: list[str] = []
+    if not results.get("input_integrity", True):
+        reasons.append("input integrity mismatch detected")
+    if d.get("status") == "no_eligible":
+        reasons.append("no eligible candidate passed the correctness gate")
+    if args.require_winner and d.get("status") != "winner":
+        reasons.append(f"expected a single winner, got status={d.get('status')}")
+    if args.fail_on_gated:
+        gated = [name for name, g in gate_map.items() if not g.get("passed", True)]
+        if gated:
+            reasons.append(f"gated-out candidates: {', '.join(sorted(gated))}")
+    if args.candidate:
+        if args.candidate not in gate_map:
+            reasons.append(f"candidate {args.candidate!r} not found in results")
+        elif not gate_map[args.candidate].get("passed", True):
+            reasons.append(f"candidate {args.candidate!r} failed the correctness gate")
+    passed = not reasons
+    fmt = "json" if args.json else args.format
+    _write_or_print(render_gate(results, fmt, passed=passed, reasons=reasons, artifact_uri=args.results), args.out)
+    return 0 if passed else 1
 
 
 def cmd_leaderboard(args: argparse.Namespace) -> int:
@@ -164,22 +218,8 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     cmp = compare_results(old, new, alpha=args.alpha, min_effect=args.min_effect, min_change=args.min_change)
-    if args.json:
-        _print_json(cmp)
-    else:
-        print(f"comparable cases: {cmp['comparable_cases']}")
-        if cmp["mismatched_inputs"]:
-            print(f"WARNING: inputs differ for cases {', '.join(cmp['mismatched_inputs'])} (excluded)")
-        for k, (a, b) in cmp["environment_changes"].items():
-            print(f"environment: {k}: {a} -> {b}")
-        print(f"winner: {cmp['winner_old'] or cmp['status_old']} -> {cmp['winner_new'] or cmp['status_new']}"
-              + ("  (CHANGED)" if cmp["winner_changed"] else ""))
-        print(f"\n{'candidate':<22}{'metric':<14}{'new/old':>9}{'p':>9}{'delta':>8}  verdict")
-        for r in cmp["rows"]:
-            ratio = f"{r['ratio']:.3f}" if isinstance(r.get("ratio"), (int, float)) else "—"
-            p = f"{r['p_value']:.3g}" if r.get("p_value") is not None else "—"
-            dl = f"{r['delta']:+.2f}" if r.get("delta") is not None else "—"
-            print(f"{r['candidate']:<22}{r['metric']:<14}{ratio:>9}{p:>9}{dl:>8}  {r['verdict']}")
+    fmt = "json" if args.json else args.format
+    _write_or_print(render_compare(cmp, fmt, artifact_uri=args.new), args.out)
     if args.fail_on_regression and cmp["regressions"]:
         return 3
     return 0
@@ -211,14 +251,26 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--keep-workdirs", action="store_true")
     r.add_argument("--dry-run", action="store_true", help="validate and show the plan without running anything")
     r.add_argument("--quiet", "-q", action="store_true")
-    r.add_argument("--json", action="store_true")
+    r.add_argument("--format", choices=list(FORMATS), default="text")
+    r.add_argument("--json", action="store_true", help="shorthand for --format json")
     r.set_defaults(func=cmd_run)
 
     rp = sub.add_parser("report", help="render a report from a results file")
     rp.add_argument("results")
-    rp.add_argument("--format", choices=["md", "html"])
+    rp.add_argument("--format", choices=["text", "json", "md", "html", "sarif", "junit", "github-summary"])
+    rp.add_argument("--json", action="store_true", help="shorthand for --format json")
     rp.add_argument("--out")
     rp.set_defaults(func=cmd_report)
+
+    g = sub.add_parser("gate", help="check correctness/winner gates on a results file")
+    g.add_argument("results")
+    g.add_argument("--require-winner", action="store_true", help="fail unless a single statistical winner emerged")
+    g.add_argument("--fail-on-gated", action="store_true", help="fail if any candidate was gated out")
+    g.add_argument("--candidate", help="require a specific candidate to pass the correctness gate")
+    g.add_argument("--format", choices=list(FORMATS), default="text")
+    g.add_argument("--json", action="store_true", help="shorthand for --format json")
+    g.add_argument("--out")
+    g.set_defaults(func=cmd_gate)
 
     lb = sub.add_parser("leaderboard", help="print the ranked leaderboard")
     lb.add_argument("results")
@@ -232,7 +284,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--min-effect", type=float, default=0.147, help="minimum |Cliff's delta| to report a change")
     c.add_argument("--min-change", type=float, default=0.05, help="minimum relative change of the median (0.05 = 5%%)")
     c.add_argument("--fail-on-regression", action="store_true", help="exit 3 if any regression is detected")
-    c.add_argument("--json", action="store_true")
+    c.add_argument("--format", choices=list(FORMATS), default="text")
+    c.add_argument("--out")
+    c.add_argument("--json", action="store_true", help="shorthand for --format json")
     c.set_defaults(func=cmd_compare)
     return p
 

@@ -9,7 +9,27 @@ description = "Parallel Experiment Engine: run competing implementations on iden
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
+authors = [{name = "IronTools Contributors"}]
+keywords = ["irontools", "ai-agents", "benchmarking", "experiments", "statistics", "sarif", "junit", "ci-cd"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/RealDealCPA-VR/IronTools"
+Repository = "https://github.com/RealDealCPA-VR/IronTools"
+Issues = "https://github.com/RealDealCPA-VR/IronTools/issues"
 
 [project.optional-dependencies]
 psutil = ["psutil>=5"]

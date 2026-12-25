@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS occurrences (
     ingested_at REAL
 );
 CREATE INDEX IF NOT EXISTS idx_occ_fp ON occurrences(fingerprint);
+CREATE INDEX IF NOT EXISTS idx_occ_fp_ts ON occurrences(fingerprint, ts);
+CREATE INDEX IF NOT EXISTS idx_occ_ts ON occurrences(ts);
 CREATE TABLE IF NOT EXISTS clusters (
     fingerprint TEXT PRIMARY KEY,
     exc_type TEXT NOT NULL,
@@ -37,6 +39,9 @@ CREATE TABLE IF NOT EXISTS clusters (
     sources_json TEXT NOT NULL DEFAULT '[]',
     remediation TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_clusters_remediation ON clusters(remediation);
+CREATE INDEX IF NOT EXISTS idx_clusters_type_sig ON clusters(exc_type, stack_signature);
+CREATE INDEX IF NOT EXISTS idx_clusters_count ON clusters(count DESC, last_seen DESC);
 CREATE TABLE IF NOT EXISTS artifacts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kind TEXT NOT NULL,
@@ -76,6 +81,9 @@ class Store:
         self.conn = sqlite3.connect(self.path, timeout=15.0)
         try:
             self.conn.row_factory = sqlite3.Row
+            self.conn.execute("PRAGMA busy_timeout=15000;")
+            self.conn.execute("PRAGMA journal_mode=WAL;")
+            self.conn.execute("PRAGMA synchronous=NORMAL;")
             self.conn.executescript(SCHEMA)
         except Exception:
             self.conn.close()
@@ -174,7 +182,7 @@ class Store:
         return c
 
     def clusters(self, sort: str = "count", limit: int | None = None, examples: int = 1,
-                 min_count: int = 1) -> list[Cluster]:
+                 min_count: int = 1, offset: int = 0) -> list[Cluster]:
         order = {
             "count": "count DESC, last_seen DESC",
             "last_seen": "last_seen DESC, count DESC",
@@ -185,6 +193,8 @@ class Store:
             raise ValueError(f"unknown sort {sort!r}")
         if limit is not None and limit < 0:
             raise ValueError("limit must be >= 0")
+        if offset < 0:
+            raise ValueError("offset must be >= 0")
         if examples < 0:
             raise ValueError("examples must be >= 0")
         if min_count < 0:
@@ -192,9 +202,17 @@ class Store:
         sql = f"SELECT * FROM clusters WHERE count >= ? ORDER BY {order}, fingerprint"
         params: list[Any] = [min_count]
         if limit is not None:
-            sql += " LIMIT ?"
-            params.append(limit)
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+        elif offset > 0:
+            sql += " LIMIT -1 OFFSET ?"
+            params.append(offset)
         return [self._cluster_from_row(r, examples) for r in self.conn.execute(sql, params)]
+
+    def list_clusters(self, sort: str = "count", limit: int | None = None, examples: int = 1,
+                      min_count: int = 1, offset: int = 0) -> list[Cluster]:
+        """Paginated alias for :meth:`clusters`."""
+        return self.clusters(sort=sort, limit=limit, examples=examples, min_count=min_count, offset=offset)
 
     def resolve(self, prefix: str) -> str:
         """Resolve a fingerprint prefix to a full fingerprint (must be unambiguous)."""
@@ -218,9 +236,11 @@ class Store:
         row = self.conn.execute("SELECT * FROM clusters WHERE fingerprint=?", (fp,)).fetchone()
         return self._cluster_from_row(row, examples)
 
-    def occurrences(self, fingerprint: str | None = None, limit: int | None = None) -> list[ErrorEvent]:
+    def occurrences(self, fingerprint: str | None = None, limit: int | None = None, offset: int = 0) -> list[ErrorEvent]:
         if limit is not None and limit < 0:
             raise ValueError("limit must be >= 0")
+        if offset < 0:
+            raise ValueError("offset must be >= 0")
         sql = "SELECT event_json FROM occurrences"
         params: list[Any] = []
         if fingerprint:
@@ -228,8 +248,11 @@ class Store:
             params.append(fingerprint)
         sql += " ORDER BY COALESCE(ts, 0) DESC, id DESC"
         if limit is not None:
-            sql += " LIMIT ?"
-            params.append(limit)
+            sql += " LIMIT ? OFFSET ?"
+            params.extend([limit, offset])
+        elif offset > 0:
+            sql += " LIMIT -1 OFFSET ?"
+            params.append(offset)
         return [ErrorEvent.from_dict(json.loads(r[0])) for r in self.conn.execute(sql, params)]
 
     def artifacts(self, kind: str | None = None) -> list[dict[str, Any]]:

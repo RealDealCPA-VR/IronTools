@@ -13,7 +13,14 @@ from .crosscheck import cross_check
 from .engine import PARTIAL, verify
 from .jsonpath import JsonPathError
 from .nl import StubJudge, compile_objective
-from .report import explain_objective, render, render_compile, render_crosscheck, render_junit
+from .report import (
+    FORMATS,
+    explain_objective,
+    render,
+    render_compile,
+    render_crosscheck_format,
+    render_junit,
+)
 from .spec import SpecError, load_objective
 
 USAGE_ERROR = 4
@@ -58,7 +65,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
     if args.text:
         compiled = compile_objective(args.text, db=args.db, trace=args.trace, root=args.root, use_judge=args.use_judge)
         obj: Any = compiled.objective
-        if compiled.unparsed and not args.json:
+        fmt_eff = "json" if args.json else args.format
+        if compiled.unparsed and fmt_eff not in ("json", "sarif", "junit"):
             print("note: unparsed clauses were not verified: " + "; ".join(compiled.unparsed), file=sys.stderr)
     elif args.spec:
         obj = load_objective(args.spec, root=args.root)
@@ -135,10 +143,8 @@ def cmd_check_trace(args: argparse.Namespace) -> int:
         raise SpecError("check-trace needs a TRACE file and/or --claim")
     res = cross_check(claim_text=args.claim, trace=args.trace, objective=objective, root=args.root,
                       allow_python=args.allow_python, judge=_judge(args))
-    if args.json:
-        _write_or_print(json.dumps(res.to_dict(), indent=2, default=str, ensure_ascii=False), args.out)
-    else:
-        _write_or_print(render_crosscheck(res), args.out)
+    fmt = "json" if args.json else args.format
+    _write_or_print(render_crosscheck_format(res, fmt, trace_uri=args.trace), args.out)
     if res.discrepancy:
         return 1
     return 3 if res.status == "unverifiable" else 0
@@ -159,7 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("spec", nargs="?", help="objective spec (JSON)")
     s.add_argument("--text", help="natural-language objective instead of a spec")
     common(s)
-    s.add_argument("--format", choices=["md", "json", "junit"], default="md")
+    s.add_argument("--format", choices=list(FORMATS), default="md")
     s.add_argument("--json", action="store_true", help="shorthand for --format json")
     s.add_argument("--out", help="write the report here")
     s.add_argument("--junit", help="also write JUnit XML here")
@@ -195,9 +201,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--objective", help="objective in natural language")
     s.add_argument("--root")
     s.add_argument("--out")
+    s.add_argument("--format", choices=list(FORMATS), default="md")
     s.add_argument("--allow-python", action="store_true")
     s.add_argument("--judge-answers")
-    s.add_argument("--json", action="store_true")
+    s.add_argument("--json", action="store_true", help="shorthand for --format json")
     s.set_defaults(func=cmd_check_trace)
     return p
 

@@ -435,7 +435,8 @@ def parse_json_reports(objs: Iterable[Any], source: str | None = None, filename:
 # --------------------------------------------------------------------------------------
 # IronTrace
 # --------------------------------------------------------------------------------------
-def parse_irontrace(events: list[dict[str, Any]], source: str | None = None, filename: str = "<trace>") -> list[ErrorEvent]:
+def parse_irontrace(events: Iterable[dict[str, Any]], source: str | None = None,
+                    filename: str = "<trace>") -> list[ErrorEvent]:
     """Extract failures from IronTrace events: ``error`` events and failed ``tool_result``s."""
     src = source or "irontrace"
     calls: dict[tuple[str, str], dict[str, Any]] = {}
@@ -640,10 +641,119 @@ def parse_string(text: str, fmt: str = "auto", source: str | None = None, filena
     return events
 
 
-def parse_file(path: str | Path, fmt: str = "auto", source: str | None = None) -> list[ErrorEvent]:
+def iter_jsonl_file(path: str | Path, *, tolerant: bool = True) -> Iterator[Any]:
+    """Stream JSON objects line by line from a JSONL file (UTF-8 BOM and truncated-tail safe)."""
     p = Path(path)
+    with p.open("r", encoding="utf-8-sig", errors="replace") as fh:
+        for raw in fh:
+            s = raw.strip()
+            if not s:
+                continue
+            try:
+                yield json.loads(s)
+            except json.JSONDecodeError:
+                if not tolerant:
+                    raise
+
+
+def _sniff_file_format(path: Path, max_lines: int = 64, max_chars: int = 65536) -> tuple[str, bool]:
+    """Inspect only the head of ``path`` to detect format and whether line-by-line JSONL streaming applies."""
+    sample_lines: list[str] = []
+    chars = 0
+    with path.open("r", encoding="utf-8-sig", errors="replace") as fh:
+        for raw in fh:
+            s = raw.strip()
+            if not s:
+                continue
+            sample_lines.append(s)
+            chars += len(raw)
+            if len(sample_lines) >= max_lines or chars >= max_chars:
+                break
+    if not sample_lines:
+        return "text", False
+    first = sample_lines[0]
+    if not (first.startswith("{") or first.startswith("[")):
+        return "text", False
+    # Check whether the first line is a complete JSON object (JSONL) vs multi-line JSON document / array.
+    try:
+        first_obj = json.loads(first)
+    except json.JSONDecodeError:
+        return "maybe_json", False
+    if isinstance(first_obj, list):
+        if len(sample_lines) == 1:
+            if first_obj and all(_is_irontrace_event(o) for o in first_obj):
+                return "irontrace", False
+            return "json", False
+        # Multi-line file whose lines are JSON arrays is unusual; fall back to full parser.
+        return "maybe_json", False
+    if not isinstance(first_obj, dict):
+        return "maybe_json", False
+    sample_objs: list[Any] = [first_obj]
+    bad_non_json = 0
+    for s in sample_lines[1:]:
+        try:
+            sample_objs.append(json.loads(s))
+        except json.JSONDecodeError:
+            if not s.startswith(("{", "[")):
+                bad_non_json += 1
+    if bad_non_json > 0 and len(sample_objs) <= bad_non_json:
+        return "text", False
+    irontrace_hits = sum(1 for o in sample_objs if _is_irontrace_event(o))
+    if irontrace_hits >= max(1, len(sample_objs) // 2):
+        return "irontrace", True
+    return "json", True
+
+
+def _iter_json_reports(objs: Iterable[Any], source: str | None = None, filename: str = "<json>") -> Iterator[ErrorEvent]:
+    for idx, obj in enumerate(objs):
+        if not isinstance(obj, dict):
+            continue
+        if isinstance(obj.get("errors"), list) and not _first(obj, _TYPE_KEYS):
+            yield from _iter_json_reports(obj["errors"], source, filename)
+            continue
+        ev = event_from_report(obj, source, f"{filename}#{idx}")
+        if ev is not None:
+            yield ev
+
+
+def iter_parse_file(path: str | Path, fmt: str = "auto", source: str | None = None,
+                    annotate_events: bool = True) -> Iterator[ErrorEvent]:
+    """Stream ErrorEvents from a file, using O(1)-per-line streaming for JSONL / IronTrace files."""
+    if fmt not in FORMATS:
+        raise ValueError(f"unknown format {fmt!r}; expected one of {FORMATS}")
+    p = Path(path)
+    filename = str(p)
+    effective_fmt = fmt
+    is_jsonl = False
+    if fmt in ("auto", "json", "irontrace"):
+        sniffed, is_jsonl = _sniff_file_format(p)
+        if fmt == "auto":
+            if sniffed == "maybe_json":
+                is_jsonl = False
+            else:
+                effective_fmt = sniffed
+        elif not is_jsonl and sniffed in ("json", "irontrace"):
+            # Explicit json/irontrace on single-document JSON; handle below.
+            pass
+    if is_jsonl and effective_fmt == "json":
+        for ev in _iter_json_reports(iter_jsonl_file(p, tolerant=True), source, filename):
+            if annotate_events:
+                annotate(ev)
+            yield ev
+        return
+    if is_jsonl and effective_fmt == "irontrace":
+        dicts = (o for o in iter_jsonl_file(p, tolerant=True) if isinstance(o, dict))
+        for ev in parse_irontrace(dicts, source, filename):
+            if annotate_events:
+                annotate(ev)
+            yield ev
+        return
     text = p.read_text(encoding="utf-8", errors="replace")
-    return parse_string(text, fmt=fmt, source=source, filename=str(p))
+    yield from parse_string(text, fmt=fmt, source=source, filename=filename, annotate_events=annotate_events)
+
+
+def parse_file(path: str | Path, fmt: str = "auto", source: str | None = None) -> list[ErrorEvent]:
+    return list(iter_parse_file(path, fmt=fmt, source=source))
 
 
 def iter_paths(paths: Iterable[str | Path]) -> Iterator[Path]:

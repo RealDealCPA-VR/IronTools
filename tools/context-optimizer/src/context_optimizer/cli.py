@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Sequence
 
 from . import __version__
-from .chunking import ChunkOptions
+from .chunking import ChunkOptions, chunk_source
 from .compress import render
 from .evaluate import evaluate, format_table, load_dataset
 from .model import LEVEL_BY_NAME, LEVEL_NAMES
@@ -174,7 +174,14 @@ def cmd_tokens(args) -> int:
         rows.append({"path": "<stdin>", "chars": len(text), "tokens": est.count(text)})
     else:
         for s in load_sources(args.sources, base=args.base, excludes=args.exclude or ()):
-            rows.append({"path": s.path, "chars": len(s.text), "tokens": est.count(s.text)})
+            if not s.text and s.data:
+                chunks = chunk_source(s)
+                chars = sum(len(c.text) for c in chunks)
+                toks = sum(est.count(c.text) for c in chunks)
+            else:
+                chars = len(s.text)
+                toks = est.count(s.text)
+            rows.append({"path": s.path, "chars": chars, "tokens": toks})
     total = sum(r["tokens"] for r in rows)
     if args.json:
         print(json.dumps({"estimator": est.name, "files": rows, "total": total}, indent=2))

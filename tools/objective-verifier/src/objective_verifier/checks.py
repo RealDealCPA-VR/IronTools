@@ -67,6 +67,7 @@ class CheckResult:
     confidence: float = 1.0
     description: str = ""
     clause: str | None = None
+    artifact: str = ""
 
     @property
     def known(self) -> bool:
@@ -81,6 +82,8 @@ class CheckResult:
             d["description"] = self.description
         if self.clause:
             d["clause"] = self.clause
+        if self.artifact:
+            d["artifact"] = self.artifact
         return d
 
 
@@ -202,6 +205,18 @@ def run_check(check: Check, ctx: Context) -> CheckResult:
         if ct is None:
             raise SpecError(f"unknown check type {check.type!r}")
         params = _apply_alias_defaults(check.type, ctx.objective.substitute(dict(check.params)))
+        for key in ("path", "db", "trace", "dir", "cwd"):
+            raw_loc = params.get(key)
+            if isinstance(raw_loc, str) and raw_loc.strip():
+                try:
+                    resolved = ctx.objective.resolve_path(raw_loc)
+                    try:
+                        res.artifact = resolved.relative_to(ctx.objective.root).as_posix()
+                    except ValueError:
+                        res.artifact = raw_loc.replace("\\", "/")
+                except Exception:  # noqa: BLE001
+                    res.artifact = raw_loc.replace("\\", "/")
+                break
         out = ct.func(params, ctx)
         res.status = "pass" if out.passed else "fail"
         res.observed, res.expected, res.evidence, res.message = out.observed, out.expected, out.evidence, out.message
