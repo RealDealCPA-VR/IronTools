@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-state-inspector"
+version = "0.1.0"
+description = "Universal State Inspector: structured visibility into processes, ports, services, runtimes, databases and dependencies for agents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+psutil = ["psutil>=5.9"]
+test = ["pytest>=7"]
+
+[project.scripts]
+irontools-state-inspector = "state_inspector.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

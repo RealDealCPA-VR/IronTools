@@ -1,0 +1,154 @@
+"""Health checks: port responds, HTTP ok, file fresh, process alive, service running, command ok.
+
+A check is a dict with a ``type`` and type-specific fields::
+
+    {"type": "port", "port": 8080, "host": "127.0.0.1", "timeout": 2}
+    {"type": "http", "url": "http://127.0.0.1:8080/health", "status": 200, "contains": "ok"}
+    {"type": "file", "path": "logs/app.log", "max_age": 60, "min_size": 1, "contains": "ready"}
+    {"type": "process", "name": "^python", "min_count": 1}     # or {"pid": 1234}
+    {"type": "service", "name": "sshd"}
+    {"type": "command", "argv": ["git", "--version"], "exit_code": 0, "contains": "git"}
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from .query import Inspector
+from .runner import run_command
+
+CHECK_TYPES = ("port", "http", "file", "process", "service", "command")
+
+
+class HealthCheckError(ValueError):
+    pass
+
+
+def check_port(port: int, host: str = "127.0.0.1", timeout: float = 2.0) -> tuple[bool, str]:
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True, f"{host}:{port} accepts connections"
+    except OSError as exc:
+        return False, f"{host}:{port} refused: {exc.__class__.__name__}: {exc}"
+
+
+def check_http(url: str, status: int | None = 200, contains: str | None = None, timeout: float = 5.0, method: str = "GET") -> tuple[bool, str]:
+    if not url.lower().startswith(("http://", "https://")):
+        return False, f"unsupported URL scheme: {url}"
+    req = urllib.request.Request(url, method=method, headers={"User-Agent": "irontools-state-inspector"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - scheme checked above
+            code = resp.status
+            body = resp.read(1_000_000).decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        code, body = exc.code, ""
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return False, f"request failed: {exc}"
+    if status is not None and code != int(status):
+        return False, f"HTTP {code} (expected {status})"
+    if contains is not None and contains not in body:
+        return False, f"HTTP {code} but body lacks {contains!r}"
+    return True, f"HTTP {code}"
+
+
+def check_file(path: str, max_age: float | None = None, min_size: int | None = None, contains: str | None = None, now: float | None = None) -> tuple[bool, str]:
+    p = Path(path)
+    if not p.exists():
+        return False, f"{path} does not exist"
+    st = p.stat()
+    age = (now if now is not None else time.time()) - st.st_mtime
+    if max_age is not None and age > float(max_age):
+        return False, f"{path} is stale: modified {age:.0f}s ago (max {max_age}s)"
+    if min_size is not None and st.st_size < int(min_size):
+        return False, f"{path} is {st.st_size} bytes (min {min_size})"
+    if contains is not None:
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            return False, f"cannot read {path}: {exc}"
+        if contains not in text:
+            return False, f"{path} does not contain {contains!r}"
+    return True, f"{path} ok (age {age:.0f}s, {st.st_size} bytes)"
+
+
+def run_check(spec: dict[str, Any], inspector: Inspector | None = None) -> dict[str, Any]:
+    """Run a single health check spec and return a result dict (never raises for check failures)."""
+    if not isinstance(spec, dict) or spec.get("type") not in CHECK_TYPES:
+        raise HealthCheckError(f"invalid check {spec!r}; type must be one of {CHECK_TYPES}")
+    t = spec["type"]
+    name = spec.get("name_label") or spec.get("label") or _default_label(spec)
+    start = time.perf_counter()
+    try:
+        if t == "port":
+            ok, detail = check_port(int(spec["port"]), spec.get("host", "127.0.0.1"), float(spec.get("timeout", 2.0)))
+        elif t == "http":
+            ok, detail = check_http(spec["url"], spec.get("status", 200), spec.get("contains"), float(spec.get("timeout", 5.0)), spec.get("method", "GET"))
+        elif t == "file":
+            ok, detail = check_file(spec["path"], spec.get("max_age"), spec.get("min_size"), spec.get("contains"))
+        elif t == "process":
+            insp = inspector or Inspector()
+            if spec.get("pid") is not None:
+                res = insp.process_alive(pid=int(spec["pid"]))
+            else:
+                res = insp.process_alive(name=spec["name"])
+            count = res.get("count", int(res["alive"]))
+            min_count = int(spec.get("min_count", 1))
+            ok = count >= min_count
+            detail = f"{count} matching process(es) (min {min_count})"
+        elif t == "service":
+            insp = inspector or Inspector()
+            res = insp.service_status(spec["name"])
+            ok = res["running"]
+            detail = "running" if ok else ("found but not running" if res["found"] else "not found")
+        else:  # command
+            argv = spec["argv"]
+            if not isinstance(argv, list) or not argv:
+                raise HealthCheckError("command check needs a non-empty 'argv' list")
+            r = run_command(argv, timeout=float(spec.get("timeout", 10)), cwd=spec.get("cwd"))
+            expected = int(spec.get("exit_code", 0))
+            ok = r.error is None and r.returncode == expected
+            detail = f"exit {r.returncode}" if r.error is None else r.error
+            if ok and spec.get("contains") is not None and spec["contains"] not in (r.stdout + r.stderr):
+                ok, detail = False, f"output lacks {spec['contains']!r}"
+    except KeyError as exc:
+        raise HealthCheckError(f"{t} check missing field {exc}") from exc
+    return {"name": name, "type": t, "ok": bool(ok), "detail": detail, "duration_ms": round((time.perf_counter() - start) * 1000, 2)}
+
+
+def _default_label(spec: dict[str, Any]) -> str:
+    t = spec["type"]
+    if t == "port":
+        return f"port {spec.get('host', '127.0.0.1')}:{spec.get('port')}"
+    if t == "http":
+        return f"http {spec.get('url')}"
+    if t == "file":
+        return f"file {spec.get('path')}"
+    if t == "process":
+        return f"process {spec.get('name') or spec.get('pid')}"
+    if t == "service":
+        return f"service {spec.get('name')}"
+    return "command " + " ".join(map(str, spec.get("argv") or []))
+
+
+def run_checks(specs: list[dict[str, Any]], inspector: Inspector | None = None) -> dict[str, Any]:
+    insp = inspector
+    if insp is None and any(s.get("type") in ("process", "service") for s in specs):
+        insp = Inspector()
+    results = [run_check(s, insp) for s in specs]
+    passed = sum(1 for r in results if r["ok"])
+    return {"ok": passed == len(results), "passed": passed, "failed": len(results) - passed, "checks": results}
+
+
+def load_checks(path: str | Path) -> list[dict[str, Any]]:
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("checks", [])
+    if not isinstance(data, list):
+        raise HealthCheckError("checks file must contain a list or {\"checks\": [...]}")
+    return data
