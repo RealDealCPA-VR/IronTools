@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-model-profiler"
+version = "0.1.0"
+description = "Model Capability Profiler: empirically find the best local model per task category and route to it."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+irontools-model-profiler = "model_profiler.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
