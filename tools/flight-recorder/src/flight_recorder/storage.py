@@ -55,7 +55,7 @@ _WINDOWS_RESERVED = {
 def safe_filename(name: str, fallback: str = "run") -> str:
     """Sanitize an identifier into a portable, cross-platform filename stem."""
     safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name).strip(".")
-    if not safe or safe.upper() in _WINDOWS_RESERVED:
+    if not safe or safe.split(".", 1)[0].upper() in _WINDOWS_RESERVED:
         safe = f"_{safe}" if safe else fallback
     return safe
 

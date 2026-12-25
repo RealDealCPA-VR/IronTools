@@ -211,6 +211,17 @@ def test_interface_hardening_edge_cases():
     with pytest.raises(ValueError):
         to_python_stub(iface, class_name="class")
 
+    # Backslashes and quotes in app/window titles must not break generated Python syntax or emit SyntaxWarning
+    import warnings
+
+    for title in (r"C:\Users\alice\notes.txt - Notepad", r'App\s\d """quoted""'):
+        stub = to_python_stub({"app": title, "platform": "win", "actions": [], "groups": [], "forms": []})
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            ns: dict[str, object] = {}
+            exec(compile(stub, "<stub>", "exec"), ns)
+        assert title in str(ns["__doc__"])
+
     # Form whose controls are all nested inside fieldsets is still detected
     t_fs = html_to_tree(
         '<form aria-label="Checkout">'

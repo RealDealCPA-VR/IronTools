@@ -239,7 +239,7 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
 def validate_text(text: str, path: str | None = None, *, strict_types: bool = False) -> ValidationReport:
     rep = ValidationReport(path=path)
     objs: list[tuple[int, Any]] = []
-    for i, line in enumerate(text.splitlines(), start=1):
+    for i, line in enumerate(text.lstrip("\ufeff").splitlines(), start=1):
         if not line.strip():
             continue
         try:
@@ -252,7 +252,7 @@ def validate_text(text: str, path: str | None = None, *, strict_types: bool = Fa
 def validate_file(path: str | Path, *, strict_types: bool = False) -> ValidationReport:
     p = Path(path)
     try:
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         rep = ValidationReport(path=str(p))
         rep.error(None, "unreadable", str(exc))

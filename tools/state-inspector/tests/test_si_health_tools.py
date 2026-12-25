@@ -293,6 +293,11 @@ def test_health_hardening(http_server, tmp_path):
         run_check({"type": "port", "port": 80, "timeout": float("nan")})
     with pytest.raises(HealthCheckError):
         run_check({"type": "command", "argv": ["echo", "hi"], "timeout": 0})
+    # Malformed entries in run_checks raise HealthCheckError instead of KeyError/AttributeError
+    with pytest.raises(HealthCheckError):
+        run_checks([123])  # type: ignore[list-item]
+    with pytest.raises(HealthCheckError):
+        run_checks([{}])
     # load_checks wraps OSError/JSON errors as HealthCheckError and tolerates UTF-8 BOM
     with pytest.raises(HealthCheckError):
         load_checks(tmp_path / "missing.json")

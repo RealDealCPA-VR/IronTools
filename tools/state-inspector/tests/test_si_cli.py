@@ -195,3 +195,12 @@ def test_cli_serve_utf8_input():
     assert r.returncode == 0, r.stderr
     resp = json.loads(r.stdout.splitlines()[0])
     assert json.loads(resp["result"]["content"][0]["text"])["name"] == "café"
+
+
+@pytest.mark.parametrize("payload", ["[{}]", "[123]"])
+def test_cli_health_malformed_checks_entries(tmp_path, payload):
+    f = tmp_path / "bad_checks.json"
+    f.write_text(payload, encoding="utf-8")
+    r = run("health", "--checks", str(f))
+    assert r.returncode == 2
+    assert "error:" in r.stderr and "Traceback" not in r.stderr

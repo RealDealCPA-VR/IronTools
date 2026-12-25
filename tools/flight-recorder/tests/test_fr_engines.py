@@ -323,6 +323,8 @@ def test_store_wildcards_empty_ref_and_reserved_names(tmp_path: Path) -> None:
     with pytest.raises(KeyError):
         store.resolve(str(fake_dir))
     assert store.path_for("CON").name == "_CON.jsonl"
+    assert store.path_for("CON.1").name == "_CON.1.jsonl"
+    assert store.path_for("nul.foo").name == "_nul.foo.jsonl"
     assert store.path_for("..").name == "run.jsonl"
 
 

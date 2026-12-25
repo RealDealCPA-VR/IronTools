@@ -349,3 +349,19 @@ def test_start_closes_file_if_clock_fails(tmp_path: Path) -> None:
         rec.start()
     assert rec._writer is None and not rec._started
     out.unlink()  # would fail with PermissionError on Windows if file handle leaked
+
+
+def test_bom_trace_load_and_validate(tmp_path: Path) -> None:
+    from flight_recorder.validate import validate_text
+
+    with make(tmp_path) as rec:
+        rec.observe("note", "café")
+    raw = (tmp_path / "run.jsonl").read_text(encoding="utf-8")
+    bom_text = "\ufeff" + raw
+    bom_path = tmp_path / "bom.jsonl"
+    bom_path.write_bytes(b"\xef\xbb\xbf" + raw.encode("utf-8"))
+
+    assert load_run(bom_path).run_id == rec.run_id
+    assert loads_run(bom_text).run_id == rec.run_id
+    assert validate_file(bom_path).ok
+    assert validate_text(bom_text).ok

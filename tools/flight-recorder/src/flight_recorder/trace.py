@@ -294,7 +294,7 @@ def load_run(path: str | Path, *, tolerant: bool = True) -> Run:
     """Load an IronTrace file into a :class:`Run`."""
     p = Path(path)
     try:
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         raise
     except UnicodeDecodeError as exc:
@@ -306,7 +306,7 @@ def load_run(path: str | Path, *, tolerant: bool = True) -> Run:
 
 
 def loads_run(text: str, *, tolerant: bool = True) -> Run:
-    events, truncated = parse_lines(text.splitlines(), tolerant=tolerant)
+    events, truncated = parse_lines(text.lstrip("\ufeff").splitlines(), tolerant=tolerant)
     if not events:
         raise TraceError("no events")
     return Run(events=events, truncated=truncated)

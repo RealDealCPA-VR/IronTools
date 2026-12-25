@@ -282,7 +282,7 @@ def cmd_health(args: argparse.Namespace) -> int:
     if not checks:
         print("error: no checks given (use --port/--http/--file/--process/--service/--cmd/--checks)", file=sys.stderr)
         return 2
-    insp = Inspector(ctx=_ctx(args)) if any(c["type"] in ("process", "service") for c in checks) else None
+    insp = Inspector(ctx=_ctx(args)) if any(isinstance(c, dict) and c.get("type") in ("process", "service") for c in checks) else None
     report = run_checks(checks, insp)
     if args.json:
         print(_dump(report))

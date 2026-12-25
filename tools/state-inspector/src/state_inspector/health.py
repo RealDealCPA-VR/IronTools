@@ -192,7 +192,7 @@ def _default_label(spec: dict[str, Any]) -> str:
 
 def run_checks(specs: list[dict[str, Any]], inspector: Inspector | None = None) -> dict[str, Any]:
     insp = inspector
-    if insp is None and any(s.get("type") in ("process", "service") for s in specs):
+    if insp is None and any(isinstance(s, dict) and s.get("type") in ("process", "service") for s in specs):
         insp = Inspector()
     results = [run_check(s, insp) for s in specs]
     passed = sum(1 for r in results if r["ok"])
