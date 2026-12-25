@@ -123,7 +123,12 @@ def strip_python(text: str) -> str:
                 d = body[0]
                 if len(body) == 1:
                     continue  # keep a docstring that is the whole body (otherwise the def would be empty)
-                drop.update(range(d.lineno, (d.end_lineno or d.lineno) + 1))
+                start_l = d.lineno
+                end_l = d.end_lineno or d.lineno
+                node_l = getattr(node, "lineno", 0)
+                if start_l <= node_l or body[1].lineno <= end_l:
+                    continue  # one-line def/class or same-line statement: do not delete code
+                drop.update(range(start_l, end_l + 1))
     lines = src.split("\n")
     comment_cut: dict[int, int] = {}
     try:
@@ -201,6 +206,8 @@ class _Elider(ast.NodeTransformer):
             if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 keep.append(self.visit(s))
             elif isinstance(s, (ast.Assign, ast.AnnAssign)):
+                if s.value is not None and len(ast.unparse(s.value)) > 60:
+                    s.value = ast.Constant(Ellipsis)
                 keep.append(s)
         node.body = keep or [ast.Expr(ast.Constant(Ellipsis))]
         return node
@@ -302,8 +309,8 @@ def _signatures(chunk: Chunk) -> str:
         flush()
         return "\n".join(out)
     if chunk.kind == CHAT:
-        role, _, body = chunk.text.partition("] ")
-        return f"{role}] {_first_sentence(body, 240)}"
+        role, sep, body = chunk.text.partition("] ")
+        return f"{role}] {_first_sentence(body, 240)}" if sep else _first_sentence(chunk.text, 240)
     if chunk.kind in (LOG, TOOL, TRACE):
         lines = chunk.text.split("\n")
         keep = [lines[0]] + [l for l in lines[1:-1] if _ERRORISH.search(l)] + ([lines[-1]] if len(lines) > 1 else [])
@@ -334,8 +341,8 @@ def summary_line(chunk: Chunk) -> str:
                          and not re.match(r"^(=+|-+)\s*$", l))
         return f"{chunk.title}: {_first_sentence(body, 140)}"
     if chunk.kind == CHAT:
-        role, _, body = chunk.text.partition("] ")
-        return f"{role}] {_first_sentence(body, 120)}"
+        role, sep, body = chunk.text.partition("] ")
+        return f"{role}] {_first_sentence(body, 120)}" if sep else _first_sentence(chunk.text, 120)
     if chunk.kind in (LOG, TOOL, TRACE):
         errs = [l.strip() for l in chunk.text.split("\n") if _ERRORISH.search(l)]
         if errs:

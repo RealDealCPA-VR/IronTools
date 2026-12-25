@@ -92,27 +92,51 @@ def load_file(path: str | Path, base: str | Path | None = None, order: int = 0) 
         return None
     if len(data) > MAX_BYTES or b"\x00" in data[:4096]:
         return None
-    text = data.decode("utf-8", errors="replace").replace("\r\n", "\n")
+    text = data.decode("utf-8-sig", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
     kind, lang = detect_kind(p, text)
     src = Source(path=_display(p, Path(base) if base else None), kind=kind, text=text, lang=lang,
                  mtime=p.stat().st_mtime, order=order)
     if kind == CHAT:
         src.data = _parse_chat(p, text)
     elif kind == TRACE:
-        src.data = [json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]
+        src.data = _parse_trace(text)
     elif kind == TOOL:
         src.data = _parse_tool(p, text)
     return src
 
 
+def _parse_jsonl_dicts(text: str) -> list[dict]:
+    items: list[dict] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            obj = json.loads(s)
+        except ValueError:
+            continue
+        if isinstance(obj, dict):
+            items.append(obj)
+    return items
+
+
+def _parse_trace(text: str) -> list[dict]:
+    return _parse_jsonl_dicts(text)
+
+
 def _parse_chat(p: Path, text: str) -> list[dict]:
     if p.suffix.lower() in (".jsonl", ".ndjson"):
-        msgs = [json.loads(line) for line in text.splitlines() if line.strip()]
+        msgs = _parse_jsonl_dicts(text)
     else:
-        obj = json.loads(text)
-        msgs = obj.get("messages", []) if isinstance(obj, dict) else obj
+        try:
+            obj = json.loads(text)
+        except ValueError:
+            return [{"role": "user", "content": text, "ts": None}] if text.strip() else []
+        msgs = obj.get("messages", []) if isinstance(obj, dict) else (obj if isinstance(obj, list) else [])
     out = []
     for m in msgs:
+        if not isinstance(m, dict):
+            continue
         content = m.get("content", "")
         if isinstance(content, list):  # [{"type": "text", "text": ...}, ...]
             content = "\n".join(str(part.get("text", "")) if isinstance(part, dict) else str(part) for part in content)
@@ -122,12 +146,14 @@ def _parse_chat(p: Path, text: str) -> list[dict]:
 
 def _parse_tool(p: Path, text: str) -> list[dict]:
     if p.suffix.lower() in (".jsonl", ".ndjson"):
-        items = [json.loads(line) for line in text.splitlines() if line.strip()]
+        items = _parse_jsonl_dicts(text)
     else:
         obj = json.loads(text)
         items = obj if isinstance(obj, list) else [obj]
     out = []
     for it in items:
+        if not isinstance(it, dict):
+            continue
         output = it.get("output", it.get("result", it.get("stdout", "")))
         if not isinstance(output, str):
             output = json.dumps(output, indent=1, sort_keys=True)
@@ -185,17 +211,19 @@ def load_sources(paths: Sequence[str | Path], base: str | Path | None = None,
 def source_from_text(text: str, path: str = "<text>", kind: str | None = None, lang: str = "",
                      order: int = 0, mtime: float = 0.0) -> Source:
     """Build a source from an in-memory string (e.g. a tool output captured by an agent)."""
+    clean = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     if kind is None:
-        kind, lang2 = detect_kind(Path(path), text)
+        kind, lang2 = detect_kind(Path(path), clean)
         lang = lang or lang2
-    s = Source(path=path, kind=kind, text=text.replace("\r\n", "\n"), lang=lang, order=order, mtime=mtime)
+    s = Source(path=path, kind=kind, text=clean, lang=lang, order=order, mtime=mtime)
     if kind == CHAT:
-        s.data = _parse_chat(Path(path), text)
+        s.data = _parse_chat(Path(path), clean)
     elif kind == TRACE:
-        s.data = [json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]
+        s.data = _parse_trace(clean)
     elif kind == TOOL:
         try:
-            s.data = _parse_tool(Path(path), text)
+            parsed = _parse_tool(Path(path), clean)
+            s.data = parsed if parsed else [{"tool": path, "args": {}, "output": clean}]
         except ValueError:
-            s.data = [{"tool": path, "args": {}, "output": text}]
+            s.data = [{"tool": path, "args": {}, "output": clean}]
     return s

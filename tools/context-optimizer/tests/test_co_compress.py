@@ -104,3 +104,16 @@ def test_doc_and_log_compression():
     lc = chunk_source(source_from_text(log, "x.log"), ChunkOptions(log_window=100))
     joined = "\n".join(render(c, STRIPPED) for c in lc)
     assert "similar lines" in joined and "ERROR boom" in joined and "INFO tick 5" not in joined
+
+
+def test_strip_python_preserves_one_line_def_with_docstring():
+    src = 'def f(): """doc"""; return 1\n'
+    out = strip_python(src)
+    ast.parse(out)
+    assert "def f()" in out and "return 1" in out
+
+
+def test_chat_compression_without_role_prefix():
+    c = Chunk(id="c#1", source="c", kind="chat", text="Just plain chat text. Second sentence.")
+    assert not render(c, SIGNATURES).endswith("] ")
+    assert "Just plain chat text." in render(c, SUMMARY)

@@ -52,8 +52,14 @@ def pack_markdown(sel: Selection, header: bool = True) -> str:
             needed = [i for i in c.meta["imports"] if (c.source, i) not in imports_done]
             for i in needed:
                 imports_done.add((c.source, i))
-            if needed and needed[0] not in body:
-                body = "\n".join(needed) + "\n" + ("...\n" if c.start_line > 1 else "") + body
+            missing = [i for i in needed if i not in body]
+            if missing:
+                body = "\n".join(missing) + "\n" + ("...\n" if c.start_line > 1 else "") + body
+        if c.kind == CODE and c.meta.get("role") == "header":
+            for ln in body.splitlines():
+                s = ln.strip()
+                if s:
+                    imports_done.add((c.source, s))
         fence = _fence(body)
         lang = c.lang if c.kind == CODE else ("markdown" if c.lang in ("markdown", "rst") else "text")
         out.append("")

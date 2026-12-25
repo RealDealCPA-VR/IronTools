@@ -177,3 +177,28 @@ def test_in_memory_sources_and_paths(workdir):
     assert "a.py#L1-2" in sel.included_ids
     sel2 = co.optimize("why does alpha fail?", [workdir / "a.py"], 400)
     assert sel2.chunks
+    # single path (not wrapped in list) works too
+    sel3 = co.optimize("why does alpha fail?", workdir / "a.py", 400)
+    assert sel3.chunks
+
+
+def test_validation_and_levels_respected(project_chunks):
+    co = ContextOptimizer()
+    with pytest.raises(ValueError):
+        Weights.parse("parse=1")
+    with pytest.raises(ValueError):
+        Weights.parse("bm25")
+    with pytest.raises(ValueError):
+        Weights.parse("dependency_hops=-1")
+    with pytest.raises(ValueError):
+        co.optimize(BUG, project_chunks, 500, mode="invalid")
+    with pytest.raises(ValueError):
+        co.optimize(BUG, project_chunks, 500, levels=[])
+    # restricting levels to SUMMARY only also applies to required companions
+    sel = co.optimize(BUG, project_chunks, 400, levels=[SUMMARY])
+    assert sel.chunks and set(sel.levels.values()) == {SUMMARY}
+    # bands > num_perm does not crash or merge unrelated items
+    pairs = near_duplicates([("a", "one two three four five six seven eight nine"),
+                             ("b", "alpha beta gamma delta epsilon zeta eta theta iota")],
+                            num_perm=4, bands=16)
+    assert pairs == []

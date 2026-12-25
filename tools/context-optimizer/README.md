@@ -92,13 +92,13 @@ Evaluation on `examples/tasks.json` (6 tasks, pool of ~10k tokens, budgets 500â€
 ```text
 | strategy  | recall | precision | avg tokens | savings | perfect |
 |-----------|--------|-----------|------------|---------|---------|
-| optimizer | 0.90   | 0.57      | 714        | 93%     | 3/6     |
-| bm25      | 0.64   | 0.40      | 705        | 93%     | 1/6     |
+| optimizer | 0.92   | 0.55      | 712        | 93%     | 4/6     |
+| bm25      | 0.64   | 0.40      | 702        | 93%     | 1/6     |
 | random    | 0.06   | 0.02      | 714        | 93%     | 0/6     |
-| full      | 1.00   | 0.04      | 10407      | 0%      | 6/6     |
+| full      | 1.00   | 0.04      | 10251      | 0%      | 6/6     |
 ```
 
-With `--mode minimal` the optimizer keeps recall 0.90 at 670 tokens on average. Recall gives full
+With `--mode minimal` the optimizer keeps recall 0.92 at 668 tokens on average. Recall gives full
 credit for a gold chunk packed at `full`/`stripped` level and half credit at `signatures`.
 
 ## CLI reference
@@ -123,7 +123,7 @@ credit for a gold chunk packed at `full`/`stripped` level and half credit at `si
 | Command | Output |
 |---|---|
 | `select` | selected chunks with level, tokens, score and main reason (`--json`: manifest) |
-| `pack` | packed markdown (`-o FILE`, `--manifest FILE`, `--no-header`) |
+| `pack` | packed markdown (`-o FILE`, `--manifest FILE`, `--no-header`, `--json`) |
 | `explain` | included/excluded chunks with reasons (`--json`) |
 | `eval DATASET` | strategy comparison table (`--strategies`, `--mode`, `--budget`, `--task-id`, `--oracle`, `--per-task`, `--seed`, `--json`) |
 | `chunk SOURCE...` | chunks with token counts per level (`--show LEVEL`, `--json`) |

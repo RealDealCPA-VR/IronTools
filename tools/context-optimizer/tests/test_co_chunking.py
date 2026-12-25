@@ -197,3 +197,53 @@ def test_missing_source_raises(workdir):
 
     with pytest.raises(FileNotFoundError):
         load_sources([workdir / "nope"])
+
+
+def test_truncated_irontrace_and_utf8_bom_handled_gracefully(workdir):
+    events = [
+        {"v": 1, "run_id": "r1", "seq": 0, "ts": 1.0, "type": "run_start", "data": {"goal": "g"}},
+        {"v": 1, "run_id": "r1", "seq": 1, "ts": 1.1, "type": "tool_call", "span_id": "s1", "data": {"tool": "run", "args": {}}},
+    ]
+    truncated = "\ufeff" + "\n".join(json.dumps(e) for e in events) + '\n{"v":1,"run_id":"r1","seq":2,"trun'
+    f = workdir / "crashed.jsonl"
+    f.write_bytes(truncated.encode("utf-8"))
+    sources = load_sources([f], base=workdir)
+    assert len(sources) == 1 and sources[0].kind == TRACE
+    chunks = chunk_source(sources[0])
+    assert [c.id for c in chunks] == ["crashed.jsonl#seq-0-0", "crashed.jsonl#seq-1-1"]
+    mem = source_from_text(truncated, "mem.jsonl")
+    assert mem.kind == TRACE and len(chunk_source(mem)) == 2
+
+
+def test_python_chunking_edge_cases():
+    # Empty python file yields no chunks
+    assert chunk_source(source_from_text("   \n\n", "empty.py")) == []
+    # Line-1 comment before def is attached; function-local imports do not leak to sibling functions
+    code = "# top helper\ndef alpha():\n    import json\n    return json.dumps({})\n\n\ndef beta(json_data):\n    return json_data\n"
+    chunks = chunk_source(source_from_text(code, "m.py"))
+    alpha = next(c for c in chunks if c.symbol == "alpha")
+    beta = next(c for c in chunks if c.symbol == "beta")
+    assert alpha.start_line == 1 and alpha.text.startswith("# top helper")
+    assert beta.meta["imports"] == []
+    # Large class without methods stays a whole class chunk
+    big_attrs = "class Config:\n" + "\n".join(f"    KEY_{i} = 'value_{i}_long_constant'" for i in range(40)) + "\n"
+    cls_chunks = chunk_source(source_from_text(big_attrs, "cfg.py"), ChunkOptions(max_tokens=30))
+    assert len(cls_chunks) == 1 and cls_chunks[0].meta["role"] == "class"
+
+
+def test_brace_depths_with_multiline_escaped_string():
+    js = 'const s = "line1 \\\nline2";\n\nexport function greet() {\n  return s;\n}\n'
+    depths = _brace_depths(js)
+    assert len(depths) == len(js.split("\n"))
+    chunks = chunk_source(source_from_text(js, "a.js"))
+    assert any(c.symbol == "greet" for c in chunks)
+
+
+def test_trace_missing_seq_and_null_tool():
+    raw = '\n'.join([
+        json.dumps({"v": 1, "run_id": "r", "seq": 0, "type": "run_start", "data": {"goal": "x"}}),
+        json.dumps({"v": 1, "run_id": "r", "seq": None, "type": "tool_call", "data": {"tool": None}}),
+    ])
+    src = source_from_text(raw, "weird.jsonl", kind=TRACE)
+    chunks = chunk_source(src)
+    assert chunks and all("None" not in c.uses for c in chunks)

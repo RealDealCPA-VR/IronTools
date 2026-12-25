@@ -55,6 +55,7 @@ def near_duplicates(items: Sequence[tuple[str, str]], threshold: float = 0.8, k:
     only matched when identical (after whitespace normalisation).
     """
     mh = MinHasher(num_perm, seed)
+    bands = max(1, min(bands, num_perm))
     rows = max(1, num_perm // bands)
     sh: dict[str, set[int]] = {}
     sigs: dict[str, tuple[int, ...]] = {}

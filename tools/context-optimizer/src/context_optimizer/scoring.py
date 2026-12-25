@@ -15,6 +15,10 @@ _PROBLEM = re.compile(r"\b(errors?|exceptions?|fail(s|ed|ing|ures?)?|bugs?|crash
                       r"missing|doesn't|isn't|won't|cannot|can't)\b", re.I)
 
 
+_WEIGHT_FIELDS = frozenset({"bm25", "identifiers", "mentions", "recency", "prior", "evidence", "dependency",
+                             "dependency_hops"})
+
+
 @dataclass
 class Weights:
     bm25: float = 0.45
@@ -36,12 +40,20 @@ class Weights:
         for part in spec.split(","):
             if not part.strip():
                 continue
+            if "=" not in part:
+                raise ValueError(f"expected key=value in weight spec {part!r}")
             k, _, v = part.partition("=")
             k = k.strip()
             if k.startswith("prior."):
-                w.priors[k[6:]] = float(v)
-            elif hasattr(w, k) and k != "priors":
-                setattr(w, k, int(v) if k == "dependency_hops" else float(v))
+                kind = k[6:].strip()
+                if not kind:
+                    raise ValueError(f"missing kind in weight {k!r}")
+                w.priors[kind] = float(v)
+            elif k in _WEIGHT_FIELDS:
+                val = int(v) if k == "dependency_hops" else float(v)
+                if k == "dependency_hops" and val < 0:
+                    raise ValueError("dependency_hops must be non-negative")
+                setattr(w, k, val)
             else:
                 raise ValueError(f"unknown weight {k!r}")
         return w

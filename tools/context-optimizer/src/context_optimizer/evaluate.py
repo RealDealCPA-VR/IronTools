@@ -73,10 +73,10 @@ def gold_matches(spec: str, chunk: Chunk) -> bool:
     """
     if spec == chunk.id:
         return True
-    src = chunk.source
+    src = chunk.source.replace("\\", "/")
 
     def same_file(path: str) -> bool:
-        path = path.strip().lstrip("./")
+        path = path.strip().replace("\\", "/").lstrip("./")
         return src == path or src.endswith("/" + path)
 
     if "::" in spec:

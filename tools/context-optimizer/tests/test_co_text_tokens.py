@@ -64,3 +64,18 @@ def test_cached_estimator_counts_once():
     c = CachedEstimator(Spy())
     assert c.count("abc") == 3 and c.count("abc") == 3
     assert calls == ["abc"]
+
+
+def test_estimator_validation_and_fractional_chars():
+    assert CharEstimator(3.5).count("abcdefg") == 2
+    assert CharEstimator(0.5).count("ab") == 4
+    assert get_estimator("chars:3.5").count("abcdefg") == 2
+    assert get_estimator("chars").count("abcd") == 1
+    for bad in ("chars_bogus", "chars:", "chars:0", "chars:-2", "chars:abc", "tiktoken:"):
+        with pytest.raises(ValueError):
+            get_estimator(bad)
+    for cls in (HeuristicEstimator, CharEstimator):
+        with pytest.raises(ValueError):
+            cls(0)
+        with pytest.raises(ValueError):
+            cls(-1.5)

@@ -92,3 +92,23 @@ def test_help_lists_commands():
     for cmd in ("select", "pack", "explain", "eval", "chunk", "tokens"):
         assert cmd in out
     assert "0.1.0" in run("--version").stdout
+
+
+def test_cli_edge_cases_stdin_only_pack_json_tokens_exclude(workdir):
+    # --stdin-source works without positional file/dir sources
+    out = run("select", "disk full error", "--stdin-source", "deploy.log", "-b", "200",
+              stdin="10:00 ERROR disk full — UTF-8 €\n").stdout
+    assert "deploy.log" in out
+    # pack --json returns markdown + manifest JSON
+    p = json.loads(run("pack", TASK, str(EX / "project"), "-b", "500", "--json").stdout)
+    assert "markdown" in p and p["manifest"]["format"] == "context-optimizer/manifest"
+    # tokens honours --exclude
+    tok_all = json.loads(run("tokens", str(EX / "project" / "billing"), "--json").stdout)
+    tok_ex = json.loads(run("tokens", str(EX / "project" / "billing"), "--exclude", "legacy_*.py", "--json").stdout)
+    assert any("legacy_tax.py" in f["path"] for f in tok_all["files"])
+    assert not any("legacy_tax.py" in f["path"] for f in tok_ex["files"])
+    # invalid --levels and eval --budget 0 return exit 2 with helpful messages
+    bad_lvl = run("select", TASK, str(EX / "project"), "--levels", "bogus", check=False)
+    assert bad_lvl.returncode == 2 and "unknown compression level" in bad_lvl.stderr
+    bad_b = run("eval", str(EX / "tasks.json"), "--budget", "0", check=False)
+    assert bad_b.returncode == 2 and "budget" in bad_b.stderr

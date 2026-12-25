@@ -13,6 +13,7 @@ from .compress import render
 from .evaluate import evaluate, format_table, load_dataset
 from .model import LEVEL_BY_NAME, LEVEL_NAMES
 from .optimizer import STRATEGIES, ContextOptimizer
+from .pack import pack_order
 from .scoring import Weights
 from .sources import load_sources, source_from_text
 from .tokens import get_estimator
@@ -40,11 +41,12 @@ def _pool(args, co: ContextOptimizer):
     paths = list(args.sources or [])
     if args.task_file and args.task:  # with --task-file the first positional is a source, not the task
         paths.insert(0, args.task)
-    if not paths:
-        raise CliError("give at least one source file or directory")
-    sources = load_sources(paths, base=args.base, excludes=args.exclude or ())
-    if getattr(args, "stdin_source", None):
-        sources.append(source_from_text(sys.stdin.read(), path=args.stdin_source, order=len(sources)))
+    stdin_name = getattr(args, "stdin_source", None)
+    if not paths and not stdin_name:
+        raise CliError("give at least one source file or directory (or --stdin-source)")
+    sources = load_sources(paths, base=args.base, excludes=args.exclude or ()) if paths else []
+    if stdin_name:
+        sources.append(source_from_text(sys.stdin.read(), path=stdin_name, order=len(sources)))
     if not sources:
         raise CliError("no readable sources found")
     return co.chunk(sources)
@@ -55,8 +57,14 @@ def _select(args):
     task = _task(args)
     chunks = _pool(args, co)
     levels = None
-    if args.levels:
-        levels = [LEVEL_BY_NAME[x.strip()] for x in args.levels.split(",")]
+    if args.levels is not None:
+        parts = [x.strip() for x in args.levels.split(",") if x.strip()]
+        if not parts:
+            raise CliError("levels must not be empty")
+        bad = [x for x in parts if x not in LEVEL_BY_NAME]
+        if bad:
+            raise CliError(f"unknown compression level(s): {', '.join(bad)} (valid: {', '.join(LEVEL_BY_NAME)})")
+        levels = [LEVEL_BY_NAME[x] for x in parts]
     sel = co.optimize(task, chunks, args.budget, mode=args.mode, strategy=args.strategy, threshold=args.threshold,
                       min_relevance=args.min_relevance, levels=levels, dedup=not args.no_dedup)
     return co, sel
@@ -79,7 +87,7 @@ def cmd_select(args) -> int:
         return 0
     print(f"selected {len(sel.chunks)}/{len(sel.all_chunks)} chunks, {sel.tokens_used}/{sel.budget} tokens "
           f"(pool {sel.total_tokens}, saved {sel.savings:.0%}) [{sel.strategy}]")
-    for c in sorted(sel.chunks, key=lambda c: (c.order // 10000, c.start_line, c.order)):
+    for c in pack_order(sel):
         d = sel.decisions[c.id]
         print(f"  {c.id:45} {LEVEL_NAMES[d.level]:10} {d.tokens:5} tok  score {d.score:.3f}  {d.reason}")
     return 0
@@ -87,10 +95,19 @@ def cmd_select(args) -> int:
 
 def cmd_pack(args) -> int:
     co, sel = _select(args)
-    _write(args.output, co.pack(sel, header=not args.no_header))
-    if args.manifest:
-        Path(args.manifest).write_text(json.dumps(co.manifest(sel), indent=2), encoding="utf-8")
+    md = co.pack(sel, header=not args.no_header)
+    man = co.manifest(sel) if (args.manifest or args.json) else None
+    if args.manifest and man is not None:
+        Path(args.manifest).write_text(json.dumps(man, indent=2), encoding="utf-8")
         print(f"wrote {args.manifest}", file=sys.stderr)
+    if args.json:
+        if args.output:
+            _write(args.output, md)
+            print(json.dumps(man, indent=2))
+        else:
+            print(json.dumps({"markdown": md, "manifest": man}, indent=2))
+        return 0
+    _write(args.output, md)
     return 0
 
 
@@ -111,7 +128,7 @@ def cmd_eval(args) -> int:
         tasks = [t for t in tasks if t.id in args.task_id]
         if not tasks:
             raise CliError(f"no task with id {args.task_id}")
-    if args.budget:
+    if args.budget is not None:
         for t in tasks:
             t.budget = args.budget
     strategies = [s.strip() for s in args.strategies.split(",")]
@@ -156,7 +173,7 @@ def cmd_tokens(args) -> int:
         text = sys.stdin.read()
         rows.append({"path": "<stdin>", "chars": len(text), "tokens": est.count(text)})
     else:
-        for s in load_sources(args.sources, base=args.base):
+        for s in load_sources(args.sources, base=args.base, excludes=args.exclude or ()):
             rows.append({"path": s.path, "chars": len(s.text), "tokens": est.count(s.text)})
     total = sum(r["tokens"] for r in rows)
     if args.json:
@@ -171,7 +188,7 @@ def cmd_tokens(args) -> int:
 # ---------------------------------------------------------------------------------------- parser
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="context-optimizer",
+    p = argparse.ArgumentParser(prog="irontools-context-optimizer",
                                 description="Pick the smallest sufficient context for a task under a token budget.")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     common = argparse.ArgumentParser(add_help=False)
@@ -234,12 +251,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):  # UTF-8 output everywhere (also on Windows pipes); never crash on encoding
+    for stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 everywhere (also on Windows pipes)
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
     try:
         return int(args.func(args) or 0)
-    except (CliError, FileNotFoundError, ValueError, KeyError) as e:
+    except (CliError, OSError, ValueError, KeyError) as e:
         msg = e.args[0] if isinstance(e, KeyError) and e.args else e
         print(f"error: {msg}", file=sys.stderr)
         return 2

@@ -178,9 +178,14 @@ class Selector:
         return None
 
     def _cheapest_useful(self, cid: str) -> int:
-        """Companions are packed at the most compact level that still shows code: signatures."""
-        lv = [x for x in self.distinct_levels(cid) if x <= SIGNATURES]
-        return lv[-1] if lv else FULL
+        """Companions are packed at the most compact allowed level that still shows code."""
+        levels = self.distinct_levels(cid)
+        useful = [x for x in levels if x <= SIGNATURES]
+        if useful:
+            return useful[-1]
+        if levels:
+            return levels[0]
+        return self.opts.levels[0] if self.opts.levels else FULL
 
     # ------------------------------------------------------------------ greedy
     def greedy(self, candidates: list[str], by_ratio: bool) -> "_State":
@@ -274,8 +279,14 @@ class Selector:
 
     def _no_fit_reason(self, cid: str, remaining: int) -> str:
         levels = self.distinct_levels(cid)
-        smallest = min((self.tokens(cid, lv) for lv in levels), default=0)
-        return f"over budget: smallest form ({LEVEL_NAMES[levels[-1]] if levels else 'full'}) needs {smallest} tokens, {max(remaining, 0)} left"
+        if levels:
+            smallest, lv = min((self.tokens(cid, x), x) for x in levels)
+            lv_name = LEVEL_NAMES[lv]
+        else:
+            smallest, lv_name = 0, "full"
+        rem = max(remaining, 0)
+        extra = " (plus companions/headers)" if smallest <= rem else ""
+        return f"over budget: smallest form ({lv_name}) needs {smallest} tokens{extra}, {rem} left"
 
     # ------------------------------------------------------------------ entry point
     def run(self) -> tuple["_State", dict[str, str]]:

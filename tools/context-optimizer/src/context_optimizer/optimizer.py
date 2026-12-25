@@ -1,13 +1,14 @@
 """High-level API: chunk, score, deduplicate, select and pack in one call."""
 from __future__ import annotations
 
+from dataclasses import replace as _replace
 import random
 from pathlib import Path
 from typing import Sequence
 
 from .chunking import ChunkOptions, chunk_sources
 from .dedup import clusters, near_duplicates
-from .model import FULL, Chunk, Decision, Selection, Source
+from .model import FULL, LEVEL_NAMES, Chunk, Decision, Selection, Source
 from .pack import explain, manifest, pack_markdown
 from .scoring import Scorer, Weights
 from .select import SelectOptions, Selector, decisions_from, heading_overhead, source_overhead
@@ -24,8 +25,8 @@ class ContextOptimizer:
                  chunk_options: ChunkOptions | None = None, dedup_threshold: float = 0.7, seed: int = 0):
         self.estimator = CachedEstimator(estimator or HeuristicEstimator())
         self.weights = weights or Weights()
-        self.chunk_options = chunk_options or ChunkOptions()
-        self.chunk_options.estimator = self.estimator
+        self.chunk_options = _replace(chunk_options, estimator=chunk_options.estimator or self.estimator) \
+            if chunk_options is not None else ChunkOptions(estimator=self.estimator)
         self.dedup_threshold = dedup_threshold
         self.seed = seed
 
@@ -38,7 +39,10 @@ class ContextOptimizer:
         return chunk_sources(list(sources), self.chunk_options)
 
     def _as_chunks(self, pool) -> list[Chunk]:
-        pool = list(pool)
+        if isinstance(pool, (str, Path)):
+            pool = [pool]
+        else:
+            pool = list(pool)
         if not pool:
             return []
         if isinstance(pool[0], Chunk):
@@ -53,8 +57,16 @@ class ContextOptimizer:
                  dedup: bool = True) -> Selection:
         if strategy not in STRATEGIES:
             raise ValueError(f"unknown strategy {strategy!r} ({', '.join(STRATEGIES)})")
+        if mode not in ("budget", "minimal"):
+            raise ValueError(f"unknown mode {mode!r} (budget, minimal)")
         if budget <= 0:
             raise ValueError("budget must be positive")
+        if levels is not None:
+            level_tuple = tuple(sorted(set(levels)))
+            if not level_tuple or any(lv not in LEVEL_NAMES for lv in level_tuple):
+                raise ValueError(f"invalid compression levels {levels!r} (valid: 0..3)")
+        else:
+            level_tuple = None
         chunks = self._as_chunks(pool)
         scorer = Scorer(chunks, self.weights)
         scores = scorer.score(task)
@@ -70,8 +82,8 @@ class ContextOptimizer:
         excluded: dict[str, str] = dict(dup_excluded)
         opts = SelectOptions(budget=budget, mode=mode, threshold=threshold, min_relevance=min_relevance,
                              excluded=excluded)
-        if levels is not None:
-            opts.levels = tuple(sorted(levels))
+        if level_tuple is not None:
+            opts.levels = level_tuple
         selector = Selector(chunks, scores, scorer.query(task), scorer.idf, self.estimator.count, opts)
         state, excluded = selector.run()
         decisions = decisions_from(selector, state, excluded)
@@ -102,6 +114,7 @@ class ContextOptimizer:
                 del sel.rendered[victim.id]
                 d.included, d.tokens, d.reason = False, 0, "dropped: packed output exceeded the budget"
             sel.tokens_used = self.estimator.count(pack_markdown(sel, header=False)) if sel.chunks else 0
+        sel.objective = selector.objective(sel.levels)
 
     def full_tokens(self, chunks: list[Chunk]) -> int:
         """Tokens of the whole pool packed verbatim (the "send everything" baseline)."""
@@ -129,15 +142,18 @@ class ContextOptimizer:
 
     def _baseline(self, task, chunks, scores, scorer, budget, strategy, total) -> Selection:
         """Reference strategies for evaluation: bm25 ranking, seeded random order, or everything."""
+        pos = {c.id: i for i, c in enumerate(chunks)}
         if strategy == "bm25":
             raw = scorer.bm25(scorer.query(task))
-            order = sorted(chunks, key=lambda c: (-raw[c.id], chunks.index(c)))
+            order = sorted(chunks, key=lambda c: (-raw[c.id], pos[c.id]))
             order = [c for c in order if raw[c.id] > 0]
         elif strategy == "random":
             order = list(chunks)
             random.Random(self.seed).shuffle(order)
         else:
             order = list(chunks)
+        order_ids = {c.id for c in order}
+        order_pos = {c.id: i for i, c in enumerate(order)}
         chosen: list[Chunk] = []
         used = 0
         decisions: dict[str, Decision] = {}
@@ -158,16 +174,15 @@ class ContextOptimizer:
             if c.id not in decisions:
                 t = self.estimator.count(c.text)
                 decisions[c.id] = Decision(c.id, False, FULL, 0, t, scores[c.id].total, 0.0,
-                                           "budget exhausted" if strategy != "bm25" or c in order else "no term match",
+                                           "budget exhausted" if strategy != "bm25" or c.id in order_ids else "no term match",
                                            [], scores[c.id].to_dict())
-        pos = {c.id: i for i, c in enumerate(chunks)}
         chosen.sort(key=lambda c: pos[c.id])
         sel = Selection(task=task, budget=budget, strategy=strategy, chunks=chosen,
                         levels={c.id: FULL for c in chosen}, rendered={c.id: c.text for c in chosen},
                         decisions=decisions, all_chunks={c.id: c for c in chunks}, total_tokens=total)
         sel.tokens_used = self.estimator.count(pack_markdown(sel, header=False)) if chosen else 0
         while strategy != "full" and sel.chunks and sel.tokens_used > budget:  # packing differs slightly from estimates
-            last = max(sel.chunks, key=lambda c: order.index(c))
+            last = max(sel.chunks, key=lambda c: order_pos[c.id])
             sel.chunks.remove(last)
             del sel.levels[last.id], sel.rendered[last.id]
             d = sel.decisions[last.id]

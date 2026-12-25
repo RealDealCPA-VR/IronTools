@@ -1,6 +1,7 @@
 """Token estimation: a deterministic heuristic, or tiktoken when it is installed."""
 from __future__ import annotations
 
+import math
 import re
 from typing import Protocol, runtime_checkable
 
@@ -26,6 +27,8 @@ class HeuristicEstimator:
     name = "heuristic"
 
     def __init__(self, chars_per_token: float = 4.0):
+        if chars_per_token <= 0:
+            raise ValueError("chars_per_token must be positive")
         self.cpt = chars_per_token
 
     def count(self, text: str) -> int:
@@ -53,11 +56,13 @@ class CharEstimator:
     """The crude classic: ``ceil(len(text) / chars_per_token)``."""
 
     def __init__(self, chars_per_token: float = 4.0):
+        if chars_per_token <= 0:
+            raise ValueError("chars_per_token must be positive")
         self.cpt = chars_per_token
         self.name = f"chars/{chars_per_token:g}"
 
     def count(self, text: str) -> int:
-        return -(-len(text) // int(self.cpt)) if text else 0
+        return math.ceil(len(text) / self.cpt) if text else 0
 
 
 class TiktokenEstimator:
@@ -77,17 +82,26 @@ def get_estimator(name: str = "auto") -> TokenEstimator:
     """``heuristic``, ``chars``, ``tiktoken`` or ``auto`` (tiktoken if importable, else heuristic)."""
     if name in ("heuristic", "default"):
         return HeuristicEstimator()
-    if name.startswith("chars"):
+    if name == "chars":
+        return CharEstimator(4.0)
+    if name.startswith("chars:"):
         _, _, n = name.partition(":")
-        return CharEstimator(float(n) if n else 4.0)
+        if not n.strip():
+            raise ValueError(f"missing chars-per-token value in {name!r}")
+        return CharEstimator(float(n))
     if name == "tiktoken":
         return TiktokenEstimator()
+    if name.startswith("tiktoken:"):
+        _, _, enc = name.partition(":")
+        if not enc.strip():
+            raise ValueError(f"missing tiktoken encoding in {name!r}")
+        return TiktokenEstimator(enc.strip())
     if name == "auto":
         try:
             return TiktokenEstimator()
         except Exception:  # ImportError, or the encoding cannot be loaded offline
             return HeuristicEstimator()
-    raise ValueError(f"unknown token estimator {name!r} (heuristic, chars[:N], tiktoken, auto)")
+    raise ValueError(f"unknown token estimator {name!r} (heuristic, chars[:N], tiktoken[:ENC], auto)")
 
 
 class CachedEstimator:

@@ -60,8 +60,19 @@ def minimal_sufficient(chunks: Sequence[T], judge: Callable[[list[T]], bool],
                        start: Sequence[T] | None = None) -> list[T] | None:
     """1-minimal sufficient subset, searching from ``start`` (e.g. an optimizer selection) when it
     is sufficient, else from all ``chunks``. ``None`` when even the full pool is insufficient."""
-    if start is not None and judge(list(start)):
-        return ddmin(list(start), judge)
-    if not judge(list(chunks)):
+    seen: dict[tuple[int, ...], bool] = {}
+
+    def cached_judge(sub: list[T]) -> bool:
+        key = tuple(id(x) for x in sub)
+        if key not in seen:
+            seen[key] = bool(judge(sub))
+        return seen[key]
+
+    if start is not None:
+        start_list = list(start)
+        if cached_judge(start_list):
+            return ddmin(start_list, cached_judge)
+    full_list = list(chunks)
+    if not cached_judge(full_list):
         return None
-    return ddmin(list(chunks), judge)
+    return ddmin(full_list, cached_judge)

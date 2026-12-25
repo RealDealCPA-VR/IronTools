@@ -104,6 +104,10 @@ def _locals_of(node: ast.AST) -> set[str]:
             for n in ast.walk(fn):
                 if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
                     out.add(n.id)
+                elif isinstance(n, ast.ExceptHandler) and n.name:
+                    out.add(n.name)
+                elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                    out.update(_import_bindings(n))
     return out
 
 
@@ -136,8 +140,24 @@ def _start(node: ast.AST) -> int:
     return min([node.lineno] + [d.lineno for d in decos])  # type: ignore[attr-defined]
 
 
+def _iter_module_imports(stmts: list[ast.stmt]):
+    """Yield module-level import nodes (including inside top-level if/try/with, excluding defs/classes)."""
+    for node in stmts:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            yield node
+        elif isinstance(node, (ast.If, ast.Try, ast.With, ast.AsyncWith, ast.For, ast.AsyncFor, ast.While)):
+            for attr in ("body", "orelse", "finalbody"):
+                sub = getattr(node, attr, None)
+                if sub:
+                    yield from _iter_module_imports(sub)
+            for handler in getattr(node, "handlers", ()):
+                yield from _iter_module_imports(handler.body)
+
+
 def chunk_python(src: Source, opts: ChunkOptions) -> list[Chunk]:
     text = src.text
+    if not text.strip():
+        return []
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
@@ -145,10 +165,9 @@ def chunk_python(src: Source, opts: ChunkOptions) -> list[Chunk]:
     lines = text.split("\n")
     nlines = len(lines)
     imports: list[tuple[list[str], str]] = []  # (bound names, source line(s))
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            seg = "\n".join(lines[node.lineno - 1:(node.end_lineno or node.lineno)])
-            imports.append((_import_bindings(node), seg.strip()))
+    for node in _iter_module_imports(tree.body):
+        seg = "\n".join(lines[node.lineno - 1:(node.end_lineno or node.lineno)])
+        imports.append((_import_bindings(node), seg.strip()))
 
     def needed_imports(used: set[str]) -> list[str]:
         out = []
@@ -160,9 +179,9 @@ def chunk_python(src: Source, opts: ChunkOptions) -> list[Chunk]:
     chunks: list[Chunk] = []
     pending: list[ast.stmt] = []  # contiguous non-def statements
 
-    def leading_comment_start(start: int) -> int:
+    def leading_comment_start(start: int, min_line: int = 1) -> int:
         k = start - 1
-        while k - 1 >= 1 and lines[k - 1].lstrip().startswith("#"):
+        while k >= min_line and lines[k - 1].lstrip().startswith("#"):
             k -= 1
         return k + 1 if k < start - 1 else start
 
@@ -198,7 +217,9 @@ def chunk_python(src: Source, opts: ChunkOptions) -> list[Chunk]:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             flush_pending(is_header=not first_def_seen)
             first_def_seen = True
-            chunks.extend(_python_def(src, lines, node, opts, needed_imports, leading_comment_start))
+            prev_end = chunks[-1].end_line if chunks else 0
+            chunks.extend(_python_def(src, lines, node, opts, needed_imports,
+                                      lambda ln, lo=prev_end + 1: leading_comment_start(ln, lo)))
         else:
             pending.append(node)
     flush_pending(is_header=not first_def_seen)
@@ -229,7 +250,9 @@ def _python_def(src: Source, lines: list[str], node, opts: ChunkOptions, needed_
         return [whole]
     # large class: header + one chunk per method
     methods = [m for m in node.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    first_method_line = comment_start(_start(methods[0])) if methods else end + 1
+    if not methods:
+        return [whole]
+    first_method_line = comment_start(_start(methods[0]))
     header_end = first_method_line - 1
     while header_end > start and not lines[header_end - 1].strip():
         header_end -= 1
@@ -304,6 +327,8 @@ def _brace_depths(text: str) -> list[int]:
             continue
         if in_str:
             if c == "\\":
+                if i + 1 < n and text[i + 1] == "\n":
+                    depths.append(max(depth, 0))
                 i += 2
                 continue
             if in_str == "`" and text.startswith("${", i):
@@ -405,7 +430,7 @@ def chunk_braces(src: Source, opts: ChunkOptions, depth_split: int = 0) -> list[
         defines = sorted({d for d in (_decl_name(lines[i]) for i in seg if depths[i] <= depth_split) if d})
         used = identifiers(text)
         if opts.count(text) > opts.max_tokens and depth_split == 0 and not is_import and len(seg) > 6:
-            sub = _split_block(src, lines, depths, seg, opts, name or first[:60])
+            sub = _split_block(src, lines, depths, seg, opts, name or first[:60], import_lines)
             if sub:
                 chunks.extend(sub)
                 continue
@@ -427,7 +452,8 @@ def _decl_name_in(lines: list[str], seg: list[int]) -> str:
     return ""
 
 
-def _split_block(src: Source, lines, depths, seg: list[int], opts: ChunkOptions, name: str) -> list[Chunk]:
+def _split_block(src: Source, lines, depths, seg: list[int], opts: ChunkOptions, name: str,
+                 import_lines: list[str] = ()) -> list[Chunk]:
     """Split a large top-level block (class, long function) at blank lines one level deeper."""
     parts: list[list[int]] = []
     cur: list[int] = []
@@ -444,10 +470,13 @@ def _split_block(src: Source, lines, depths, seg: list[int], opts: ChunkOptions,
         return []
     header = parts[0]
     hs, he = header[0] + 1, header[-1] + 1
-    head = Chunk(id=f"{src.path}#L{hs}-{he}", source=src.path, kind=CODE, text="\n".join(lines[hs - 1:he]),
+    head_text = "\n".join(lines[hs - 1:he])
+    head_used = identifiers(head_text)
+    head = Chunk(id=f"{src.path}#L{hs}-{he}", source=src.path, kind=CODE, text=head_text,
                  lang=src.lang, start_line=hs, end_line=he, title=f"{lines[header[0]].strip()[:80]} (header)",
-                 symbol=name, defines=[name] if name else [], uses=sorted(identifiers("\n".join(lines[hs - 1:he]))))
+                 symbol=name, defines=[name] if name else [], uses=sorted(head_used))
     head.meta["role"] = "class-header"
+    head.meta["imports"] = [ln for ln in import_lines if identifiers(ln) & head_used - {"import", "from", "require"}]
     # the closing line(s) of the block belong to the last part
     out = [head]
     for p in parts[1:]:
@@ -460,12 +489,14 @@ def _split_block(src: Source, lines, depths, seg: list[int], opts: ChunkOptions,
             if m and m.group(1) not in ("if", "for", "while", "switch", "return", "catch"):
                 member = m.group(1)
                 break
+        used = identifiers(text)
         c = Chunk(id=f"{src.path}#L{s}-{e}", source=src.path, kind=CODE, text=text, lang=src.lang, start_line=s,
                   end_line=e, title=f"{name}.{member}" if member else text.strip().split("\n")[0][:80],
                   symbol=f"{name}.{member}" if member and name else member,
                   defines=[x for x in (f"{name}.{member}" if name and member else "", member) if x],
-                  uses=sorted(identifiers(text)), companions=[head.id])
+                  uses=sorted(used), companions=[head.id])
         c.meta["role"] = "method"
+        c.meta["imports"] = [ln for ln in import_lines if identifiers(ln) & used - {"import", "from", "require"}]
         out.append(c)
     return out
 
@@ -724,8 +755,13 @@ def _event_text(ev: dict) -> str:
     return f"[{seq}] {t}: {short(d, 400)}"
 
 
+def _seq_num(ev: dict) -> int:
+    v = ev.get("seq", 0)
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
+
 def chunk_trace(src: Source, opts: ChunkOptions) -> list[Chunk]:
-    events = sorted((e for e in (src.data or []) if isinstance(e, dict)), key=lambda e: e.get("seq", 0))
+    events = sorted((e for e in (src.data or []) if isinstance(e, dict)), key=_seq_num)
     if not events:
         return []
     groups: list[list[dict]] = []
@@ -754,20 +790,23 @@ def chunk_trace(src: Source, opts: ChunkOptions) -> list[Chunk]:
     if loose:
         groups.append(loose)
     run_id = events[0].get("run_id", "run")
-    last_seq = max(e.get("seq", 0) for e in events) or 1
+    last_seq = max((_seq_num(e) for e in events), default=1)
+    if last_seq <= 0:
+        last_seq = 1
     out = []
     for g in groups:
-        a, b = g[0].get("seq", 0), g[-1].get("seq", 0)
+        a, b = _seq_num(g[0]), _seq_num(g[-1])
         text = "\n".join(_event_text(e) for e in g)
-        types = sorted({e.get("type", "?") for e in g})
+        types = sorted({str(e.get("type", "?")) for e in g})
         c = Chunk(id=f"{src.path}#seq-{a}-{b}", source=src.path, kind=TRACE, text=text, lang="irontrace",
-                  title=f"run {run_id} seq {a}-{b} ({', '.join(types)})", recency=b / last_seq)
+                  title=f"run {run_id} seq {a}-{b} ({', '.join(types)})", recency=max(0.0, b / last_seq))
         c.meta.update({"run_id": run_id, "types": types,
                        "errors": sum(1 for e in g if e.get("type") == "error" or
                                      (e.get("type") == "tool_result" and not (e.get("data") or {}).get("ok", True)))})
         if g[0].get("type") == "run_start":
             c.meta["role"] = "header"
-        tools = [str((e.get("data") or {}).get("tool")) for e in g if e.get("type") == "tool_call"]
+        tools = [str(t) for e in g if e.get("type") == "tool_call"
+                 for t in [(e.get("data") or {}).get("tool")] if t]
         if tools:
             c.symbol = tools[0]
             c.uses = sorted(set(tools))  # the run invoked these tools: they are dependencies, not definitions
