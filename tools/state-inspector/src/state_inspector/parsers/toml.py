@@ -21,8 +21,12 @@ class TomlError(ValueError):
 
 
 def loads(text: str) -> dict[str, Any]:
+    text = text.lstrip("\ufeff")
     if _tomllib is not None:
-        return _tomllib.loads(text)
+        try:
+            return _tomllib.loads(text)
+        except _tomllib.TOMLDecodeError as exc:
+            raise TomlError(str(exc)) from exc
     return loads_fallback(text)
 
 
@@ -31,11 +35,12 @@ def loads_fallback(text: str) -> dict[str, Any]:
 
 
 _BARE_KEY = re.compile(r"[A-Za-z0-9_\-]+")
+_DATETIME_SPACE_RE = re.compile(r"\d{4}-\d{2}-\d{2}[ Tt]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:\d{2})?")
 
 
 class _Parser:
     def __init__(self, text: str) -> None:
-        self.s = text.replace("\r\n", "\n")
+        self.s = text.lstrip("\ufeff").replace("\r\n", "\n")
         self.i = 0
         self.root: dict[str, Any] = {}
 
@@ -150,12 +155,16 @@ class _Parser:
             return self.parse_array()
         if c == "{":
             return self.parse_inline_table()
-        if self.s.startswith("true", self.i):
+        if self.s.startswith("true", self.i) and (self.i + 4 >= len(self.s) or self.s[self.i + 4] in " \t\n,#]}"):
             self.i += 4
             return True
-        if self.s.startswith("false", self.i):
+        if self.s.startswith("false", self.i) and (self.i + 5 >= len(self.s) or self.s[self.i + 5] in " \t\n,#]}"):
             self.i += 5
             return False
+        dm = _DATETIME_SPACE_RE.match(self.s, self.i)
+        if dm:
+            self.i = dm.end()
+            return dm.group(0)
         m = re.compile(r"[0-9A-Za-z_+\-.:]+").match(self.s, self.i)
         if not m:
             line = self.s.count("\n", 0, self.i) + 1
@@ -168,7 +177,11 @@ class _Parser:
             except ValueError:
                 pass
         if tok.startswith(("0x", "0o", "0b")):
-            return int(tok, 0)
+            try:
+                return int(tok, 0)
+            except ValueError as exc:
+                line = self.s.count("\n", 0, self.i) + 1
+                raise TomlError(f"invalid integer {m.group(0)!r} at line {line}") from exc
         return m.group(0)  # dates etc. kept as strings
 
     def parse_basic_string(self) -> str:
@@ -191,6 +204,8 @@ class _Parser:
 
     def _escape(self) -> str:
         self.i += 1
+        if self.eof():
+            raise TomlError("unterminated escape sequence")
         c = self.s[self.i]
         self.i += 1
         simple = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\", "b": "\b", "f": "\f"}
@@ -199,8 +214,13 @@ class _Parser:
         if c in "uU":
             n = 4 if c == "u" else 8
             code = self.s[self.i : self.i + n]
+            if len(code) != n:
+                raise TomlError(f"incomplete unicode escape \\{c}{code}")
             self.i += n
-            return chr(int(code, 16))
+            try:
+                return chr(int(code, 16))
+            except ValueError as exc:
+                raise TomlError(f"invalid unicode escape \\{c}{code}") from exc
         raise TomlError(f"bad escape \\{c}")
 
     def parse_literal_string(self) -> str:
@@ -209,6 +229,8 @@ class _Parser:
         if end < 0:
             raise TomlError("unterminated literal string")
         val = self.s[self.i : end]
+        if "\n" in val:
+            raise TomlError("newline in literal string")
         self.i = end + 1
         return val
 
@@ -221,12 +243,20 @@ class _Parser:
             if self.eof():
                 raise TomlError("unterminated multi-line string")
             if self.peek(3) == '"""':
-                self.i += 3
+                q = 0
+                while self.i + q < len(self.s) and self.s[self.i + q] == '"' and q < 5:
+                    q += 1
+                if q > 3:
+                    out.append('"' * (q - 3))
+                self.i += q
                 return "".join(out)
             c = self.s[self.i]
             if c == "\\":
-                if self.s[self.i + 1] == "\n":
-                    self.i += 1
+                j = self.i + 1
+                while j < len(self.s) and self.s[j] in " \t":
+                    j += 1
+                if j < len(self.s) and self.s[j] == "\n":
+                    self.i = j + 1
                     while not self.eof() and self.s[self.i] in " \t\n":
                         self.i += 1
                     continue
@@ -242,8 +272,11 @@ class _Parser:
         end = self.s.find("'''", self.i)
         if end < 0:
             raise TomlError("unterminated multi-line literal")
-        val = self.s[self.i : end]
-        self.i = end + 3
+        q = 3
+        while end + q < len(self.s) and self.s[end + q] == "'" and q < 5:
+            q += 1
+        val = self.s[self.i : end] + "'" * (q - 3)
+        self.i = end + q
         return val
 
     def parse_array(self) -> list[Any]:

@@ -137,5 +137,49 @@ def test_markers(marker, env, expected):
 
 
 def test_marker_bad_syntax():
-    with pytest.raises((ValueError, IndexError)):
-        evaluate_marker('python_version >= "3.8" $$')
+    for bad in ('python_version >= "3.8" $$', "", '(python_version >= "3.8"', 'python_version >= "3.8")', 'python_version >= "3.8" extra', "a b c"):
+        with pytest.raises((ValueError, IndexError)):
+            evaluate_marker(bad)
+
+
+def test_version_local_hyphen_not_prerelease():
+    v = Version.parse("1.0.0+foo-bar")
+    assert not v.is_prerelease
+    assert v.local == "foo-bar"
+    assert Version.parse("1.0.0-canary.1").is_prerelease
+
+
+@pytest.mark.parametrize(
+    "version,spec,ok",
+    [
+        ("1.0+foo", "==1.0+bar", False),
+        ("1.0+foo", "==1.0+FOO", True),
+        ("1.0+foo", "!=1.0+bar", True),
+        ("1.0", "==1.0+bar", False),
+        ("3.0.0rc1", "<3.0", False),
+        ("1.0.post1", ">1.0", False),
+        ("1!1.2.3", "==1!1.2.*", True),
+        ("1.2.3", "==1!1.2.*", False),
+    ],
+)
+def test_pep440_edge_cases(version, spec, ok):
+    assert pep440_satisfies(version, spec) is ok
+
+
+def test_pep440_invalid_wildcards_raise():
+    with pytest.raises(ValueError):
+        pep440_satisfies("1.2.3", ">=1.2.*")
+    with pytest.raises(ValueError):
+        pep440_satisfies("1.2.3", "==abc.*")
+
+
+def test_npm_hyphen_wildcard_upper():
+    assert range_satisfies("2.5.0", "1.0.0 - *") is True
+    assert range_satisfies("0.9.0", "1.0.0 - *") is False
+
+
+def test_marker_wildcard_and_reversed_operands():
+    assert evaluate_marker('python_version == "3.10.*"', {"python_version": "3.10"}) is True
+    assert evaluate_marker('python_version == "3.10.*"', {"python_version": "3.11"}) is False
+    assert evaluate_marker('"3.8" <= python_version', {"python_version": "3.11"}) is True
+    assert evaluate_marker('"3.12" <= python_version', {"python_version": "3.11"}) is False

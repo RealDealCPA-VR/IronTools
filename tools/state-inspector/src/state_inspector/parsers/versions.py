@@ -24,7 +24,7 @@ _VERSION_RE = re.compile(
     (?:[-_.]?(?P<pre_l>a|alpha|b|beta|c|rc|pre|preview)[-_.]?(?P<pre_n>\d*))?
     (?:(?:-(?P<post_n1>\d+))|(?:[-_.]?(?:post|rev|r)[-_.]?(?P<post_n2>\d*)))?
     (?:[-_.]?dev[-_.]?(?P<dev_n>\d*))?
-    (?:[+-](?P<local>[A-Za-z0-9.\-_]+))?
+    (?:(?P<local_sep>[+-])(?P<local>[A-Za-z0-9.\-_]+))?
     \s*$""",
     re.VERBOSE | re.IGNORECASE,
 )
@@ -55,9 +55,9 @@ class Version:
         elif m.group("post_n2") is not None:
             post = int(m.group("post_n2") or 0)
         dev = int(m.group("dev_n") or 0) if m.group("dev_n") is not None else None
-        # semver pre-release like 1.0.0-beta.2 lands in "local" via '-'; treat as pre-release
+        # semver pre-release like 1.0.0-canary.2 lands in "local" via '-'; treat as pre-release
         local = m.group("local")
-        if local and pre is None and "-" in str(text) and not str(text).split("-", 1)[1][:1].isdigit():
+        if local and pre is None and m.group("local_sep") == "-" and not local[:1].isdigit():
             pre = (-1, 0)
             local = None
         return cls(
@@ -70,10 +70,14 @@ class Version:
             text=str(text).strip(),
         )
 
-    def _key(self) -> tuple:
+    def _norm_release(self) -> tuple[int, ...]:
         rel = list(self.release)
         while len(rel) > 1 and rel[-1] == 0:
             rel.pop()
+        return tuple(rel)
+
+    def _key(self) -> tuple:
+        rel = self._norm_release()
         # dev releases sort before pre-releases, which sort before finals
         if self.pre is None and self.post is None and self.dev is not None:
             pre: tuple = (-10, 0)
@@ -83,7 +87,7 @@ class Version:
             pre = self.pre
         post = self.post if self.post is not None else -1
         dev = self.dev if self.dev is not None else 10**9
-        return (self.epoch, tuple(rel), pre, post, dev)
+        return (self.epoch, rel, pre, post, dev)
 
     def __lt__(self, other: object) -> bool:
         if not isinstance(other, Version):
@@ -119,8 +123,23 @@ def parse_version(text: str) -> Version | None:
 _PEP440_CLAUSE = re.compile(r"^\s*(===|==|!=|~=|>=|<=|>|<)\s*(\S+)\s*$")
 
 
+def _norm_local(local: str | None) -> str | None:
+    return re.sub(r"[-_]+", ".", local).lower() if local is not None else None
+
+
 def _release_prefix_match(version: Version, prefix: str) -> bool:
-    parts = [int(p) for p in prefix.split(".") if p.isdigit()]
+    epoch = 0
+    if "!" in prefix:
+        ep, prefix = prefix.split("!", 1)
+        if not ep.isdigit():
+            raise ValueError(f"invalid epoch in wildcard {prefix!r}")
+        epoch = int(ep)
+    if version.epoch != epoch:
+        return False
+    raw_parts = prefix.split(".")
+    if not raw_parts or any(not p.isdigit() for p in raw_parts):
+        raise ValueError(f"invalid wildcard prefix {prefix!r}")
+    parts = [int(p) for p in raw_parts]
     return version.padded(len(parts))[: len(parts)] == tuple(parts)
 
 
@@ -146,6 +165,8 @@ def pep440_satisfies(version: str | Version, spec: str) -> bool:
                 return False
             continue
         if target.endswith(".*"):
+            if op not in ("==", "!="):
+                raise ValueError(f"wildcard specifier not allowed with {op!r}")
             prefix = target[:-2]
             match = _release_prefix_match(v, prefix)
             if (op == "==" and not match) or (op == "!=" and match):
@@ -153,21 +174,33 @@ def pep440_satisfies(version: str | Version, spec: str) -> bool:
             continue
         t = Version.parse(target)
         if op == "==":
-            ok = v == t if t.local else Version.parse(v.text.split("+")[0]) == t
+            ok = v == t and (_norm_local(v.local) == _norm_local(t.local) if t.local is not None else True)
         elif op == "!=":
-            ok = v != t
+            ok = not (v == t and (_norm_local(v.local) == _norm_local(t.local) if t.local is not None else True))
         elif op == ">=":
             ok = v >= t
         elif op == "<=":
             ok = v <= t
         elif op == ">":
-            ok = v > t
+            ok = v > t and not (
+                v.post is not None
+                and t.post is None
+                and not t.is_prerelease
+                and v.epoch == t.epoch
+                and v._norm_release() == t._norm_release()
+            )
         elif op == "<":
-            ok = v < t and not (v.is_prerelease and not t.is_prerelease and v.release == t.release)
+            ok = v < t and not (
+                v.is_prerelease
+                and not t.is_prerelease
+                and v.epoch == t.epoch
+                and v._norm_release() == t._norm_release()
+            )
         else:  # ~=
             if len(t.release) < 2:
                 raise ValueError("~= requires at least two release segments")
-            ok = v >= t and _release_prefix_match(v, ".".join(str(p) for p in t.release[:-1]))
+            ep_prefix = f"{t.epoch}!" if t.epoch else ""
+            ok = v >= t and _release_prefix_match(v, ep_prefix + ".".join(str(p) for p in t.release[:-1]))
         if not ok:
             return False
     return True
@@ -301,8 +334,8 @@ def range_satisfies(version: str | Version, spec: str, style: str = "npm") -> bo
             nconcrete = len([p for p in hparts if p is not None])
             if nconcrete >= 3:
                 bounds.append(("<=", hi))
-            else:
-                bounds.append(("<", _bump([p or 0 for p in hparts] + [0, 0, 0], max(nconcrete, 1))))
+            elif nconcrete > 0:
+                bounds.append(("<", _bump([p or 0 for p in hparts] + [0, 0, 0], nconcrete)))
             if all(_cmp(v, op, t) for op, t in bounds):
                 return True
             continue
@@ -419,6 +452,8 @@ def evaluate_marker(marker: str, env: dict[str, str] | None = None) -> bool:
         pos = m.end()
         kind = m.lastgroup or ""
         tokens.append((kind, m.group(kind)))
+    if not tokens:
+        raise ValueError("empty marker expression")
     idx = 0
 
     def peek() -> tuple[str, str] | None:
@@ -426,6 +461,8 @@ def evaluate_marker(marker: str, env: dict[str, str] | None = None) -> bool:
 
     def take() -> tuple[str, str]:
         nonlocal idx
+        if idx >= len(tokens):
+            raise ValueError("unexpected end of marker")
         t = tokens[idx]
         idx += 1
         return t
@@ -434,29 +471,48 @@ def evaluate_marker(marker: str, env: dict[str, str] | None = None) -> bool:
         kind, text = tok
         if kind == "str":
             return text[1:-1]
-        return env.get(text, "")
+        if kind == "var":
+            return env.get(text, "")
+        raise ValueError(f"unexpected token {text!r} in marker")
+
+    _VERSION_VARS = {"python_version", "python_full_version", "implementation_version", "platform_release"}
+    _FLIP_OP = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "==", "!=": "!=", "===": "===", "~=": "~="}
 
     def atom() -> bool:
         t = peek()
         if t and t[0] == "lp":
             take()
             r = expr()
-            take()  # rp
+            closing = peek()
+            if not closing or closing[0] != "rp":
+                raise ValueError("missing ')' in marker")
+            take()
             return r
         left_tok = take()
-        op = " ".join(take()[1].split())
+        op_tok = take()
+        if op_tok[0] != "op":
+            raise ValueError(f"expected operator in marker, got {op_tok[1]!r}")
+        op = " ".join(op_tok[1].split())
         right_tok = take()
         lhs, rhs = value(left_tok), value(right_tok)
-        var = left_tok[1] if left_tok[0] == "var" else right_tok[1]
         if op in ("in", "not in"):
             r = lhs in rhs
             return r if op == "in" else not r
-        if var in ("python_version", "python_full_version", "implementation_version", "platform_release"):
-            lv, rv = parse_version(lhs), parse_version(rhs)
-            if lv is not None and rv is not None:
-                if op in ("==", "!=") and rhs.endswith(".*"):
-                    return pep440_satisfies(lv, f"{op}{rhs}")
-                return pep440_satisfies(lv, f"{op}{rhs}")
+        var = left_tok[1] if left_tok[0] == "var" else (right_tok[1] if right_tok[0] == "var" else "")
+        if var in _VERSION_VARS:
+            cand_s, spec_s, eff_op = (lhs, rhs, op) if left_tok[0] == "var" else (rhs, lhs, _FLIP_OP[op])
+            cv = parse_version(cand_s)
+            if cv is not None:
+                if eff_op in ("==", "!=") and spec_s.endswith(".*"):
+                    try:
+                        return pep440_satisfies(cv, f"{eff_op}{spec_s}")
+                    except ValueError:
+                        pass
+                elif parse_version(spec_s) is not None:
+                    try:
+                        return pep440_satisfies(cv, f"{eff_op}{spec_s}")
+                    except ValueError:
+                        pass
         if var == "extra":
             lhs, rhs = lhs.lower().replace("_", "-"), rhs.lower().replace("_", "-")
         return {
@@ -486,4 +542,7 @@ def evaluate_marker(marker: str, env: dict[str, str] | None = None) -> bool:
             r = r or r2
         return r
 
-    return expr()
+    result = expr()
+    if idx != len(tokens):
+        raise ValueError(f"unexpected token {tokens[idx][1]!r} in marker")
+    return result

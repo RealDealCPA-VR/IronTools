@@ -7,18 +7,21 @@ __version__ = "0.1.0"
 
 from .collectors import COLLECTORS, CollectContext, analyze_dependencies, collect, inspect_sqlite  # noqa: E402
 from .diff import diff_snapshots, render_diff_text  # noqa: E402
-from .health import run_check, run_checks  # noqa: E402
+from .health import HealthCheckError, run_check, run_checks  # noqa: E402
 from .query import Inspector, QueryError, query_path  # noqa: E402
-from .snapshot import SCHEMA, VERSION, build_snapshot, load_snapshot, save_snapshot, summarize, validate_snapshot  # noqa: E402
-from .tools import ToolSession, call_tool, catalog  # noqa: E402
+from .snapshot import SCHEMA, VERSION, SnapshotError, build_snapshot, load_snapshot, save_snapshot, summarize, validate_snapshot  # noqa: E402
+from .tools import ToolError, ToolSession, call_tool, catalog  # noqa: E402
 
 __all__ = [
     "COLLECTORS",
     "SCHEMA",
     "VERSION",
     "CollectContext",
+    "HealthCheckError",
     "Inspector",
     "QueryError",
+    "SnapshotError",
+    "ToolError",
     "ToolSession",
     "__version__",
     "analyze_dependencies",

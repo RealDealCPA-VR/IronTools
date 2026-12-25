@@ -80,6 +80,31 @@ def test_toml_fallback_escapes():
     assert d["a"] == "tab\there \u00e9"
 
 
+@pytest.mark.parametrize("loader", [toml.loads, toml.loads_fallback])
+def test_toml_bom_and_uniform_error(loader):
+    assert loader("\ufefftitle = 'ok'\n")["title"] == "ok"
+    with pytest.raises(toml.TomlError):
+        loader("[unclosed\n")
+
+
+def test_toml_fallback_edge_cases():
+    d = toml.loads_fallback(
+        'q4 = """hello""""\n'
+        "l4 = '''world''''\n"
+        'cont = """foo\\   \n   bar"""\n'
+        "dt = 2024-01-02 12:34:56Z\n"
+        "hexn = 0x10\n"
+    )
+    assert d["q4"] == 'hello"'
+    assert d["l4"] == "world'"
+    assert d["cont"] == "foobar"
+    assert d["dt"] == "2024-01-02 12:34:56Z"
+    assert d["hexn"] == 16
+    for bad in ('a = "\\', 'a = "\\uZZZZ"', 'a = """\\', "n = 0xZZ\n", "a = 'line1\nline2'\n"):
+        with pytest.raises(toml.TomlError):
+            toml.loads_fallback(bad)
+
+
 def test_normalize_name():
     assert normalize_name("Foo_Bar.baz") == "foo-bar-baz"
 
@@ -266,3 +291,30 @@ def test_find_manifests(tmp_path):
     (tmp_path / "requirements" / "prod.txt").write_text("b\n")
     found = sorted(str(p.relative_to(tmp_path)).replace("\\", "/") for p in find_manifests(tmp_path))
     assert found == ["pyproject.toml", "requirements.txt", "requirements/prod.txt", "web/package-lock.json", "web/package.json"]
+
+
+def test_requirements_bom_tabs_equals_and_hash_space(tmp_path):
+    (tmp_path / "base.txt").write_text("\ufeffrequests>=2.0\t# inline tab comment\n", encoding="utf-8")
+    (tmp_path / "requirements.txt").write_text(
+        "\ufeff--requirement=base.txt\n"
+        "click>=8.0 --hash sha256:deadbeef\n",
+        encoding="utf-8",
+    )
+    deps = parse_requirements_txt((tmp_path / "requirements.txt").read_text(encoding="utf-8"), "requirements.txt", tmp_path)
+    assert {(d.name, d.spec) for d in deps} == {("requests", ">=2.0"), ("click", ">=8.0")}
+
+
+def test_package_json_and_lock_validation_and_workspace_precedence():
+    with pytest.raises(ValueError):
+        parse_package_json("[]")
+    with pytest.raises(ValueError):
+        parse_package_lock("[]")
+    lock = {
+        "lockfileVersion": 3,
+        "packages": {
+            "packages/app/node_modules/express": {"version": "4.0.0"},
+            "node_modules/express": {"version": "4.19.2"},
+            "packages/app/node_modules/only-ws": {"version": "1.2.3"},
+        },
+    }
+    assert parse_package_lock(json.dumps(lock)) == {"express": "4.19.2", "only-ws": "1.2.3"}

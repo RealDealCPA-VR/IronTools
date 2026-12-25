@@ -17,7 +17,8 @@ def split_host_port(addr: str) -> tuple[str, int | None]:
         m = re.match(r"^\[(?P<h>[^\]]*)\](?::(?P<p>\d+|\*))?$", addr)
         if m:
             p = m.group("p")
-            return m.group("h"), int(p) if p and p.isdigit() else None
+            host = m.group("h").split("%", 1)[0]
+            return host, int(p) if p and p.isdigit() else None
     # last separator wins; BSD netstat uses '.' as port separator
     m = re.match(r"^(?P<h>.*)[:.](?P<p>\d+|\*)$", addr)
     if not m:

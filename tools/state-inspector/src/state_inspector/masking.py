@@ -15,7 +15,7 @@ SECRET_NAME_RE = re.compile(
 
 # Names that look secret-ish but are known to be harmless.
 SAFE_NAMES = {
-    "PATH", "PATHEXT", "PSMODULEPATH", "SESSIONNAME", "XDG_SESSION_TYPE", "XDG_SESSION_ID",
+    "PATH", "PATHEXT", "PSMODULEPATH", "PWD", "OLDPWD", "SESSIONNAME", "XDG_SESSION_TYPE", "XDG_SESSION_ID",
     "XDG_SESSION_CLASS", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION", "DBUS_SESSION_BUS_ADDRESS",
     "SSH_AUTH_SOCK", "GIT_ASKPASS", "SSH_ASKPASS", "SUDO_ASKPASS", "VSCODE_GIT_ASKPASS_MAIN",
     "VSCODE_GIT_ASKPASS_NODE", "VSCODE_GIT_ASKPASS_EXTRA_ARGS", "AUTHOR", "PASSWORD_STORE_DIR",
@@ -69,17 +69,31 @@ def mask_env_value(name: str, value: str) -> tuple[str, bool]:
     return value, False
 
 
+INLINE_SECRET_RE = re.compile(
+    r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_\-]{16,}|"
+    r"(?:AKIA|ASIA)[A-Z0-9]{16}|xox[abposr]-[A-Za-z0-9-]{10,}|glpat-[A-Za-z0-9_\-]{16,}|"
+    r"AIza[0-9A-Za-z_\-]{30,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b"
+)
+
+
 def mask_text(text: str) -> str:
     """Mask secrets embedded inside free text (command lines, error messages)."""
     text = mask_url_credentials(text)
 
     def repl(m: re.Match[str]) -> str:
-        return f"{m.group(1)}{m.group(2)}{MASK}"
+        prefix = m.group(1)
+        val = m.group(2)
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            return f"{prefix}{val[0]}{MASK}{val[-1]}"
+        return f"{prefix}{MASK}"
 
     text = re.sub(
-        r"(--?(?:password|passwd|token|api[-_]?key|secret)[= ]|(?:PASSWORD|TOKEN|SECRET|API_KEY)=)(['\"]?)[^\s'\"]+",
+        r"(--?(?:password|passwd|token|api[-_]?key|secret)[= ]|(?:PASSWORD|TOKEN|SECRET|API_KEY)=)("
+        r'"[^"]*"|\'[^\']*\'|[^\s\'"]+)',
         repl,
         text,
         flags=re.IGNORECASE,
     )
+    text = re.sub(r"(\bBearer\s+)[^\s'\"]+", rf"\1{MASK}", text, flags=re.IGNORECASE)
+    text = INLINE_SECRET_RE.sub(MASK, text)
     return text

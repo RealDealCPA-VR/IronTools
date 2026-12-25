@@ -10,9 +10,14 @@ def test_secret_names(name):
     assert is_secret_name(name)
 
 
-@pytest.mark.parametrize("name", ["PATH", "HOME", "SSH_AUTH_SOCK", "SESSIONNAME", "LANG", "EDITOR"])
+@pytest.mark.parametrize("name", ["PATH", "HOME", "PWD", "OLDPWD", "SSH_AUTH_SOCK", "SESSIONNAME", "LANG", "EDITOR"])
 def test_safe_names(name):
     assert not is_secret_name(name)
+
+
+def test_pwd_compounds_still_secret():
+    assert is_secret_name("DB_PWD")
+    assert is_secret_name("MYSQL_PWD")
 
 
 @pytest.mark.parametrize(
@@ -44,3 +49,13 @@ def test_mask_text_cmdline():
     out = mask_text("python app.py --password=hunter2 --token abc123 --name ok API_KEY=zzz")
     assert "hunter2" not in out and "abc123" not in out and "zzz" not in out
     assert "--name ok" in out
+
+
+def test_mask_text_quoted_spaces_bearer_and_inline_tokens():
+    out = mask_text('app --password="my secret pass" --user bob')
+    assert "my secret pass" not in out and '--password="****"' in out and "--user bob" in out
+    out2 = mask_text('curl -H "Authorization: Bearer supersecrettoken" https://api.example.com')
+    assert "supersecrettoken" not in out2 and "Bearer ****" in out2
+    tok = "ghp_" + "z" * 36
+    out3 = mask_text(f"gh auth login {tok}")
+    assert tok not in out3 and "****" in out3

@@ -12,17 +12,17 @@ from typing import Any
 from . import __version__
 from .collectors import COLLECTORS, DESCRIPTIONS, CollectContext
 from .diff import diff_snapshots, render_diff_text
-from .health import load_checks, run_checks
+from .health import HealthCheckError, load_checks, run_checks
 from .query import Inspector, QueryError
 from .snapshot import SnapshotError, build_snapshot, load_snapshot, save_snapshot, summarize
-from .tools import ToolSession, catalog
+from .tools import ToolError, ToolSession, catalog
 
 QUESTIONS = {
     "port": "which process owns PORT",
     "service": "is service NAME running",
     "package": "is package NAME installed (and which version)",
     "process": "processes matching REGEX",
-    "alive": "is PID alive",
+    "alive": "is PID or process name REGEX alive",
     "runtime": "version of runtime NAME",
     "env": "value of env var NAME (masked)",
     "sqlite": "schema of SQLite file PATH",
@@ -42,7 +42,7 @@ def _dump(obj: Any) -> str:
 
 
 def _fmt_bytes(n: Any) -> str:
-    if not isinstance(n, (int, float)):
+    if isinstance(n, bool) or not isinstance(n, (int, float)):
         return "-"
     for unit in ("B", "KB", "MB", "GB", "TB"):
         if abs(n) < 1024 or unit == "TB":
@@ -168,7 +168,11 @@ def cmd_snapshot(args: argparse.Namespace) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     if args.output:
-        save_snapshot(doc, args.output)
+        try:
+            save_snapshot(doc, args.output)
+        except OSError as exc:
+            print(f"error: cannot save snapshot to {args.output}: {exc}", file=sys.stderr)
+            return 2
     if args.json:
         print(_dump(doc))
     else:
@@ -206,7 +210,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 def cmd_query(args: argparse.Namespace) -> int:
     snap = load_snapshot(args.snapshot) if args.snapshot else None
-    insp = Inspector(snapshot=snap, ctx=_ctx(args))
+    insp = Inspector(snapshot=snap, ctx=_ctx(args), live=snap is None)
     parts = args.expr
     try:
         if len(parts) == 2 and parts[0] in QUESTIONS:
@@ -248,8 +252,16 @@ def cmd_health(args: argparse.Namespace) -> int:
     if args.checks:
         checks.extend(load_checks(args.checks))
     for p in args.port or []:
-        host, _, port = p.rpartition(":")
-        checks.append({"type": "port", "port": int(port), "host": host or "127.0.0.1", "timeout": args.timeout_check})
+        host, _, port_s = p.rpartition(":")
+        if host.startswith("[") and host.endswith("]"):
+            host = host[1:-1]
+        try:
+            port_num = int(port_s)
+        except ValueError as exc:
+            raise HealthCheckError(f"invalid --port value {p!r}") from exc
+        if not 0 <= port_num <= 65535:
+            raise HealthCheckError(f"invalid --port {port_num}: must be 0..65535")
+        checks.append({"type": "port", "port": port_num, "host": host or "127.0.0.1", "timeout": args.timeout_check})
     for u in args.http or []:
         checks.append({"type": "http", "url": u, "timeout": args.timeout_check})
     for f in args.file or []:
@@ -262,7 +274,11 @@ def cmd_health(args: argparse.Namespace) -> int:
     for s in args.service or []:
         checks.append({"type": "service", "name": s})
     for c in args.cmd or []:
-        checks.append({"type": "command", "argv": split_command(c)})
+        try:
+            argv = split_command(c)
+        except ValueError as exc:
+            raise HealthCheckError(f"invalid --cmd {c!r}: {exc}") from exc
+        checks.append({"type": "command", "argv": argv})
     if not checks:
         print("error: no checks given (use --port/--http/--file/--process/--service/--cmd/--checks)", file=sys.stderr)
         return 2
@@ -413,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return int(args.func(args) or 0)
-    except SnapshotError as exc:
+    except (SnapshotError, HealthCheckError, ToolError, QueryError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except BrokenPipeError:  # pragma: no cover

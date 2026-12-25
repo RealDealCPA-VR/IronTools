@@ -22,7 +22,7 @@ _DIST_SCRIPT = (
     "import json, importlib.metadata as m\n"
     "out = []\n"
     "for d in m.distributions():\n"
-    "    n = d.metadata.get('Name')\n"
+    "    n = d.metadata.get('Name') if d.metadata else None\n"
     "    if n: out.append([n, d.version, str(getattr(d, '_path', '') or '')])\n"
     "print(json.dumps(out))\n"
 )
@@ -31,7 +31,7 @@ _DIST_SCRIPT = (
 def installed_python_packages(python: str | None = None, ctx: CollectContext | None = None) -> list[InstalledPackage]:
     """Installed distributions for the current interpreter, or for *python* via a subprocess."""
     rows: list[list[str]]
-    if python is None or os.path.abspath(python) == os.path.abspath(sys.executable):
+    if python is None or os.path.normcase(os.path.abspath(python)) == os.path.normcase(os.path.abspath(sys.executable)):
         import importlib.metadata as md
 
         rows = []
@@ -46,7 +46,10 @@ def installed_python_packages(python: str | None = None, ctx: CollectContext | N
         r = run([python, "-I", "-c", _DIST_SCRIPT], timeout=30)
         if not r.ok:
             raise RuntimeError(f"cannot list packages of {python}: {r.error or r.stderr.strip()[:300]}")
-        rows = json.loads(r.stdout.strip().splitlines()[-1])
+        lines = [ln for ln in r.stdout.splitlines() if ln.strip()]
+        if not lines:
+            raise RuntimeError(f"cannot list packages of {python}: empty output")
+        rows = json.loads(lines[-1])
     seen: dict[str, InstalledPackage] = {}
     for name, version, loc in rows:
         key = normalize_name(name)
@@ -70,21 +73,30 @@ def installed_npm_packages(project_dir: Path) -> list[InstalledPackage] | None:
     if not nm.is_dir():
         return None
     out: list[InstalledPackage] = []
-    for entry in sorted(nm.iterdir(), key=lambda p: p.name):
+    try:
+        entries = sorted(nm.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return out
+    for entry in entries:
         if entry.name.startswith("."):
             continue
         candidates = [entry]
-        if entry.name.startswith("@") and entry.is_dir():
-            candidates = sorted(entry.iterdir(), key=lambda p: p.name)
+        try:
+            if entry.name.startswith("@") and entry.is_dir():
+                candidates = sorted(entry.iterdir(), key=lambda p: p.name)
+        except OSError:
+            continue
         for c in candidates:
-            pj = c / "package.json"
-            if pj.is_file():
-                try:
-                    data = json.loads(pj.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
+            try:
+                if not c.is_dir():
                     continue
-                if "version" in data:
-                    out.append(InstalledPackage(name=str(data.get("name") or c.name), version=str(data["version"]), ecosystem="npm", location=str(c)))
+                pj = c / "package.json"
+                if pj.is_file():
+                    data = json.loads(pj.read_text(encoding="utf-8-sig"))
+                    if isinstance(data, dict) and "version" in data:
+                        out.append(InstalledPackage(name=str(data.get("name") or c.name), version=str(data["version"]), ecosystem="npm", location=str(c)))
+            except (OSError, ValueError):
+                continue
     return out
 
 
@@ -116,11 +128,11 @@ def analyze_dependencies(
         report.manifests.append(rel)
         try:
             if f.name == "package-lock.json":
-                npm_locks[f.parent] = parse_package_lock(f.read_text(encoding="utf-8"))
+                npm_locks[f.parent] = parse_package_lock(f.read_text(encoding="utf-8-sig"))
             elif f.name in ("poetry.lock", "uv.lock"):
-                python_locks.update(parse_toml_lock(f.read_text(encoding="utf-8")))
+                python_locks.update(parse_toml_lock(f.read_text(encoding="utf-8-sig")))
             elif f.name == "Cargo.lock":
-                cargo_locks.update(parse_toml_lock(f.read_text(encoding="utf-8")))
+                cargo_locks.update(parse_toml_lock(f.read_text(encoding="utf-8-sig")))
             elif f.name == "go.sum":
                 continue
             else:
@@ -148,14 +160,19 @@ def analyze_dependencies(
             d.locked_version = cargo_locks.get(normalize_name(d.name))
     report.declared = declared
 
+    sev_order = {"error": 0, "warning": 1, "info": 2}
     issues: list[DependencyIssue] = []
-    seen_issue: set[tuple[str, str, str]] = set()
+    seen_issue: dict[tuple[str, str, str], int] = {}
 
     def add(issue: DependencyIssue) -> None:
         k = (issue.ecosystem, normalize_name(issue.name), issue.issue)
-        if k not in seen_issue:
-            seen_issue.add(k)
+        idx = seen_issue.get(k)
+        if idx is None:
+            seen_issue[k] = len(issues)
             issues.append(issue)
+        elif sev_order.get(issue.severity, 3) < sev_order.get(issues[idx].severity, 3):
+            # Keep the higher-severity occurrence (e.g. runtime error over dev warning)
+            issues[idx] = issue
 
     # lock consistency (all ecosystems)
     for d in declared:
@@ -231,10 +248,13 @@ def analyze_dependencies(
                     add(DependencyIssue(name=d.name, ecosystem="npm", issue="version_mismatch", severity=_severity(d.kind, "mismatch"),
                                         spec=d.spec, installed=inst.version, source=d.source,
                                         message=f"installed {inst.version} does not satisfy {d.spec}"))
+                if d.locked_version and parse_eq(inst.version, d.locked_version) is False:
+                    add(DependencyIssue(name=d.name, ecosystem="npm", issue="lock_drift", severity="warning", spec=d.spec or None,
+                                        installed=inst.version, locked=d.locked_version, source=d.source,
+                                        message=f"installed {inst.version} differs from locked {d.locked_version}"))
 
-    sev_order = {"error": 0, "warning": 1, "info": 2}
-    issues.sort(key=lambda i: (sev_order.get(i.severity, 3), i.ecosystem, normalize_name(i.name)))
     report.issues.extend(issues)
+    report.issues.sort(key=lambda i: (sev_order.get(i.severity, 3), i.ecosystem, normalize_name(i.name)))
     report.installed.sort(key=lambda p: (p.ecosystem, normalize_name(p.name)))
     return report
 

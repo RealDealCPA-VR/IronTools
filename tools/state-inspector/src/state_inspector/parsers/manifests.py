@@ -80,24 +80,31 @@ def parse_requirements_txt(
     _seen = _seen if _seen is not None else set()
     deps: list[Dependency] = []
     kind = "dev" if re.search(r"(dev|test|lint|doc)", Path(source).name, re.I) else "runtime"
-    # join line continuations
-    text = re.sub(r"\\\r?\n", " ", text)
+    # join line continuations and strip UTF-8 BOM if present
+    text = re.sub(r"\\\r?\n", " ", text.lstrip("\ufeff"))
     for raw in text.splitlines():
-        line = raw.split(" #", 1)[0].strip()
+        line = re.split(r"\s+#", raw, maxsplit=1)[0].strip()
         if not line or line.startswith("#"):
             continue
-        if line.startswith(("-r ", "--requirement ", "-r", "-c ", "--constraint ")):
+        if line.startswith(("-r ", "--requirement ", "--requirement=", "-r=", "-r", "-c ", "--constraint ", "--constraint=", "-c=")):
             if line.startswith(("-c", "--constraint")):
                 continue
-            inc = line.split(None, 1)[1] if " " in line else line[2:]
-            inc = inc.strip()
-            if base_dir is not None:
+            if line.startswith("--requirement="):
+                inc = line.split("=", 1)[1]
+            elif line.startswith("-r="):
+                inc = line[3:]
+            elif " " in line or "\t" in line:
+                inc = line.split(None, 1)[1]
+            else:
+                inc = line[2:]
+            inc = inc.strip().strip('"').strip("'")
+            if base_dir is not None and inc:
                 path = (base_dir / inc).resolve()
                 if str(path) not in _seen and path.is_file():
                     _seen.add(str(path))
                     deps.extend(
                         parse_requirements_txt(
-                            path.read_text(encoding="utf-8", errors="replace"),
+                            path.read_text(encoding="utf-8-sig", errors="replace"),
                             source=str(path.name),
                             base_dir=path.parent,
                             _seen=_seen,
@@ -110,7 +117,7 @@ def parse_requirements_txt(
             if line.startswith(("-e", "--editable")) and m:
                 deps.append(Dependency(name=m.group(1), spec="", ecosystem="python", source=source, kind=kind))
             continue
-        line = re.sub(r"\s--hash=\S+", "", line)
+        line = re.sub(r"\s--hash(?:=|\s+)\S+", "", line)
         req = parse_requirement(line)
         if req is None:
             continue
@@ -252,7 +259,9 @@ def parse_pipfile(text: str, source: str = "Pipfile") -> list[Dependency]:
 
 
 def parse_package_json(text: str, source: str = "package.json") -> list[Dependency]:
-    data = json.loads(text)
+    data = json.loads(text.lstrip("\ufeff"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{source} must be a JSON object")
     deps: list[Dependency] = []
     for section, kind in (
         ("dependencies", "runtime"),
@@ -260,28 +269,37 @@ def parse_package_json(text: str, source: str = "package.json") -> list[Dependen
         ("optionalDependencies", "optional:npm"),
         ("peerDependencies", "peer"),
     ):
-        for name, spec in (data.get(section) or {}).items():
-            deps.append(Dependency(name=name, spec=str(spec), ecosystem="npm", source=source, kind=kind))
+        table = data.get(section)
+        if isinstance(table, dict):
+            for name, spec in table.items():
+                deps.append(Dependency(name=name, spec=str(spec), ecosystem="npm", source=source, kind=kind))
     return deps
 
 
 def parse_package_lock(text: str) -> dict[str, str]:
     """Return ``{package name: locked version}`` from ``package-lock.json`` (v1, v2, v3)."""
-    data = json.loads(text)
+    data = json.loads(text.lstrip("\ufeff"))
+    if not isinstance(data, dict):
+        raise ValueError("package-lock.json must be a JSON object")
     out: dict[str, str] = {}
     packages = data.get("packages")
     if isinstance(packages, dict):
-        for path, info in packages.items():
-            if not path or not isinstance(info, dict) or "version" not in info:
-                continue
-            marker = "node_modules/"
-            idx = path.rfind(marker)
-            if idx < 0:
-                continue
-            name = path[idx + len(marker):]
-            # only top-level installs (node_modules/<name>), not nested copies
-            if path.count(marker) == 1:
-                out[name] = str(info["version"])
+        # Pass 1: root node_modules/<name>; Pass 2: workspace-scoped .../node_modules/<name>
+        for pass_root in (True, False):
+            for path, info in packages.items():
+                if not path or not isinstance(info, dict) or "version" not in info:
+                    continue
+                marker = "node_modules/"
+                if path.count(marker) != 1:
+                    continue
+                is_root = path.startswith(marker)
+                if is_root != pass_root:
+                    continue
+                name = path[path.rfind(marker) + len(marker) :]
+                if is_root:
+                    out[name] = str(info["version"])
+                else:
+                    out.setdefault(name, str(info["version"]))
     deps = data.get("dependencies")
     if isinstance(deps, dict):
         for name, info in deps.items():
@@ -374,19 +392,35 @@ def find_manifests(root: Path, max_depth: int = 2, exclude: tuple[str, ...] = ()
     skip = {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "target", "dist", "build", ".tox", ".mypy_cache", ".pytest_cache", "site-packages", *exclude}
     names = {"pyproject.toml", "setup.cfg", "Pipfile", "package.json", "go.mod", "Cargo.toml", *LOCK_FILES}
     found: list[Path] = []
+    seen_dirs: set[Path] = set()
 
     def walk(d: Path, depth: int) -> None:
+        try:
+            real = d.resolve()
+        except OSError:
+            return
+        if real in seen_dirs:
+            return
+        seen_dirs.add(real)
         try:
             entries = sorted(d.iterdir(), key=lambda p: p.name)
         except OSError:
             return
         for p in entries:
-            if p.is_dir():
+            try:
+                is_dir = p.is_dir()
+                is_file = p.is_file()
+            except OSError:
+                continue
+            if is_dir:
                 if p.name == "requirements":
-                    found.extend(sorted(p.glob("*.txt")))
+                    try:
+                        found.extend(sorted(q for q in p.glob("*.txt") if q.is_file()))
+                    except OSError:
+                        pass
                 elif depth < max_depth and p.name not in skip and not p.name.startswith("."):
                     walk(p, depth + 1)
-            elif p.name in names or (p.name.startswith("requirements") and p.suffix == ".txt"):
+            elif is_file and (p.name in names or (p.name.startswith("requirements") and p.suffix == ".txt")):
                 found.append(p)
 
     walk(root, 0)
@@ -402,7 +436,7 @@ def find_manifests(root: Path, max_depth: int = 2, exclude: tuple[str, ...] = ()
 
 def parse_manifest_file(path: Path, root: Path | None = None) -> tuple[list[Dependency], dict[str, str]]:
     """Parse a manifest file. Returns ``(declared deps, metadata)``."""
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
     source = str(path.relative_to(root)).replace("\\", "/") if root else path.name
     name = path.name
     if name.startswith("requirements") and name.endswith(".txt") or path.parent.name == "requirements":

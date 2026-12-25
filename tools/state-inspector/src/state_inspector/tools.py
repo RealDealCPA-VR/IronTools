@@ -37,7 +37,7 @@ class ToolSession:
     def inspector(self, args: dict[str, Any]) -> Inspector:
         snap_path = args.get("snapshot") or (str(self.snapshot_path) if self.snapshot_path else None)
         snap = load_snapshot(snap_path) if snap_path else None
-        return Inspector(snapshot=snap, ctx=self.ctx(args.get("root")))
+        return Inspector(snapshot=snap, ctx=self.ctx(args.get("root")), live=snap is None)
 
 
 @dataclass
@@ -157,9 +157,11 @@ CHECK_SCHEMA = {
     "type": "object",
     "properties": {
         "type": {"type": "string", "enum": list(CHECK_TYPES)},
+        "label": {"type": "string"},
         "port": {"type": "integer"},
         "host": {"type": "string"},
         "url": {"type": "string"},
+        "method": {"type": "string"},
         "status": {"type": "integer"},
         "contains": {"type": "string"},
         "path": {"type": "string"},
@@ -169,6 +171,7 @@ CHECK_SCHEMA = {
         "pid": {"type": "integer"},
         "min_count": {"type": "integer"},
         "argv": {"type": "array", "items": {"type": "string"}},
+        "cwd": {"type": "string"},
         "exit_code": {"type": "integer"},
         "timeout": {"type": "number"},
     },
@@ -268,7 +271,7 @@ TOOLS: list[Tool] = [
     Tool(
         "health_check",
         "Run health checks: port responds, HTTP status, file freshness, process alive, service running, command exit code.",
-        _schema({"checks": {"type": "array", "items": CHECK_SCHEMA, "minItems": 1}}, ["checks"]),
+        _schema({"checks": {"type": "array", "items": CHECK_SCHEMA, "minItems": 1}, "snapshot": SNAPSHOT_PROP}, ["checks"]),
         _h_health_check,
     ),
     Tool(

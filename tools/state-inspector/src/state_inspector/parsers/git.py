@@ -53,10 +53,11 @@ def parse_porcelain_v2(text: str) -> dict[str, Any]:
                 continue
             xy = parts[1]
             path = parts[-1].split("\t", 1)[0]
-            if xy[0] != ".":
-                res["staged"].append(path)
-            if xy[1] != ".":
-                res["unstaged"].append(path)
+            if len(xy) >= 2:
+                if xy[0] != ".":
+                    res["staged"].append(path)
+                if xy[1] != ".":
+                    res["unstaged"].append(path)
         elif line.startswith("u "):
             parts = line.split(" ", 10)
             if len(parts) >= 11:

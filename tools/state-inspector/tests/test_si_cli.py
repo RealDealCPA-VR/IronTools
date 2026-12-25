@@ -163,3 +163,35 @@ def test_agent_client_example():
     r = subprocess.run([sys.executable, str(EXAMPLES / "agent_client.py")], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert "who owns :6379 -> redis-server" in r.stdout
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("health", "--checks", "does-not-exist-checks.json"),
+        ("health", "--port", "notaport"),
+        ("health", "--port", "99999"),
+        ("query", "process", "[bad", "--snapshot", str(BEFORE)),
+        ("query", 'processes[name~"[bad"]', "--snapshot", str(BEFORE)),
+        ("query", "", "--snapshot", str(BEFORE)),
+    ],
+)
+def test_cli_invalid_inputs_exit_2_without_traceback(args):
+    r = run(*args)
+    assert r.returncode == 2
+    assert "error:" in r.stderr and "Traceback" not in r.stderr
+
+
+def test_cli_health_ipv6_port_syntax():
+    r = run("health", "--port", "[::1]:1", "--timeout-check", "0.2", "--json")
+    assert r.returncode == 1
+    data = json.loads(r.stdout)
+    assert data["checks"][0]["name"] == "port ::1:1"
+
+
+def test_cli_serve_utf8_input():
+    req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "env_var", "arguments": {"name": "café"}}}, ensure_ascii=False)
+    r = run("serve", "--snapshot", str(BEFORE), input_text=req + "\n")
+    assert r.returncode == 0, r.stderr
+    resp = json.loads(r.stdout.splitlines()[0])
+    assert json.loads(resp["result"]["content"][0]["text"])["name"] == "café"

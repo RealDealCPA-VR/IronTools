@@ -68,7 +68,8 @@ class JsonRpcServer:
         is_notification = "id" not in msg
         id_ = msg.get("id")
         method = msg["method"]
-        params = msg.get("params") or {}
+        raw_params = msg.get("params")
+        params = {} if raw_params is None else raw_params
         if not isinstance(params, dict):
             return None if is_notification else self._error(id_, INVALID_PARAMS, "params must be an object")
         try:
@@ -102,7 +103,8 @@ class JsonRpcServer:
             name = params.get("name")
             if not isinstance(name, str):
                 raise ToolError("tools/call requires 'name'")
-            args = params.get("arguments") or {}
+            raw_args = params.get("arguments")
+            args = {} if raw_args is None else raw_args
             if not isinstance(args, dict):
                 raise ToolError("'arguments' must be an object")
             try:
@@ -119,7 +121,12 @@ class JsonRpcServer:
         raise _MethodNotFound(method)
 
     def serve(self, stdin: IO[str] | None = None, stdout: IO[str] | None = None) -> int:
-        stdin = stdin or sys.stdin
+        if stdin is None:
+            stdin = sys.stdin
+            try:
+                stdin.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+            except (AttributeError, ValueError):
+                pass
         stdout = stdout or sys.stdout
         for line in stdin:
             resp = self.handle_line(line)

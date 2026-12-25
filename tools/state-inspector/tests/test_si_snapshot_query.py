@@ -213,3 +213,62 @@ def test_inspector_failed_collector_records_error(tmp_path):
     insp = Inspector(ctx=ctx)
     assert insp.port_owner(80)["in_use"] is False
     assert "network" in insp.errors
+
+
+def test_snapshot_validation_booleans_bom_and_dotless_save(before, tmp_path):
+    errs = validate_snapshot({"schema": "irontools.state-inspector/snapshot", "version": True, "created": False, "collectors": {}})
+    assert any("version" in e for e in errs) and any("created" in e for e in errs)
+    assert validate_snapshot({"schema": "irontools.state-inspector/snapshot", "version": 0, "created": 1.0, "collectors": {}})
+    p = save_snapshot(before, tmp_path / "snap_no_ext")
+    assert load_snapshot(p)["host"] == "devbox"
+    bom_path = tmp_path / "bom.json"
+    bom_path.write_text("\ufeff" + json.dumps(before), encoding="utf-8")
+    assert load_snapshot(bom_path)["host"] == "devbox"
+
+
+def test_diff_detects_git_stage_transition(before):
+    s1 = copy.deepcopy(before)
+    s2 = copy.deepcopy(before)
+    s1["collectors"]["git"]["data"].update({"dirty": True, "unstaged": ["a.py"], "staged": []})
+    s2["collectors"]["git"]["data"].update({"dirty": True, "unstaged": [], "staged": ["a.py"]})
+    d = diff_snapshots(s1, s2)
+    fields = {c["field"] for c in d["changes"]["git"]["changed"]}
+    assert {"staged", "unstaged"} <= fields
+
+
+def test_query_path_hardening(before):
+    assert query_path(before, "network[port==5432].process") == ["postgres"]
+    assert query_path(before, "processes[pid=true].pid") == []
+    assert query_path(before, "runtimes[found>0].name") == []
+    for bad in ("", "   ", "#count", 'processes[name~"[unclosed"]', 'processes[name="nope"][a b c]'):
+        with pytest.raises(QueryError):
+            query_path(before, bad)
+
+
+def test_inspector_edge_cases(before):
+    insp = Inspector(snapshot=before, live=False)
+    with pytest.raises(QueryError):
+        insp.find_processes("[bad")
+    # Linux snapshot keeps case-sensitive env var lookup even on Windows
+    assert insp.env_var("secret_key")["set"] is False
+    # package_info filters issues by ecosystem
+    snap = copy.deepcopy(before)
+    snap["collectors"]["dependencies"]["data"]["issues"] = [
+        {"name": "foo", "ecosystem": "python", "issue": "missing", "severity": "error"},
+        {"name": "foo", "ecosystem": "npm", "issue": "missing", "severity": "error"},
+    ]
+    pkg = Inspector(snapshot=snap, live=False).package_info("foo", ecosystem="npm")
+    assert [i["ecosystem"] for i in pkg["issues"]] == ["npm"]
+
+
+def test_pid_exists_no_psutil():
+    import os
+    import sys
+
+    from state_inspector.query import pid_exists
+
+    assert pid_exists(os.getpid(), use_psutil=False) is True
+    assert pid_exists(2**40, use_psutil=False) is False
+    if sys.platform == "win32":
+        # PID 4 (Windows System) returns ERROR_ACCESS_DENIED without elevation -> still alive
+        assert pid_exists(4, use_psutil=False) is True

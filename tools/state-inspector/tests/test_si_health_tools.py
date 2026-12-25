@@ -268,3 +268,51 @@ def test_server_batch_and_serve_loop():
     assert srv.serve(stdin, stdout) == 0
     lines = [json.loads(x) for x in stdout.getvalue().splitlines()]
     assert [r["id"] for r in lines] == [7, 8]  # stops after shutdown
+
+
+def test_health_hardening(http_server, tmp_path):
+    # Port bounds rejected immediately
+    ok, detail = check_port(99999)
+    assert not ok and "invalid port" in detail
+    with pytest.raises(HealthCheckError):
+        run_check({"type": "port", "port": 99999})
+    with pytest.raises(HealthCheckError):
+        run_check({"type": "process", "name": "[bad"})
+    # Non-200 HTTP error body is inspected for `contains`
+    assert check_http(http_server + "/down", status=503, contains="nope")[0] is True
+    assert check_http(http_server + "/down", status=503, contains="missing")[0] is False
+    # Directory rejected by file check
+    ok, detail = check_file(str(tmp_path))
+    assert not ok and "directory" in detail
+    # load_checks wraps OSError/JSON errors as HealthCheckError and tolerates UTF-8 BOM
+    with pytest.raises(HealthCheckError):
+        load_checks(tmp_path / "missing.json")
+    bom = tmp_path / "bom_checks.json"
+    bom.write_text('\ufeff{"checks": [{"type": "port", "port": 1}]}', encoding="utf-8")
+    assert load_checks(bom) == [{"type": "port", "port": 1}]
+
+
+def test_server_rejects_falsy_non_object_params_and_arguments():
+    srv = JsonRpcServer()
+    for line in (
+        '{"jsonrpc":"2.0","method":"ping","id":1,"params":[]}',
+        '{"jsonrpc":"2.0","method":"ping","id":2,"params":false}',
+        '{"jsonrpc":"2.0","method":"tools/call","id":3,"params":{"name":"list_collectors","arguments":[]}}',
+    ):
+        assert json.loads(srv.handle_line(line))["error"]["code"] == INVALID_PARAMS
+
+
+def test_tool_session_partial_snapshot_does_not_leak_live(tmp_path):
+    snap = {
+        "schema": "irontools.state-inspector/snapshot",
+        "version": 1,
+        "created": 1.0,
+        "collectors": {"network": {"ok": True, "data": [{"protocol": "tcp", "address": "127.0.0.1", "port": 5432, "pid": os.getpid(), "process": None, "state": "LISTEN"}]}},
+    }
+    p = tmp_path / "partial.json"
+    p.write_text(json.dumps(snap), encoding="utf-8")
+    session = ToolSession(snapshot_path=p)
+    # Must NOT enrich PID from live host processes when snapshot omits `processes`
+    owner = call_tool("port_owner", {"port": 5432}, session)
+    assert owner["in_use"] is True and "cmdline" not in owner["owners"][0]
+    assert call_tool("git_status", {}, session) == {"is_repo": False}

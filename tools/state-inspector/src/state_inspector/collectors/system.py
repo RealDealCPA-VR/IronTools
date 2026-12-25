@@ -32,20 +32,22 @@ def collect_system(ctx: CollectContext) -> Collected:
     backend = "stdlib"
     ps = ctx.psutil()
     if ps is not None:
-        backend = "psutil"
         try:
             vm = ps.virtual_memory()
             info.memory_total, info.memory_available, info.memory_percent = int(vm.total), int(vm.available), float(vm.percent)
             info.boot_time = float(ps.boot_time())
-            info.uptime_seconds = round(time.time() - info.boot_time, 1)
+            info.uptime_seconds = max(0.0, round(time.time() - info.boot_time, 1))
             for part in ps.disk_partitions(all=False):
                 try:
                     du = ps.disk_usage(part.mountpoint)
                 except (OSError, PermissionError):
                     continue
                 info.disks.append(DiskInfo(mount=part.mountpoint, total=du.total, used=du.used, free=du.free, percent=du.percent, fstype=part.fstype or None))
+            backend = "psutil"
         except Exception as exc:  # noqa: BLE001
             warnings.append(f"psutil failed: {exc}")
+            if info.memory_total is not None or info.disks:
+                backend = "psutil"
     if info.memory_total is None:
         _memory_fallback(ctx, info, warnings)
     if info.uptime_seconds is None:
@@ -87,7 +89,7 @@ def _memory_fallback(ctx: CollectContext, info: SystemInfo, warnings: list[str])
                 info.memory_available = int(stat.ullAvailPhys)
                 info.memory_percent = float(stat.dwMemoryLoad)
         elif ctx.is_linux and Path("/proc/meminfo").exists():
-            mi = parse_meminfo(Path("/proc/meminfo").read_text())
+            mi = parse_meminfo(Path("/proc/meminfo").read_text(encoding="utf-8", errors="replace"))
             info.memory_total, info.memory_available = mi.get("total"), mi.get("available")
         elif ctx.is_macos:
             r = ctx.run(["sysctl", "-n", "hw.memsize"], timeout=3)
@@ -109,13 +111,13 @@ def _uptime_fallback(ctx: CollectContext, info: SystemInfo, warnings: list[str])
             ms.restype = ctypes.c_ulonglong
             info.uptime_seconds = round(ms() / 1000.0, 1)
         elif ctx.is_linux and Path("/proc/uptime").exists():
-            info.uptime_seconds = parse_proc_uptime(Path("/proc/uptime").read_text())
+            info.uptime_seconds = parse_proc_uptime(Path("/proc/uptime").read_text(encoding="utf-8", errors="replace"))
         elif ctx.is_macos:
             r = ctx.run(["sysctl", "-n", "kern.boottime"], timeout=3)
             bt = parse_sysctl_boottime(r.stdout) if r.ok else None
             if bt:
                 info.boot_time = bt
-                info.uptime_seconds = round(time.time() - bt, 1)
+                info.uptime_seconds = max(0.0, round(time.time() - bt, 1))
         if info.uptime_seconds is not None and info.boot_time is None:
             info.boot_time = round(time.time() - info.uptime_seconds, 1)
     except Exception as exc:  # noqa: BLE001
@@ -130,7 +132,7 @@ def _disks_fallback(ctx: CollectContext) -> list[DiskInfo]:
             if os.path.exists(root):
                 mounts.append((root, None))
     elif Path("/proc/mounts").exists():
-        mounts = [(m, f) for m, f in parse_proc_mounts(Path("/proc/mounts").read_text())]
+        mounts = [(m, f) for m, f in parse_proc_mounts(Path("/proc/mounts").read_text(encoding="utf-8", errors="replace"))]
     if not mounts:
         mounts = [(os.path.abspath(os.sep), None)]
     out = []

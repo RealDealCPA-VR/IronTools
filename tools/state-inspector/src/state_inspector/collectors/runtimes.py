@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -67,11 +68,17 @@ def probe_runtime(spec: RuntimeSpec, ctx: CollectContext) -> RuntimeInfo:
     """
     first_failure: RuntimeInfo | None = None
     seen: set[str] = set()
+    path_env = None
+    if ctx.environ is not None:
+        path_env = next((v for k, v in ctx.environ.items() if k.upper() == "PATH"), None)
     for exe in spec.executables:
-        path = _runner.which(exe)
-        if not path or path.lower() in seen:
+        path = _runner.which(exe, path=path_env) if path_env is not None else _runner.which(exe)
+        if not path:
             continue
-        seen.add(path.lower())
+        norm = os.path.normcase(path)
+        if norm in seen:
+            continue
+        seen.add(norm)
         info = _probe_path(spec, path, ctx)
         if info.version:
             return info
@@ -92,7 +99,8 @@ def _probe_path(spec: RuntimeSpec, path: str, ctx: CollectContext) -> RuntimeInf
 
 def collect_runtimes(ctx: CollectContext) -> Collected:
     wanted = ctx.options.get("runtimes")
-    specs = [s for s in RUNTIMES if not wanted or s.name in wanted]
+    wanted_low = {str(w).lower() for w in wanted} if wanted else None
+    specs = [s for s in RUNTIMES if wanted_low is None or s.name.lower() in wanted_low]
     with ThreadPoolExecutor(max_workers=min(8, max(1, len(specs)))) as pool:
         results = list(pool.map(lambda s: probe_runtime(s, ctx), specs))
     # the interpreter running the inspector is always known

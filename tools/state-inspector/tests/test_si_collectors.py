@@ -341,3 +341,74 @@ def test_collector_exception_is_captured(monkeypatch):
     res = base.run_collector("x", boom, CollectContext())
     assert not res.ok and "kaboom" in res.error and res.duration_ms >= 0
     assert set(COLLECTORS) == {"system", "processes", "network", "services", "runtimes", "environment", "databases", "dependencies", "git"}
+
+
+def test_run_command_and_fake_runner_empty_argv():
+    r = run_command([])
+    assert not r.ok and r.error
+    fr = FakeRunner({})
+    assert not fr([]).ok and fr.key([]) == ""
+
+
+def test_processes_caches_all_names_before_filter():
+    ctx = ctx_for("linux", {"ps": s("ps_linux.txt")}, process_filter="python", process_limit=1)
+    res = collect("processes", ctx)
+    assert len(res.data) == 1
+    assert ctx.cache["process_names"][1500] == "postgres"
+
+
+def test_network_ss_falls_back_to_header_variant():
+    ctx = ctx_for("linux", {
+        "ss -ltnupH": CommandResult(argv=["ss", "-ltnupH"], returncode=1, stderr="invalid option -- 'H'"),
+        "ss -ltnup": s("ss_linux.txt"),
+    })
+    res = collect("network", ctx)
+    assert res.ok and res.backend == "ss" and any(x["port"] == 5432 for x in res.data)
+
+
+def test_runtimes_case_insensitive_and_custom_path(monkeypatch):
+    seen_paths = []
+
+    def fake_which(name, path=None):
+        seen_paths.append(path)
+        return "/custom/git" if name == "git" else None
+
+    monkeypatch.setattr(runner_mod, "which", fake_which)
+    ctx = CollectContext(
+        runner=FakeRunner({"git --version": "git version 2.45.0\n"}),
+        environ={"PATH": "/custom"},
+        options={"runtimes": ["Git"]},
+    )
+    res = collect("runtimes", ctx)
+    by = {r["name"]: r for r in res.data}
+    assert by["git"]["version"] == "2.45.0"
+    assert "/custom" in seen_paths
+
+
+def test_environment_linux_path_separator_on_any_host():
+    ctx = CollectContext(environ={"PATH": "/usr/local/bin:/usr/bin"}, platform="linux", use_psutil=False)
+    res = collect("environment", ctx)
+    assert [e["path"] for e in res.data["path_entries"]] == ["/usr/local/bin", "/usr/bin"]
+
+
+def test_inspect_sqlite_special_path_and_detect_servers_none_port(tmp_path):
+    special = tmp_path / "dir with space & #hash" / "café.db"
+    special.parent.mkdir(parents=True)
+    make_db(special)
+    db = inspect_sqlite(special)
+    assert db.error is None and any(t.name == "users" and t.row_count == 3 for t in db.tables)
+    assert detect_servers([{"port": None, "pid": 1, "process": "postgres"}]) == []
+
+
+def test_git_masks_remote_credentials(tmp_path):
+    root = str(tmp_path)
+    responses = {
+        f"git -C {root} rev-parse --show-toplevel": root + "\n",
+        f"git -C {root} status": "# branch.head main\n",
+        f"git -C {root} remote -v": "origin\thttps://x-access-token:ghp_secret123@example.invalid/r.git (fetch)\n",
+    }
+    res = collect("git", ctx_for("linux", responses, tmp_path))
+    assert res.data["remotes"]["origin"] == "https://x-access-token:****@example.invalid/r.git"
+    ctx_nomask = CollectContext(root=tmp_path, runner=FakeRunner(responses), platform="linux", use_psutil=False, mask_secrets=False)
+    res2 = collect("git", ctx_nomask)
+    assert "ghp_secret123" in res2.data["remotes"]["origin"]

@@ -53,6 +53,8 @@ def parse_tasklist_csv(text: str) -> list[ProcessInfo]:
     if len(rows[0]) > 1 and _int(rows[0][1]) is None:
         header = [h.strip().lower() for h in rows[0]]
         rows = rows[1:]
+    if not rows:
+        return []
 
     def col(names: tuple[str, ...], default: int | None) -> int | None:
         if header:
@@ -93,10 +95,16 @@ def parse_win32_process_json(text: str) -> list[ProcessInfo]:
     if not text:
         return []
     data = json.loads(text)
+    if data is None:
+        return []
     if isinstance(data, dict):
         data = [data]
+    if not isinstance(data, list):
+        raise ValueError("expected JSON object or array for Win32_Process")
     out: list[ProcessInfo] = []
     for item in data:
+        if not isinstance(item, dict):
+            continue
         pid = _int(item.get("ProcessId"))
         if pid is None:
             continue
@@ -119,11 +127,14 @@ def _cim_date(value: object) -> str | None:
     if not value:
         return None
     s = str(value)
-    m = re.match(r"/Date\((\d+)\)/", s)
+    m = re.match(r"/Date\((-?\d+)(?:[+-]\d{4})?\)/", s)
     if m:
         import datetime as _dt
 
-        return _dt.datetime.fromtimestamp(int(m.group(1)) / 1000, tz=_dt.timezone.utc).isoformat()
+        try:
+            return _dt.datetime.fromtimestamp(int(m.group(1)) / 1000, tz=_dt.timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError):
+            return None
     m = re.match(r"(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})", s)
     if m:
         y, mo, d, h, mi, se = m.groups()
@@ -154,7 +165,7 @@ def parse_ps(text: str) -> list[ProcessInfo]:
         pid = _int(rec.get("pid"))
         if pid is None:
             continue
-        args = rec.get("args") or rec.get("command") or rec.get("comm") or ""
+        args = rec.get("args") or rec.get("command") or rec.get("cmd") or rec.get("comm") or ""
         name = rec.get("comm") or _name_from_args(args)
         rss = _int(rec.get("rss"))
         out.append(

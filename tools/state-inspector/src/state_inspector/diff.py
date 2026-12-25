@@ -113,6 +113,11 @@ def diff_snapshots(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
             of, nf = _git_files(o), _git_files(n)
             if of != nf:
                 ch.append({"field": "changed_files", "before": sorted(of - nf), "after": sorted(nf - of)})
+            else:
+                for bucket in ("staged", "unstaged", "untracked", "conflicted"):
+                    ob, nb = sorted(o.get(bucket) or []), sorted(n.get(bucket) or [])
+                    if ob != nb:
+                        ch.append({"field": bucket, "before": ob, "after": nb})
             oc, nc = (o.get("last_commit") or {}).get("sha"), (n.get("last_commit") or {}).get("sha")
             if oc != nc:
                 ch.append({"field": "last_commit", "before": oc, "after": nc})

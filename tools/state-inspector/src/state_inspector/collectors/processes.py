@@ -105,6 +105,8 @@ def list_processes(ctx: CollectContext) -> tuple[list[ProcessInfo], str, list[st
 
 def collect_processes(ctx: CollectContext) -> Collected:
     procs, backend, warnings = list_processes(ctx)
+    # Cache full pid -> name map before filtering/limiting so downstream collectors can enrich all listeners.
+    ctx.cache["process_names"] = {p.pid: p.name for p in procs}
     pattern = ctx.options.get("process_filter")
     if pattern:
         rx = re.compile(pattern, re.IGNORECASE)
@@ -119,7 +121,6 @@ def collect_processes(ctx: CollectContext) -> Collected:
     limit = ctx.options.get("process_limit")
     if limit:
         procs = procs[: int(limit)]
-    ctx.cache["process_names"] = {p.pid: p.name for p in procs}
     return Collected(procs, backend=backend, warnings=warnings)
 
 

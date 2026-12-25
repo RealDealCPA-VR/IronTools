@@ -16,13 +16,14 @@ SRC = HERE.parent / "src"
 
 class InspectorClient:
     def __init__(self, *server_args: str) -> None:
-        env = {"PYTHONPATH": str(SRC)}
         import os
 
-        env = {**os.environ, **env}
+        existing = os.environ.get("PYTHONPATH", "")
+        pythonpath = f"{SRC}{os.pathsep}{existing}" if existing else str(SRC)
+        env = {**os.environ, "PYTHONPATH": pythonpath}
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "state_inspector", "serve", *server_args],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=env,
         )
         self._id = 0
 
@@ -32,7 +33,10 @@ class InspectorClient:
         assert self.proc.stdin and self.proc.stdout
         self.proc.stdin.write(json.dumps(msg) + "\n")
         self.proc.stdin.flush()
-        return json.loads(self.proc.stdout.readline())
+        line = self.proc.stdout.readline()
+        if not line:
+            raise RuntimeError("inspector server closed stdout unexpectedly")
+        return json.loads(line)
 
     def call(self, tool: str, **arguments) -> dict:
         resp = self.request("tools/call", {"name": tool, "arguments": arguments})
@@ -41,8 +45,19 @@ class InspectorClient:
         return json.loads(resp["result"]["content"][0]["text"])
 
     def close(self) -> None:
-        self.request("shutdown")
-        self.proc.wait(timeout=10)
+        try:
+            self.request("shutdown")
+        except Exception:
+            pass
+        try:
+            if self.proc.stdin:
+                self.proc.stdin.close()
+            if self.proc.stdout:
+                self.proc.stdout.close()
+            self.proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait(timeout=5)
 
 
 def main() -> None:

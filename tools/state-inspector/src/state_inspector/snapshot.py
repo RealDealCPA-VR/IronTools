@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import sys
 import time
@@ -62,11 +63,14 @@ def validate_snapshot(doc: Any) -> list[str]:
     if doc.get("schema") != SCHEMA:
         errors.append(f"schema must be {SCHEMA!r}")
     v = doc.get("version")
-    if not isinstance(v, int):
+    if isinstance(v, bool) or not isinstance(v, int):
         errors.append("version must be an integer")
+    elif v < 1:
+        errors.append(f"snapshot version {v} must be >= 1")
     elif v > VERSION:
         errors.append(f"snapshot version {v} is newer than supported version {VERSION}")
-    if not isinstance(doc.get("created"), (int, float)):
+    created = doc.get("created")
+    if isinstance(created, bool) or not isinstance(created, (int, float)):
         errors.append("created must be a number")
     cols = doc.get("collectors")
     if not isinstance(cols, dict):
@@ -81,15 +85,22 @@ def validate_snapshot(doc: Any) -> list[str]:
 def save_snapshot(doc: dict[str, Any], path: str | Path) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps(doc, indent=2, sort_keys=False, default=str), encoding="utf-8")
-    tmp.replace(p)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        tmp.write_text(json.dumps(doc, indent=2, sort_keys=False, default=str), encoding="utf-8")
+        tmp.replace(p)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
     return p
 
 
 def load_snapshot(path: str | Path) -> dict[str, Any]:
     try:
-        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         raise SnapshotError(f"cannot read snapshot {path}: {exc}") from exc
     errors = validate_snapshot(doc)
@@ -119,15 +130,15 @@ def summarize(doc: dict[str, Any]) -> dict[str, Any]:
             if name == "services":
                 entry["running"] = sum(1 for s in data if s.get("status") == "running")
             if name == "network":
-                entry["ports"] = sorted({d["port"] for d in data if d.get("state") == "LISTEN"})[:50]
+                entry["ports"] = sorted({d["port"] for d in data if isinstance(d, dict) and d.get("state") == "LISTEN" and d.get("port") is not None})[:50]
         elif name == "runtimes" and isinstance(data, list):
-            entry["found"] = {r["name"]: r.get("version") for r in data if r.get("found")}
+            entry["found"] = {r["name"]: r.get("version") for r in data if isinstance(r, dict) and r.get("found") and "name" in r}
         elif name == "environment" and isinstance(data, dict):
             entry["variables"] = len(data.get("variables", []))
             entry["masked"] = data.get("masked_count")
         elif name == "databases" and isinstance(data, dict):
-            entry["sqlite"] = [d["path"] for d in data.get("sqlite", [])]
-            entry["servers"] = [f"{s['engine']}:{s['port']}" for s in data.get("servers", [])]
+            entry["sqlite"] = [d.get("path") for d in data.get("sqlite", []) if isinstance(d, dict)]
+            entry["servers"] = [f"{s.get('engine')}:{s.get('port')}" for s in data.get("servers", []) if isinstance(s, dict)]
         elif name == "dependencies" and isinstance(data, dict):
             entry["manifests"] = data.get("manifests")
             entry["declared"] = len(data.get("declared", []))

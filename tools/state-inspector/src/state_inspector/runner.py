@@ -31,6 +31,8 @@ def run_command(
 ) -> CommandResult:
     """Run *argv* and capture its output. Never raises."""
     argv = [str(a) for a in argv]
+    if not argv:
+        return CommandResult(argv=[], returncode=None, error="ValueError: empty command")
     start = time.perf_counter()
     kwargs: dict = {}
     if sys.platform == "win32":
@@ -109,6 +111,8 @@ class FakeRunner:
 
     @staticmethod
     def key(argv: Sequence[str]) -> str:
+        if not argv:
+            return ""
         head = re.split(r"[\\/]", str(argv[0]))[-1]
         head = os.path.splitext(head)[0] if head.lower().endswith(".exe") else head
         return " ".join([head, *[str(a) for a in argv[1:]]])
@@ -116,6 +120,8 @@ class FakeRunner:
     def __call__(self, argv: Sequence[str], timeout: float = DEFAULT_TIMEOUT, **_: object) -> CommandResult:
         argv = [str(a) for a in argv]
         self.calls.append(argv)
+        if not argv:
+            return CommandResult(argv=[], returncode=None, error="ValueError: empty command")
         k = self.key(argv)
         resp = self.responses.get(k)
         if resp is None:

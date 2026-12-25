@@ -36,16 +36,20 @@ class QueryError(ValueError):
 # --------------------------------------------------------------------------- path language
 
 _IDENT = re.compile(r"[A-Za-z_][\w\-]*")
-_FILTER = re.compile(r"^\s*(?P<field>[A-Za-z_][\w\-.]*)\s*(?P<op>!=|>=|<=|=|~|>|<)\s*(?P<value>.+?)\s*$")
+_FILTER = re.compile(r"^\s*(?P<field>[A-Za-z_][\w\-.]*)\s*(?P<op>==|!=|>=|<=|=|~|>|<)\s*(?P<value>.+?)\s*$")
 
 
 def _tokenize(expr: str) -> tuple[list[tuple[str, str]], str | None]:
     expr = expr.strip()
+    if not expr:
+        raise QueryError("empty query expression")
     modifier = None
     m = re.search(r"#(count|first|unique)\s*$", expr)
     if m:
         modifier = m.group(1)
         expr = expr[: m.start()].rstrip()
+    if not expr:
+        raise QueryError("empty query expression")
     tokens: list[tuple[str, str]] = []
     i = 0
     while i < len(expr):
@@ -111,14 +115,21 @@ def _get_dotted(obj: Any, dotted: str) -> Any:
     return cur
 
 
-def _match(item: Any, field: str, op: str, value: Any) -> bool:
+def _match(item: Any, field: str, op: str, value: Any, compiled_rx: re.Pattern[str] | None = None) -> bool:
     actual = _get_dotted(item, field)
     if op == "~":
         if actual is None:
             return False
-        return re.search(str(value), str(actual), re.IGNORECASE) is not None
-    if op in ("=", "!="):
-        if isinstance(actual, str) and not isinstance(value, str):
+        if compiled_rx is None:
+            try:
+                compiled_rx = re.compile(str(value), re.IGNORECASE)
+            except re.error as exc:
+                raise QueryError(f"invalid regex {value!r}: {exc}") from exc
+        return compiled_rx.search(str(actual)) is not None
+    if op in ("=", "==", "!="):
+        if isinstance(actual, bool) or isinstance(value, bool):
+            eq = isinstance(actual, bool) and isinstance(value, bool) and actual == value
+        elif isinstance(actual, str) and not isinstance(value, str):
             eq = actual == str(value)
         elif isinstance(actual, (int, float)) and isinstance(value, str):
             eq = str(actual) == value
@@ -126,7 +137,9 @@ def _match(item: Any, field: str, op: str, value: Any) -> bool:
             eq = actual == value
         if isinstance(actual, str) and isinstance(value, str) and not eq:
             eq = actual.lower() == value.lower()
-        return eq if op == "=" else not eq
+        return eq if op in ("=", "==") else not eq
+    if isinstance(actual, bool) or isinstance(value, bool):
+        return False
     try:
         a = float(actual)  # type: ignore[arg-type]
         v = float(value)
@@ -181,17 +194,29 @@ def query_path(doc: Any, expr: str) -> Any:
                             nxt.append(n[idx])
             else:
                 fm = _FILTER.match(body)
-                for n in nodes:
-                    items = n if isinstance(n, list) else [n]
-                    for el in items:
-                        if fm:
-                            if _match(el, fm.group("field"), fm.group("op"), _parse_value(fm.group("value"))):
+                if fm:
+                    f_field = fm.group("field")
+                    f_op = fm.group("op")
+                    f_val = _parse_value(fm.group("value"))
+                    compiled_rx = None
+                    if f_op == "~":
+                        try:
+                            compiled_rx = re.compile(str(f_val), re.IGNORECASE)
+                        except re.error as exc:
+                            raise QueryError(f"invalid regex {f_val!r}: {exc}") from exc
+                    for n in nodes:
+                        items = n if isinstance(n, list) else [n]
+                        for el in items:
+                            if _match(el, f_field, f_op, f_val, compiled_rx):
                                 nxt.append(el)
-                        elif re.fullmatch(r"[A-Za-z_][\w\-.]*", body):
+                elif re.fullmatch(r"[A-Za-z_][\w\-.]*", body):
+                    for n in nodes:
+                        items = n if isinstance(n, list) else [n]
+                        for el in items:
                             if _get_dotted(el, body):
                                 nxt.append(el)
-                        else:
-                            raise QueryError(f"bad bracket expression [{body}]")
+                else:
+                    raise QueryError(f"bad bracket expression [{body}]")
         nodes = nxt
     # flatten a single list result produced by a plain path ("processes" -> the list itself)
     result: Any = nodes
@@ -276,7 +301,10 @@ class Inspector:
 
     # ------------------------------------------------------------------ processes
     def find_processes(self, pattern: str, field: str = "any") -> list[dict[str, Any]]:
-        rx = re.compile(pattern, re.IGNORECASE)
+        try:
+            rx = re.compile(pattern, re.IGNORECASE)
+        except re.error as exc:
+            raise QueryError(f"invalid regex {pattern!r}: {exc}") from exc
         out = []
         for p in self.data("processes") or []:
             name, cmd = p.get("name") or "", p.get("cmdline") or ""
@@ -293,7 +321,7 @@ class Inspector:
             raise QueryError("process_alive needs pid or name")
         if pid is not None:
             if self.snapshot is None and "processes" not in self._cache:
-                alive = pid_exists(int(pid))
+                alive = pid_exists(int(pid), use_psutil=self.ctx.use_psutil)
                 return {"pid": int(pid), "name": None, "alive": alive, "count": int(alive), "matches": []}
             matches = [p for p in self.data("processes") or [] if p.get("pid") == int(pid)]
         else:
@@ -332,7 +360,10 @@ class Inspector:
         ]
         if not installed and (ecosystem in (None, "python")) and self.live and self.snapshot is None:
             installed = _live_python_lookup(name)
-        issues = [i for i in deps.get("issues", []) if normalize_name(i.get("name", "")) == key]
+        issues = [
+            i for i in deps.get("issues", [])
+            if normalize_name(i.get("name", "")) == key and (ecosystem is None or i.get("ecosystem") == ecosystem)
+        ]
         version = installed[0]["version"] if installed else None
         satisfied = None
         if version and declared:
@@ -365,8 +396,10 @@ class Inspector:
 
     def env_var(self, name: str) -> dict[str, Any]:
         env = self.data("environment") or {}
+        plat = str(self.snapshot.get("platform") or "") if self.snapshot is not None else self.ctx.platform
+        ci = plat.startswith("win")
         for v in env.get("variables", []):
-            if v.get("name") == name or (os.name == "nt" and v.get("name", "").upper() == name.upper()):
+            if v.get("name") == name or (ci and v.get("name", "").upper() == name.upper()):
                 return {"name": v["name"], "set": True, "value": v.get("value"), "masked": v.get("masked", False)}
         return {"name": name, "set": False, "value": None, "masked": False}
 
@@ -379,8 +412,13 @@ class Inspector:
         if self.snapshot is not None:
             dbs = (collector_data(self.snapshot, "databases") or {}).get("sqlite", [])
             for d in dbs:
-                if Path(d["path"]).resolve() == Path(path).resolve():
+                if d.get("path") == path:
                     return d
+                try:
+                    if Path(d["path"]).resolve() == Path(path).resolve():
+                        return d
+                except OSError:
+                    continue
         return to_jsonable(inspect_sqlite(path))
 
     def query(self, expr: str) -> Any:
@@ -416,26 +454,38 @@ def _live_python_lookup(name: str) -> list[dict[str, Any]]:
              "location": str(getattr(dist, "_path", "") or "") or None}]
 
 
-def pid_exists(pid: int) -> bool:
+def pid_exists(pid: int, use_psutil: bool = True) -> bool:
     """Cross-platform check whether a PID is alive."""
     if pid <= 0:
         return False
-    try:
-        import psutil  # type: ignore[import-not-found]
+    if use_psutil:
+        try:
+            import psutil  # type: ignore[import-not-found]
 
-        return bool(psutil.pid_exists(pid))
-    except ImportError:
-        pass
+            return bool(psutil.pid_exists(pid))
+        except ImportError:
+            pass
     if os.name == "nt":
+        if pid > 0xFFFFFFFF:
+            return False
         import ctypes
 
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+        kernel32.OpenProcess.restype = ctypes.c_void_p
+        kernel32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+        kernel32.GetExitCodeProcess.restype = ctypes.c_int
+        kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel32.CloseHandle.restype = ctypes.c_int
+
         handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
-            return False
+            return ctypes.get_last_error() == 5  # ERROR_ACCESS_DENIED -> process exists
         code = ctypes.c_ulong()
-        ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel32.CloseHandle(handle)
+        try:
+            ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+        finally:
+            kernel32.CloseHandle(handle)
         return bool(ok) and code.value == 259  # STILL_ACTIVE
     try:
         os.kill(pid, 0)

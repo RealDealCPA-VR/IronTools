@@ -12,6 +12,7 @@ A check is a dict with a ``type`` and type-specific fields::
 
 from __future__ import annotations
 
+import http.client
 import json
 import socket
 import time
@@ -20,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from .query import Inspector
+from .query import Inspector, QueryError
 from .runner import run_command
 
 CHECK_TYPES = ("port", "http", "file", "process", "service", "command")
@@ -32,10 +33,18 @@ class HealthCheckError(ValueError):
 
 def check_port(port: int, host: str = "127.0.0.1", timeout: float = 2.0) -> tuple[bool, str]:
     try:
-        with socket.create_connection((host, int(port)), timeout=timeout):
-            return True, f"{host}:{port} accepts connections"
+        if isinstance(port, bool):
+            return False, f"invalid port: {port!r}"
+        p = int(port)
+    except (TypeError, ValueError):
+        return False, f"invalid port: {port!r}"
+    if not 0 <= p <= 65535:
+        return False, f"invalid port {p}: must be 0..65535"
+    try:
+        with socket.create_connection((host, p), timeout=timeout):
+            return True, f"{host}:{p} accepts connections"
     except OSError as exc:
-        return False, f"{host}:{port} refused: {exc.__class__.__name__}: {exc}"
+        return False, f"{host}:{p} refused: {exc.__class__.__name__}: {exc}"
 
 
 def check_http(url: str, status: int | None = 200, contains: str | None = None, timeout: float = 5.0, method: str = "GET") -> tuple[bool, str]:
@@ -47,8 +56,17 @@ def check_http(url: str, status: int | None = 200, contains: str | None = None, 
             code = resp.status
             body = resp.read(1_000_000).decode("utf-8", errors="replace")
     except urllib.error.HTTPError as exc:
-        code, body = exc.code, ""
-    except (urllib.error.URLError, OSError, ValueError) as exc:
+        code = exc.code
+        try:
+            body = exc.read(1_000_000).decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            body = ""
+        finally:
+            try:
+                exc.close()
+            except Exception:  # noqa: BLE001
+                pass
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
         return False, f"request failed: {exc}"
     if status is not None and code != int(status):
         return False, f"HTTP {code} (expected {status})"
@@ -61,7 +79,12 @@ def check_file(path: str, max_age: float | None = None, min_size: int | None = N
     p = Path(path)
     if not p.exists():
         return False, f"{path} does not exist"
-    st = p.stat()
+    if p.is_dir():
+        return False, f"{path} is a directory"
+    try:
+        st = p.stat()
+    except OSError as exc:
+        return False, f"cannot stat {path}: {exc}"
     age = (now if now is not None else time.time()) - st.st_mtime
     if max_age is not None and age > float(max_age):
         return False, f"{path} is stale: modified {age:.0f}s ago (max {max_age}s)"
@@ -86,7 +109,13 @@ def run_check(spec: dict[str, Any], inspector: Inspector | None = None) -> dict[
     start = time.perf_counter()
     try:
         if t == "port":
-            ok, detail = check_port(int(spec["port"]), spec.get("host", "127.0.0.1"), float(spec.get("timeout", 2.0)))
+            raw_port = spec["port"]
+            if isinstance(raw_port, bool):
+                raise HealthCheckError(f"port check has invalid port {raw_port!r}")
+            port = int(raw_port)
+            if not 0 <= port <= 65535:
+                raise HealthCheckError(f"port check port {port} out of range (0..65535)")
+            ok, detail = check_port(port, spec.get("host", "127.0.0.1"), float(spec.get("timeout", 2.0)))
         elif t == "http":
             ok, detail = check_http(spec["url"], spec.get("status", 200), spec.get("contains"), float(spec.get("timeout", 5.0)), spec.get("method", "GET"))
         elif t == "file":
@@ -118,6 +147,10 @@ def run_check(spec: dict[str, Any], inspector: Inspector | None = None) -> dict[
                 ok, detail = False, f"output lacks {spec['contains']!r}"
     except KeyError as exc:
         raise HealthCheckError(f"{t} check missing field {exc}") from exc
+    except (QueryError, TypeError, ValueError) as exc:
+        if isinstance(exc, HealthCheckError):
+            raise
+        raise HealthCheckError(f"{t} check invalid field: {exc}") from exc
     return {"name": name, "type": t, "ok": bool(ok), "detail": detail, "duration_ms": round((time.perf_counter() - start) * 1000, 2)}
 
 
@@ -146,7 +179,10 @@ def run_checks(specs: list[dict[str, Any]], inspector: Inspector | None = None) 
 
 
 def load_checks(path: str | Path) -> list[dict[str, Any]]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise HealthCheckError(f"cannot read checks file {path}: {exc}") from exc
     if isinstance(data, dict):
         data = data.get("checks", [])
     if not isinstance(data, list):

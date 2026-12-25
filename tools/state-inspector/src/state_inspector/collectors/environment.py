@@ -27,7 +27,7 @@ def collect_environment(ctx: CollectContext) -> Collected:
             info.masked_count += 1
         info.variables.append(EnvVar(name=name, value=shown, masked=masked))
     path_value = next((v for k, v in env.items() if k.upper() == "PATH"), "")
-    sep = ";" if ctx.is_windows else os.pathsep
+    sep = ";" if ctx.is_windows else ":"
     seen: set[str] = set()
     for entry in path_value.split(sep):
         entry = entry.strip()

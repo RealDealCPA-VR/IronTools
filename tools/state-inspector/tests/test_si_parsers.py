@@ -277,3 +277,25 @@ def test_log_record_and_remotes():
     assert parse_log_record("") is None
     remotes = parse_remotes("origin\thttps://example.com/r.git (fetch)\norigin\thttps://example.com/r.git (push)\nup\tgit@x:y.git (fetch)\n")
     assert remotes == {"origin": "https://example.com/r.git", "up": "git@x:y.git"}
+
+
+def test_parser_edge_cases():
+    # Header-only tasklist CSV must not raise IndexError
+    assert parse_tasklist_csv('"Image Name","PID","Session Name","Session#","Mem Usage"\n') == []
+    # PowerShell ConvertTo-Json returning null / timezone-offset /Date(...)
+    assert parse_win32_process_json("null") == []
+    procs = parse_win32_process_json('{"ProcessId": 7, "Name": "a.exe", "CreationDate": "/Date(1766600000000+0000)/"}')
+    assert procs[0].pid == 7 and procs[0].started is not None
+    # ps with CMD column
+    assert parse_ps("PID PPID USER CMD\n10 1 bob /usr/bin/foo --bar\n")[0].name == "foo"
+    # Bracketed IPv6 with interface zone ID
+    assert split_host_port("[fe80::1%12]:443") == ("fe80::1", 443)
+    # Get-Service null, missing name, and ContinuePending/PausePending
+    assert parse_get_service_json("null") == []
+    svcs = parse_get_service_json('[{"Name": "S1", "Status": "ContinuePending"}, {"Name": "S2", "Status": "PausePending"}, {"Status": 4}]')
+    assert [(s.name, s.status) for s in svcs] == [("S1", "starting"), ("S2", "stopping")]
+    # launchctl space-separated with spaces in label
+    lsvcs = parse_launchctl("PID Status Label\n123 0 com.example.my agent\n")
+    assert lsvcs[0].name == "com.example.my agent" and lsvcs[0].pid == 123
+    # git porcelain malformed short XY
+    assert parse_porcelain_v2("1 X sub 0 0 0 a b file.txt\n")["staged"] == []

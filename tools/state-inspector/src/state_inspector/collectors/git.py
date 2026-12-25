@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..masking import mask_url_credentials
 from ..models import GitState
 from ..parsers.git import LOG_FORMAT, parse_log_record, parse_porcelain_v2, parse_remotes
 from .base import CollectContext, Collected
@@ -31,7 +32,10 @@ def git_state(ctx: CollectContext) -> tuple[GitState, list[str]]:
         st.last_commit = parse_log_record(r.stdout)
     r = ctx.run(["git", "-C", cwd, "remote", "-v"])
     if r.ok:
-        st.remotes = parse_remotes(r.stdout)
+        remotes = parse_remotes(r.stdout)
+        if ctx.mask_secrets:
+            remotes = {k: mask_url_credentials(v) for k, v in remotes.items()}
+        st.remotes = remotes
     r = ctx.run(["git", "-C", cwd, "stash", "list"])
     if r.ok:
         st.stash_count = len([ln for ln in r.stdout.splitlines() if ln.strip()])

@@ -142,3 +142,41 @@ def test_dependencies_collector(tmp_path):
     empty.mkdir()
     res = collect("dependencies", CollectContext(root=empty))
     assert res.ok and res.warnings and "no dependency manifests" in res.warnings[0]
+
+
+def test_runtime_missing_upgrades_dev_warning_and_sorts_before_parse_error(tmp_path):
+    # requirements-dev.txt sorts before requirements.txt because '-' (45) < '.' (46)
+    (tmp_path / "requirements-dev.txt").write_text("zz-shared-missing-pkg>=1.0\n", encoding="utf-8")
+    (tmp_path / "requirements.txt").write_text("zz-shared-missing-pkg>=1.0\n", encoding="utf-8")
+    (tmp_path / "package.json").write_text("{broken json", encoding="utf-8")
+    rep = analyze_dependencies(tmp_path)
+    iss = issues_by(rep)
+    assert iss[("python", "zz-shared-missing-pkg", "missing")].severity == "error"
+    assert rep.issues[0].severity == "error"
+
+
+def test_npm_lock_drift_and_bom_lockfiles(tmp_path):
+    (tmp_path / "package.json").write_text('{"dependencies": {"express": "^4.18.0"}}', encoding="utf-8")
+    (tmp_path / "package-lock.json").write_text(
+        '\ufeff{"lockfileVersion": 3, "packages": {"node_modules/express": {"version": "4.18.1"}}}',
+        encoding="utf-8",
+    )
+    (tmp_path / "node_modules" / "express").mkdir(parents=True)
+    (tmp_path / "node_modules" / "express" / "package.json").write_text(
+        '{"name": "express", "version": "4.19.2"}', encoding="utf-8"
+    )
+    (tmp_path / "requirements.txt").write_text("pytest>=1.0\n", encoding="utf-8")
+    (tmp_path / "poetry.lock").write_text('\ufeff[[package]]\nname = "pytest"\nversion = "0.0.1"\n', encoding="utf-8")
+    rep = analyze_dependencies(tmp_path)
+    iss = issues_by(rep)
+    assert ("npm", "express", "lock_drift") in iss
+    assert ("python", "pytest", "lock_drift") in iss
+
+
+def test_installed_python_packages_empty_stdout():
+    import pytest
+
+    from state_inspector.runner import FakeRunner
+
+    with pytest.raises(RuntimeError, match="empty output"):
+        installed_python_packages("/venv/bin/python", CollectContext(runner=FakeRunner({"python -I -c": "   \n"})))

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..models import Listener
-from ..parsers.network import parse_lsof, parse_netstat_posix, parse_netstat_windows, parse_ss
+from ..parsers.network import _dedupe, parse_lsof, parse_netstat_posix, parse_netstat_windows, parse_ss
 from .base import CollectContext, Collected, CollectorError
 from .processes import process_name_map
 
@@ -30,7 +30,7 @@ def _via_psutil(ps) -> list[Listener]:
         fam6 = c.family == socket.AF_INET6
         proto = ("tcp" if is_tcp else "udp") + ("6" if fam6 else "")
         out.append(Listener(protocol=proto, address=c.laddr.ip, port=c.laddr.port, pid=c.pid, state="LISTEN" if is_tcp else None))
-    return out
+    return _dedupe(out)
 
 
 def list_listeners(ctx: CollectContext) -> tuple[list[Listener], str, list[str]]:
@@ -53,6 +53,11 @@ def list_listeners(ctx: CollectContext) -> tuple[list[Listener], str, list[str]]
         attempts.append((NETSTAT_LINUX, parse_netstat_posix, "netstat"))
     for argv, parser, name in attempts:
         r = ctx.run(argv)
+        # Some older ss builds lack -H; retry with header if ss exists but exited non-zero with no output.
+        if argv is SS_ARGV and r.error is None and not r.timed_out and r.returncode not in (0, None) and not r.stdout.strip():
+            r2 = ctx.run(SS_ARGV_HEADER)
+            if r2.error is None and not r2.timed_out and (r2.returncode == 0 or r2.stdout.strip()):
+                return parser(r2.stdout), name, warnings
         # lsof exits 1 when nothing matched; accept output if any
         if r.error is None and not r.timed_out and (r.returncode == 0 or r.stdout.strip()):
             return parser(r.stdout), name, warnings

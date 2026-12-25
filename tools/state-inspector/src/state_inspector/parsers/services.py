@@ -78,16 +78,27 @@ def parse_get_service_json(text: str) -> list[ServiceInfo]:
     if not text:
         return []
     data = json.loads(text)
+    if data is None:
+        return []
     if isinstance(data, dict):
         data = [data]
+    if not isinstance(data, list):
+        raise ValueError("expected JSON object or array for Get-Service")
     out: list[ServiceInfo] = []
     for item in data:
+        if not isinstance(item, dict) or not item.get("Name"):
+            continue
         status = item.get("Status")
         if isinstance(status, int):
             status_s = _PS_STATUS.get(status, "unknown")
         else:
             status_s = str(status or "unknown").lower()
-            status_s = {"startpending": "starting", "stoppending": "stopping"}.get(status_s, status_s)
+            status_s = {
+                "startpending": "starting",
+                "stoppending": "stopping",
+                "continuepending": "starting",
+                "pausepending": "stopping",
+            }.get(status_s, status_s)
         start = item.get("StartType")
         if isinstance(start, int):
             start_s = _PS_START.get(start)
@@ -147,7 +158,7 @@ def parse_launchctl(text: str) -> list[ServiceInfo]:
     """Parse ``launchctl list`` (PID, Status, Label columns, tab separated)."""
     out: list[ServiceInfo] = []
     for line in text.splitlines():
-        parts = line.split("\t") if "\t" in line else line.split()
+        parts = line.split("\t") if "\t" in line else line.split(None, 2)
         if len(parts) < 3 or parts[0] == "PID":
             continue
         pid_s, status_s, label = parts[0].strip(), parts[1].strip(), parts[2].strip()

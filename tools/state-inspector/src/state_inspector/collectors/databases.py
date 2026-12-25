@@ -63,10 +63,18 @@ def is_sqlite_file(path: Path) -> bool:
 
 def find_sqlite_files(root: Path, max_depth: int = 4, max_files: int = 50) -> list[Path]:
     found: list[Path] = []
+    seen_dirs: set[Path] = set()
 
     def walk(d: Path, depth: int) -> None:
         if len(found) >= max_files:
             return
+        try:
+            real = d.resolve()
+        except OSError:
+            return
+        if real in seen_dirs:
+            return
+        seen_dirs.add(real)
         try:
             entries = sorted(d.iterdir(), key=lambda p: p.name)
         except OSError:
@@ -78,7 +86,7 @@ def find_sqlite_files(root: Path, max_depth: int = 4, max_files: int = 50) -> li
                 if p.is_dir():
                     if depth < max_depth and p.name not in SKIP_DIRS:
                         walk(p, depth + 1)
-                elif p.suffix.lower() in SQLITE_SUFFIXES and is_sqlite_file(p):
+                elif p.is_file() and p.suffix.lower() in SQLITE_SUFFIXES and is_sqlite_file(p):
                     found.append(p)
             except OSError:
                 continue
@@ -105,8 +113,10 @@ def inspect_sqlite(path: str | Path, count_rows: bool = True, max_count_rows: in
         return db
     try:
         conn.execute("PRAGMA query_only = 1")
-        db.user_version = conn.execute("PRAGMA user_version").fetchone()[0]
-        db.journal_mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        uv = conn.execute("PRAGMA user_version").fetchone()
+        db.user_version = uv[0] if uv else None
+        jm = conn.execute("PRAGMA journal_mode").fetchone()
+        db.journal_mode = jm[0] if jm else None
         objs = conn.execute(
             "SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name"
         ).fetchall()
@@ -121,8 +131,8 @@ def inspect_sqlite(path: str | Path, count_rows: bool = True, max_count_rows: in
                     t.indexes.append(IndexInfo(name=iname, unique=unique, columns=[c for c in cols if c is not None]))
                 if count_rows:
                     try:
-                        n = conn.execute(f"SELECT COUNT(*) FROM (SELECT 1 FROM {_q(name)} LIMIT {int(max_count_rows)})").fetchone()[0]
-                        t.row_count = int(n)
+                        row_n = conn.execute(f"SELECT COUNT(*) FROM (SELECT 1 FROM {_q(name)} LIMIT {int(max_count_rows)})").fetchone()
+                        t.row_count = int(row_n[0]) if row_n else None
                     except sqlite3.Error:
                         t.row_count = None
             db.tables.append(t)
@@ -143,7 +153,7 @@ def detect_servers(listeners: list[Listener] | list[dict], process_names: dict[i
         engine_by_port = WELL_KNOWN_PORTS.get(port or -1) or None
         engine_by_proc = PROCESS_ENGINES.get((proc or "").lower()) if proc else None
         engine = engine_by_proc or engine_by_port
-        if not engine:
+        if not engine or port is None:
             continue
         evidence = "port+process" if engine_by_port and engine_by_proc else ("process" if engine_by_proc else "port")
         key = (engine, int(port))
