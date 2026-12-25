@@ -50,6 +50,7 @@ The Flight Recorder (`Recorder.span()`) also emits optional span boundary events
 - **Crash-safe prefix:** Producers flush one JSON line per event. If an agent crashes mid-run or mid-write, the file may lack a `run_end` event and/or end with a truncated final line.
 - **Tolerant consumers:** Consumers should treat a trace without `run_end` as `incomplete` and ignore an incomplete/malformed *final* line, while rejecting malformed JSON earlier in the file.
 - **Forward compatibility:** Consumers must ignore unknown top-level fields, unknown `data` fields, and unknown event types so the format can grow without breaking existing tools.
+- **Canonical JSON Schema:** Machine-readable Draft 2020-12 event schema lives at [`docs/irontrace.v1.schema.json`](irontrace.v1.schema.json), and cross-tool producer/consumer conformance is enforced by [`tests/test_irontrace_conformance.py`](../tests/test_irontrace_conformance.py).
 - **Reference validator:** Validate any trace with the Agent Flight Recorder:
 
   ```bash

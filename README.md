@@ -14,12 +14,14 @@
 <h3 align="center">Agents are brilliant improvisers and terrible bookkeepers.<br/>IronTools gives them memory, eyes, a test bench and a conscience.</h3>
 
 <p align="center">
+  <a href="#-start-with-3-tools">Start with 3 tools</a> ·
   <a href="#-the-loop">The Loop</a> ·
   <a href="#-the-arsenal">The Arsenal</a> ·
-  <a href="#-how-it-fits-together">Architecture</a> ·
   <a href="#-quickstart">Quickstart</a> ·
-  <a href="#-design-principles">Principles</a> ·
-  <a href="docs/IRONTRACE.md">IronTrace spec</a>
+  <a href="#-cookbooks--recipes">Recipes</a> ·
+  <a href="docs/IRONTRACE.md">IronTrace</a> ·
+  <a href="docs/CLI_STANDARD.md">CLI &amp; MCP</a> ·
+  <a href="benchmarks/README.md">Benchmarks</a>
 </p>
 
 <img src="assets/divider.svg" width="100%" alt=""/>
@@ -57,6 +59,50 @@ Race competing implementations and models, and let statistics pick the winner.
 </td>
 </tr>
 </table>
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## ⚡ Start with 3 tools
+
+You don't need to adopt fifteen tools on day one. Most teams start with the **3-tool wedge**
+— **Record → Verify → Distill** — and pull in the other twelve instruments only as needed:
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 1. 📼 Record
+**[Agent Flight Recorder](tools/flight-recorder)** captures every LLM call, tool call, decision,
+and failure as crash-safe **[IronTrace v1](docs/IRONTRACE.md)** ([JSON Schema](docs/irontrace.v1.schema.json))
+— via 2-line wrappers (`wrap_openai`, `wrap_anthropic`, `wrap_gemini`) or zero-code `import` from
+Claude Code, OTel, OpenAI, Anthropic, Gemini, and LangGraph logs.
+
+</td>
+<td width="33%" valign="top">
+
+### 2. 🎯 Verify
+**[Objective Verifier](tools/objective-verifier)** checks what actually changed on disk, in
+SQLite, or over HTTP against what the agent *claimed* — catching hallucinated completions in
+local dev or PR gates (`irontools verify-run`, SARIF 2.1.0, JUnit XML, GitHub Job Summaries).
+
+</td>
+<td width="33%" valign="top">
+
+### 3. ⚗️ Distill
+**[Workflow Distiller](tools/workflow-distiller)** replaces deterministic LLM calls with
+verified Python (**90/108 calls — 83% — eliminated** on the bundled support traces), keeping an
+LLM fallback only where judgment is genuinely needed.
+
+</td>
+</tr>
+</table>
+
+```bash
+pip install "irontools[all]"        # unified CLI + all 15 zero-dep tools (or `pip install irontools`)
+irontools demo                      # 60-second end-to-end tour: record -> catch false claim -> compile -> distill
+irontools mcp serve                 # zero-dep native MCP server for Claude Code, Cursor, Codex, Antigravity
+irontools ui                        # local self-contained Web dashboard for timelines, diffs, exceptions & ROI
+```
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
@@ -324,23 +370,43 @@ flowchart LR
 
 ## 🚀 Quickstart
 
+### Unified CLI, MCP server & local Web UI
+
+```bash
+pip install irontools               # unified CLI, MCP server, pipelines & local Web UI
+pip install "irontools[all]"        # or install with all 15 tool packages (extras: observe, prepare, test, learn)
+
+irontools init                      # scaffold .irontools/ workspace + irontools.toml
+irontools doctor                    # check Python, optional extras, and all 15 tools
+irontools demo                      # run the end-to-end Record -> Verify -> Compile -> Distill tour
+irontools mcp serve                 # start the zero-dep stdio MCP server (see `irontools mcp config`)
+irontools ui                        # browse runs, timelines, diffs, exceptions & savings locally
+```
+
+Turnkey cross-tool pipelines:
+
+```bash
+irontools verify-run path/to/run.jsonl --root . --format github-summary
+irontools optimize-traces .irontools/runs/ --out-dir build/optimized
+irontools context-pack . --query "Fix invoice rounding" --budget 3000
+```
+
+### From a repo checkout (zero install step)
+
 ```bash
 git clone https://github.com/RealDealCPA-VR/IronTools.git
 cd IronTools
 python -m pip install pytest            # the only thing you need for the test suites
-python scripts/test_all.py              # run all fifteen suites with a scoreboard
+python scripts/test_all.py              # run all 15 tool suites + root conformance/benchmark suites
 ```
 
-Every tool runs straight from the repo, with no install step:
+Every tool also runs straight from the repo or installs standalone with its own console script:
 
 ```bash
 cd tools/flight-recorder
 PYTHONPATH=src python -m flight_recorder --help
-```
 
-or install one as a package with its own console script:
-
-```bash
+# or install one package standalone:
 python -m pip install -e tools/objective-verifier
 irontools-objective-verifier --help
 ```
@@ -375,6 +441,25 @@ folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool R
 | 🌳 Decision Distiller | `python -m decision_distiller train examples/expense_history.csv --label decision --rationale rationale --id report_id --target-accuracy 0.925 --out expense.json` |
 
 <!-- QUICKSTART-DETAILS:END -->
+
+<img src="assets/divider.svg" width="100%" alt=""/>
+
+## 📚 Cookbooks & Recipes
+
+Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and cost-reduction loops:
+
+| Guide | What it covers |
+|---|---|
+| 🤖 **[Claude Code](docs/recipes/claude-code.md)** | Connect `irontools mcp serve` (16 MCP tools), import Claude Code transcripts (`--format claude-code`), verify claims, and launch `irontools ui` |
+| 🧩 **[OpenAI, Anthropic & Gemini Agents](docs/recipes/openai-agents.md)** | 2-line duck-typed wrappers (`wrap_openai`, `wrap_anthropic`, `wrap_gemini`, `@trace_tool`), offline log import, replay & live HTTP fallbacks |
+| 🚦 **[GitHub Actions CI](docs/recipes/github-actions.md)** | Reusable composite action ([`.github/actions/verify/action.yml`](.github/actions/verify/action.yml)) with SARIF 2.1.0 Code Scanning, JUnit XML & Job Summaries |
+| 💸 **[Cost & Context Optimization](docs/recipes/cost-optimization.md)** | Combine `context-pack` (93% token savings), `optimize-traces` (83% calls distilled), `decision-distiller`, and `model-profiler` Pareto routing |
+
+### Standards, specs & benchmarks
+
+- **[IronTrace v1 Specification](docs/IRONTRACE.md)** & **[Canonical Draft 2020-12 JSON Schema](docs/irontrace.v1.schema.json)** — validated across all 4 producers and 7 consumers in [`tests/test_irontrace_conformance.py`](tests/test_irontrace_conformance.py)
+- **[CLI, Config & MCP Standard](docs/CLI_STANDARD.md)** — unified exit codes (`0`/`1`/`2`), `--format text|json|md|sarif|junit|github-summary`, `irontools.toml` & `.irontools/` workspace
+- **[Reproducible Scale Benchmarks](benchmarks/README.md)** — offline stdlib harness (`python benchmarks/run_benchmarks.py --scale medium --markdown`) covering `code-indexer`, `flight-recorder`, `context-optimizer`, and `workflow-distiller`
 
 <img src="assets/divider.svg" width="100%" alt=""/>
 
@@ -418,17 +503,26 @@ Every suite also passes in one combined pytest session. CI runs each suite in is
 
 ```
 IronTools/
-├── tools/                 # fifteen independent packages, one per tool
+├── tools/                        # fifteen independent packages, one per tool
 │   └── <tool>/
-│       ├── PLAN.md        # the build-out plan (every box ticked)
-│       ├── README.md      # deep-dive docs for the tool
-│       ├── src/<pkg>/     # the implementation
-│       ├── tests/         # pytest suite
-│       └── examples/      # runnable sample inputs
-├── docs/IRONTRACE.md      # the shared agent-run format
-├── assets/                # animated SVG artwork (generated by scripts/gen_art.py)
-├── scripts/               # test_all.py, gen_art.py, checkpoint.sh
-└── CONVENTIONS.md         # engineering rules every tool follows
+│       ├── PLAN.md               # the build-out plan (every box ticked)
+│       ├── README.md             # deep-dive docs for the tool
+│       ├── src/<pkg>/            # the implementation
+│       ├── tests/                # pytest suite
+│       └── examples/             # runnable sample inputs
+├── docs/
+│   ├── IRONTRACE.md              # shared IronTrace v1 agent-run specification
+│   ├── irontrace.v1.schema.json  # canonical Draft 2020-12 JSON Schema
+│   ├── CLI_STANDARD.md           # exit codes, CI formats, irontools.toml & MCP conventions
+│   └── recipes/                  # Claude Code, OpenAI/Anthropic/Gemini, GitHub Actions, Cost Optimization
+├── benchmarks/                   # offline reproducible scale benchmarks (run_benchmarks.py)
+├── tests/                        # repo-level IronTrace conformance, schema, benchmark & platform suites
+├── .github/
+│   ├── actions/verify/           # reusable GitHub Action for PR/CI verification
+│   └── workflows/                # ci.yml (3 OS x 2 Python versions) & release.yml (PyPI OIDC)
+├── assets/                       # animated SVG artwork (generated by scripts/gen_art.py)
+├── scripts/                      # test_all.py, gen_art.py, checkpoint.sh
+└── CONVENTIONS.md                # engineering rules every tool follows
 ```
 
 ## 🤝 Contributing

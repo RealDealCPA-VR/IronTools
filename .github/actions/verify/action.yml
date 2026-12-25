@@ -1,0 +1,230 @@
+name: IronTools Verify
+description: Run IronTools verification checks (verify-run, check-trace, verify-spec, code-cycles, or experiment-gate) with optional SARIF output and GitHub Step Summary.
+
+inputs:
+  mode:
+    description: "Verification mode: verify-run | check-trace | verify-spec | code-cycles | experiment-gate"
+    required: false
+    default: "verify-run"
+  target:
+    description: "Target file or directory (IronTrace JSONL, objective spec JSON, repo dir for code-cycles, or experiment spec / 'old.json new.json' for experiment-gate)."
+    required: true
+  root:
+    description: "Workspace root directory used to resolve relative paths."
+    required: false
+    default: "."
+  format:
+    description: "Primary report format: text | json | md | sarif | junit | github-summary"
+    required: false
+    default: "github-summary"
+  sarif-file:
+    description: "Optional file path to write a SARIF 2.1.0 report for GitHub Code Scanning."
+    required: false
+    default: ""
+  python-version:
+    description: "Python version to configure via actions/setup-python."
+    required: false
+    default: "3.12"
+  irontools-ref:
+    description: "Optional pip requirement or VCS spec (e.g. 'irontools[all]' or 'git+https://github.com/RealDealCPA-VR/IronTools.git@main'). Defaults to installing from this action's repository."
+    required: false
+    default: ""
+
+outputs:
+  status:
+    description: "Verification outcome: pass or fail."
+    value: ${{ steps.verify.outputs.status }}
+  report-path:
+    description: "Path to the generated verification report file."
+    value: ${{ steps.verify.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install IronTools
+      shell: bash
+      env:
+        IRONTOOLS_REF: ${{ inputs.irontools-ref }}
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_MODE: ${{ inputs.mode }}
+      run: |
+        python - <<'PY'
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        ref = os.environ.get("IRONTOOLS_REF", "").strip()
+        if ref:
+            subprocess.run([sys.executable, "-m", "pip", "install", "--no-input", ref], check=True)
+            sys.exit(0)
+
+        action_repo = Path(os.environ["ACTION_PATH"]).resolve().parents[2]
+        repo_root = action_repo if (action_repo / "tools").is_dir() else Path.cwd()
+        if not (repo_root / "tools").is_dir():
+            raise SystemExit("Unable to locate IronTools tools/ directory; pass irontools-ref input.")
+
+        mode = os.environ.get("INPUT_MODE", "verify-run").strip()
+        mode_tools = {
+            "verify-run": ["flight-recorder", "objective-verifier", "exception-engine"],
+            "check-trace": ["objective-verifier", "flight-recorder"],
+            "verify-spec": ["objective-verifier"],
+            "code-cycles": ["code-indexer"],
+            "experiment-gate": ["experiment-engine"],
+        }
+        needed = mode_tools.get(mode, ["flight-recorder", "objective-verifier", "exception-engine", "code-indexer", "experiment-engine"])
+
+        subprocess.run([sys.executable, "-m", "pip", "install", "--no-input", "setuptools", "wheel"], check=True)
+        for name in needed:
+            pkg_dir = repo_root / "tools" / name
+            if (pkg_dir / "pyproject.toml").is_file():
+                subprocess.run(
+                    [sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "--no-input", str(pkg_dir)],
+                    check=True,
+                )
+        if (repo_root / "pyproject.toml").is_file():
+            subprocess.run(
+                [sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "--no-input", str(repo_root)],
+                check=True,
+            )
+        PY
+
+    - name: Run IronTools verification
+      id: verify
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_ROOT: ${{ inputs.root }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        python - <<'PY'
+        import os
+        import shlex
+        import shutil
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        VALID_MODES = ("verify-run", "check-trace", "verify-spec", "code-cycles", "experiment-gate")
+        VALID_FORMATS = ("text", "json", "md", "sarif", "junit", "github-summary")
+        EXT_BY_FORMAT = {
+            "text": ".txt",
+            "json": ".json",
+            "md": ".md",
+            "sarif": ".sarif",
+            "junit": ".xml",
+            "github-summary": ".md",
+        }
+
+        mode = os.environ.get("INPUT_MODE", "verify-run").strip()
+        target = os.environ.get("INPUT_TARGET", "").strip()
+        root = os.environ.get("INPUT_ROOT", ".").strip() or "."
+        fmt = os.environ.get("INPUT_FORMAT", "github-summary").strip() or "github-summary"
+        sarif_file = os.environ.get("INPUT_SARIF_FILE", "").strip()
+
+        if mode not in VALID_MODES:
+            raise SystemExit(f"Unsupported mode {mode!r}; expected one of {', '.join(VALID_MODES)}")
+        if fmt not in VALID_FORMATS:
+            raise SystemExit(f"Unsupported format {fmt!r}; expected one of {', '.join(VALID_FORMATS)}")
+        if not target:
+            raise SystemExit("Input 'target' must not be empty.")
+
+        def _tool_argv(cli: str, module: str) -> list[str]:
+            exe = shutil.which(cli)
+            return [exe] if exe else [sys.executable, "-m", module]
+
+        def _build_cmd(out_fmt: str, tmp_dir: Path) -> tuple[list[str], list[list[str]]]:
+            prep: list[list[str]] = []
+            if mode == "verify-run":
+                cmd = [*_tool_argv("irontools", "irontools"), "verify-run", target, "--root", root, "--format", out_fmt]
+                return cmd, prep
+            if mode == "check-trace":
+                cmd = [*_tool_argv("irontools-objective-verifier", "objective_verifier"), "check-trace", target, "--root", root, "--format", out_fmt]
+                return cmd, prep
+            if mode == "verify-spec":
+                cmd = [*_tool_argv("irontools-objective-verifier", "objective_verifier"), "verify", target, "--root", root, "--format", out_fmt]
+                return cmd, prep
+            if mode == "code-cycles":
+                db_path = str(tmp_dir / "code-index.db")
+                base = _tool_argv("irontools-code-indexer", "code_indexer")
+                prep.append([*base, "index", target, "--db", db_path])
+                cmd = [*base, "cycles", "--db", db_path, "--fail", "--format", out_fmt]
+                return cmd, prep
+            if mode == "experiment-gate":
+                base = _tool_argv("irontools-experiment-engine", "experiment_engine")
+                if "::" in target:
+                    old_p, new_p = [part.strip() for part in target.split("::", 1)]
+                    cmd = [*base, "compare", old_p, new_p, "--fail-on-regression", "--format", out_fmt]
+                elif Path(target).exists():
+                    cmd = [*base, "run", target, "--format", out_fmt]
+                else:
+                    parts = shlex.split(target, posix=(os.name != "nt"))
+                    if len(parts) == 2:
+                        cmd = [*base, "compare", parts[0], parts[1], "--fail-on-regression", "--format", out_fmt]
+                    else:
+                        cmd = [*base, "run", target, "--format", out_fmt]
+                return cmd, prep
+            raise AssertionError(mode)
+
+        base_tmp = Path(os.environ.get("RUNNER_TEMP") or tempfile.gettempdir())
+        work_dir = Path(tempfile.mkdtemp(prefix="irontools-verify-", dir=str(base_tmp)))
+        report_path = work_dir / f"irontools-{mode}{EXT_BY_FORMAT[fmt]}"
+
+        cmd, prep_cmds = _build_cmd(fmt, work_dir)
+        for pcmd in prep_cmds:
+            prep_res = subprocess.run(pcmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if prep_res.returncode != 0:
+                sys.stderr.write(prep_res.stderr or prep_res.stdout)
+                raise SystemExit(prep_res.returncode)
+
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        report_text = proc.stdout or proc.stderr or ""
+        report_path.write_text(report_text, encoding="utf-8", newline="\n")
+
+        if sarif_file:
+            sarif_dest = Path(sarif_file)
+            sarif_dest.parent.mkdir(parents=True, exist_ok=True)
+            if fmt == "sarif":
+                sarif_dest.write_text(report_text, encoding="utf-8", newline="\n")
+            else:
+                sarif_cmd, _ = _build_cmd("sarif", work_dir)
+                sarif_proc = subprocess.run(sarif_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+                if sarif_proc.stdout.strip():
+                    sarif_dest.write_text(sarif_proc.stdout, encoding="utf-8", newline="\n")
+
+        status = "pass" if proc.returncode == 0 else "fail"
+        gh_output = os.environ.get("GITHUB_OUTPUT")
+        if gh_output:
+            with Path(gh_output).open("a", encoding="utf-8", newline="\n") as fh:
+                fh.write(f"status={status}\n")
+                fh.write(f"report-path={report_path}\n")
+
+        gh_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if gh_summary:
+            icon = "✅" if status == "pass" else "❌"
+            with Path(gh_summary).open("a", encoding="utf-8", newline="\n") as fh:
+                fh.write(f"## {icon} IronTools Verify (`{mode}`)\n\n")
+                fh.write(f"- **Target:** `{target}`\n")
+                fh.write(f"- **Status:** `{status}` (exit code `{proc.returncode}`)\n")
+                fh.write(f"- **Format:** `{fmt}`\n\n")
+                if fmt in ("github-summary", "md") and report_text.strip():
+                    fh.write(report_text.rstrip() + "\n\n")
+                elif report_text.strip():
+                    preview = report_text.strip()[:4000]
+                    lang = "json" if fmt in ("json", "sarif") else ("xml" if fmt == "junit" else "text")
+                    fh.write(f"```{lang}\n{preview}\n```\n\n")
+
+        if proc.stdout:
+            sys.stdout.write(proc.stdout)
+        if proc.stderr:
+            sys.stderr.write(proc.stderr)
+        raise SystemExit(proc.returncode)
+        PY

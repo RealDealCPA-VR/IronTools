@@ -29,10 +29,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install pytest only (verifies zero runtime dependencies)
         run: python -m pip install pytest
-      - name: Run all 15 tool suites in isolation
+      - name: Run all 15 tool suites and root conformance/platform suites in isolation
         run: python scripts/test_all.py
-      - name: Run all 15 tool suites in one combined pytest session
-        run: python -m pytest tools -q -p no:cacheprovider
+      - name: Run all tool and root suites in one combined pytest session
+        run: python -m pytest tools tests -q -p no:cacheprovider
 
   packaging:
     name: Package & CLI (${{ matrix.os }}, py${{ matrix.python }})
@@ -50,7 +50,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install PEP 517 build backend
         run: python -m pip install setuptools wheel
-      - name: Install all 15 tools (--no-deps) and verify CLI entry points
+      - name: Install all 15 tools + root irontools (--no-deps) and verify CLI entry points
         shell: bash
         run: |
           python - <<'PY'
@@ -74,11 +74,25 @@ jobs:
               subprocess.run([exe, "--version"], check=True)
               subprocess.run([exe, "--help"], check=True, stdout=subprocess.DEVNULL)
               subprocess.run([sys.executable, "-m", pkg, "--help"], check=True, stdout=subprocess.DEVNULL)
-          print(f"Verified {len(tools)} installed packages and console scripts.")
+
+          if Path("pyproject.toml").is_file():
+              subprocess.run(
+                  [sys.executable, "-m", "pip", "install", "--no-deps", "--no-build-isolation", "."],
+                  check=True,
+              )
+              root_exe = shutil.which("irontools")
+              assert root_exe, "console script not found on PATH: irontools"
+              subprocess.run([root_exe, "--version"], check=True)
+              subprocess.run([root_exe, "doctor"], check=True)
+              subprocess.run([root_exe, "list"], check=True, stdout=subprocess.DEVNULL)
+              subprocess.run([root_exe, "demo"], check=True, stdout=subprocess.DEVNULL)
+              print("Verified root irontools package (version, doctor, list, demo).")
+
+          print(f"Verified {len(tools)} installed tool packages and console scripts.")
           PY
 
   repo-checks:
-    name: Repo & asset integrity
+    name: Repo, schema, workflows & benchmark integrity
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -86,6 +100,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - name: Install PyYAML for workflow/action YAML validation
+        run: python -m pip install pyyaml
       - name: Check shell script syntax
         run: bash -n scripts/checkpoint.sh
       - name: Verify SVG assets are valid XML, up to date, and referenced
@@ -119,4 +135,74 @@ jobs:
                       f"SVG out of sync with scripts/gen_art.py: {rel}"
                   )
           print(f"Verified {len(svgs)} valid XML SVGs (all referenced and in sync with gen_art.py).")
+          PY
+      - name: Validate IronTrace JSON Schema, docs/recipes links, YAML workflows/action, and small benchmarks
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+          import yaml
+
+          # 1. IronTrace JSON Schema
+          schema_path = Path("docs/irontrace.v1.schema.json")
+          schema = json.loads(schema_path.read_text(encoding="utf-8"))
+          assert schema.get("$schema") == "https://json-schema.org/draft/2020-12/schema"
+          assert schema.get("additionalProperties") is True
+          assert {"v", "run_id", "seq", "ts", "type", "data"} <= set(schema.get("required", []))
+
+          # 2. YAML syntax for workflows and composite action
+          for ypath in (
+              Path(".github/workflows/ci.yml"),
+              Path(".github/workflows/release.yml"),
+              Path(".github/actions/verify/action.yml"),
+          ):
+              doc = yaml.safe_load(ypath.read_text(encoding="utf-8"))
+              assert isinstance(doc, dict), f"invalid YAML mapping in {ypath}"
+
+          # 3. Local Markdown links across root docs, recipes, and benchmarks
+          md_files = [
+              Path("README.md"),
+              Path("CONVENTIONS.md"),
+              Path("docs/IRONTRACE.md"),
+              Path("docs/CLI_STANDARD.md"),
+              Path("benchmarks/README.md"),
+              *sorted(Path("docs/recipes").glob("*.md")),
+          ]
+          assert len(list(Path("docs/recipes").glob("*.md"))) >= 4, "expected at least 4 recipe docs"
+          link_re = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+          html_link_re = re.compile(r"""(?:href|src)=["']([^"']+)["']""")
+          for md in md_files:
+              assert md.is_file(), f"missing expected doc: {md}"
+              text = md.read_text(encoding="utf-8")
+              # Strip fenced code blocks and inline code spans before scanning links
+              stripped = re.sub(r"```.*?```", "", text, flags=re.S)
+              stripped = re.sub(r"`[^`\n]+`", "", stripped)
+              for raw_target in link_re.findall(stripped) + html_link_re.findall(stripped):
+                  target = raw_target.strip().split()[0]
+                  if target.startswith(("http://", "https://", "mailto:", "#")):
+                      continue
+                  target_path = target.split("#", 1)[0]
+                  if not target_path:
+                      continue
+                  resolved = (md.parent / target_path).resolve()
+                  assert resolved.exists(), f"broken local link in {md}: {raw_target}"
+
+          # 4. Run reproducible offline benchmarks (--scale small --json)
+          proc = subprocess.run(
+              [sys.executable, "benchmarks/run_benchmarks.py", "--scale", "small", "--json"],
+              capture_output=True,
+              text=True,
+              encoding="utf-8",
+              check=True,
+          )
+          report = json.loads(proc.stdout)
+          assert report["scale"] == "small"
+          assert report["total_elapsed_ms"] > 0
+          for key in ("code_indexer", "flight_recorder", "context_optimizer", "workflow_distiller"):
+              assert key in report["benchmarks"], f"missing benchmark: {key}"
+          print("Verified schema, YAML workflows/action, docs/recipes links, and small benchmarks.")
           PY

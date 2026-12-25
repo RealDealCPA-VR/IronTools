@@ -28,15 +28,23 @@ tools/<tool-dir>/
 3. **Deterministic by default.** Anything random takes a `seed`. Anything that would call an
    LLM goes through a pluggable `Model`/`Provider` protocol with a deterministic offline
    implementation used in tests. No network access in tests.
-4. **Every tool has a CLI** (`irontools-<name>` console script and `python -m <package>`)
-   and a Python API. CLI commands that produce data support `--json`.
+4. **Every tool has a CLI** (`irontools-<name>` console script, `python -m <package>`, and
+   dispatch via `irontools <name>`) plus a Python API. Follow the
+   [CLI, Config & MCP Standard](docs/CLI_STANDARD.md): standard exit codes (`0` pass/success,
+   `1` check/verdict/gate failed, `2` usage/input error), backwards-compatible `--json` alongside
+   `--format text|json|md|sarif|junit|github-summary` on CI/report commands, `.irontools/` +
+   `irontools.toml` workspace config, and clean stdout JSON-RPC 2.0 for MCP tools.
 5. **Tests**: each tool ships a real pytest suite (unit + an end-to-end CLI test) runnable
-   from the repo root: `python -m pytest tools/<tool-dir> -q`. Tests import the package via
-   `tests/conftest.py`, which guards and inserts `src/` onto `sys.path`, so no install step
-   is needed. Shared fixture names (such as `examples_dir`) must resolve relative to
-   `request.path` so sibling tools never shadow each other in a combined pytest session.
+   from the repo root: `python -m pytest tools/<tool-dir> -q`. Repo-level conformance, schema,
+   benchmark, and platform tests live in `tests/` and run alongside all 15 tool suites via
+   `python scripts/test_all.py` (supports `-k root`, `-k <tool>`, and `--combined`). Tool tests
+   import their package via `tests/conftest.py`, which guards and inserts `src/` onto `sys.path`,
+   so no install step is needed. Shared fixture names (such as `examples_dir`) must resolve
+   relative to `request.path` so sibling tools never shadow each other in a combined pytest session.
 6. **Interoperability**: tools that consume or produce agent run data use the
-   [IronTrace format](docs/IRONTRACE.md).
+   [IronTrace format](docs/IRONTRACE.md) validated against the canonical Draft 2020-12 schema
+   ([docs/irontrace.v1.schema.json](docs/irontrace.v1.schema.json)) and enforced across all
+   producers and consumers by [tests/test_irontrace_conformance.py](tests/test_irontrace_conformance.py).
 7. **Safety**: tools that execute code or commands (Environment Cloner, Experiment Engine,
    Skill Compiler test runner, Knowledge Compiler procedures) run them in subprocesses with
    timeouts, inside temp directories, never with `shell=True` on untrusted input, and support

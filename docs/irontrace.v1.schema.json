@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/RealDealCPA-VR/IronTools/main/docs/irontrace.v1.schema.json",
+  "title": "IronTrace v1 Event",
+  "description": "Canonical JSON Schema (Draft 2020-12) for one JSONL event line in an IronTrace v1 agent run. One file represents one run: line 1 is a run_start event and the last line of a completed run is a run_end event. Unknown top-level fields, unknown data fields, and unknown event types are permitted for forward compatibility.",
+  "type": "object",
+  "required": ["v", "run_id", "seq", "ts", "type", "data"],
+  "additionalProperties": true,
+  "properties": {
+    "v": {
+      "type": "integer",
+      "const": 1,
+      "description": "IronTrace format version (1)."
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable identifier for the run, identical across every event in the file."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "0-based strictly increasing event sequence number within the run."
+    },
+    "ts": {
+      "type": "number",
+      "description": "Unix epoch timestamp in seconds (numeric, not an ISO-8601 string)."
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Event type: one of the 9 core types, 2 standard span extension types, or a forward-compatible custom extension type."
+    },
+    "span_id": {
+      "type": ["string", "null"],
+      "description": "Optional identifier of this step or span."
+    },
+    "parent_id": {
+      "type": ["string", "null"],
+      "description": "Optional identifier of the enclosing step or span."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Event-type-specific payload object."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "type": { "const": "run_start" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/runStartData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "decision" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/decisionData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "llm_call" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/llmCallData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "tool_call" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/toolCallData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "tool_result" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/toolResultData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "state_change" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/stateChangeData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "observation" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/observationData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "error" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/errorData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "run_end" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/runEndData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "span_start" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/spanStartData" } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "type": { "const": "span_end" } },
+        "required": ["type"]
+      },
+      "then": {
+        "properties": { "data": { "$ref": "#/$defs/spanEndData" } }
+      }
+    }
+  ],
+  "$defs": {
+    "coreEventType": {
+      "type": "string",
+      "enum": [
+        "run_start",
+        "decision",
+        "llm_call",
+        "tool_call",
+        "tool_result",
+        "state_change",
+        "observation",
+        "error",
+        "run_end"
+      ]
+    },
+    "extensionEventType": {
+      "type": "string",
+      "enum": ["span_start", "span_end"]
+    },
+    "runStatus": {
+      "type": "string",
+      "enum": ["success", "failure", "aborted"]
+    },
+    "promptMessage": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "role": { "type": "string" },
+        "content": { "description": "Message content (string or structured content blocks)." }
+      }
+    },
+    "runStartData": {
+      "type": "object",
+      "required": ["goal", "agent", "inputs"],
+      "additionalProperties": true,
+      "properties": {
+        "goal": { "type": "string", "description": "Requested goal or task description." },
+        "agent": { "type": "string", "description": "Agent name or identifier." },
+        "inputs": { "type": "object", "additionalProperties": true, "description": "Run input parameters." },
+        "env": { "type": ["object", "null"], "additionalProperties": true, "description": "Optional runtime environment metadata." }
+      }
+    },
+    "decisionData": {
+      "type": "object",
+      "required": ["thought"],
+      "additionalProperties": true,
+      "properties": {
+        "thought": { "type": "string", "description": "Reasoning or rationale behind the decision." },
+        "options": {
+          "type": ["array", "null"],
+          "items": { "type": "string" },
+          "description": "Optional list of candidate options considered."
+        },
+        "chosen": { "type": ["string", "null"], "description": "Optional chosen option." }
+      }
+    },
+    "llmCallData": {
+      "type": "object",
+      "required": ["model", "prompt", "response", "tokens_in", "tokens_out", "latency_ms"],
+      "additionalProperties": true,
+      "properties": {
+        "model": { "type": "string", "description": "Model identifier." },
+        "prompt": {
+          "description": "Prompt string or chat message list.",
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "$ref": "#/$defs/promptMessage" } }
+          ]
+        },
+        "response": { "type": "string", "description": "Model output text." },
+        "tokens_in": { "type": "integer", "minimum": 0, "description": "Input/prompt token count." },
+        "tokens_out": { "type": "integer", "minimum": 0, "description": "Output/completion token count." },
+        "latency_ms": { "type": "number", "minimum": 0, "description": "Call latency in milliseconds." },
+        "temperature": { "type": ["number", "null"], "description": "Optional sampling temperature." },
+        "call_site": { "type": ["string", "null"], "description": "Optional logical call-site label." }
+      }
+    },
+    "toolCallData": {
+      "type": "object",
+      "required": ["tool", "args", "call_id"],
+      "additionalProperties": true,
+      "properties": {
+        "tool": { "type": "string", "description": "Tool name." },
+        "args": { "type": "object", "additionalProperties": true, "description": "Structured tool arguments." },
+        "call_id": { "type": "string", "description": "Unique identifier pairing this call with its tool_result." }
+      }
+    },
+    "toolResultData": {
+      "type": "object",
+      "required": ["call_id", "ok", "output", "latency_ms"],
+      "additionalProperties": true,
+      "properties": {
+        "call_id": { "type": "string", "description": "Identifier matching the originating tool_call." },
+        "ok": { "type": "boolean", "description": "Whether the tool invocation succeeded." },
+        "output": { "description": "Tool output payload (any JSON value; use null on failure with no output)." },
+        "error": { "type": ["string", "null"], "description": "Optional error description when ok is false." },
+        "latency_ms": { "type": "number", "minimum": 0, "description": "Execution latency in milliseconds." }
+      }
+    },
+    "stateChangeData": {
+      "type": "object",
+      "required": ["key", "before", "after"],
+      "additionalProperties": true,
+      "properties": {
+        "key": { "type": "string", "description": "State variable or resource key." },
+        "before": { "description": "Previous state value (any JSON value, including null)." },
+        "after": { "description": "New state value (any JSON value, including null)." }
+      }
+    },
+    "observationData": {
+      "type": "object",
+      "required": ["source", "content"],
+      "additionalProperties": true,
+      "properties": {
+        "source": { "type": "string", "description": "Origin of the observation (e.g. gui, env, sensor)." },
+        "content": { "description": "Observed payload (any JSON value)." }
+      }
+    },
+    "errorData": {
+      "type": "object",
+      "required": ["kind", "message"],
+      "additionalProperties": true,
+      "properties": {
+        "kind": { "type": "string", "description": "Error type or exception class name." },
+        "message": { "type": "string", "description": "Human-readable error message." },
+        "traceback": { "type": ["string", "null"], "description": "Optional formatted stack trace." },
+        "context": { "type": ["object", "null"], "additionalProperties": true, "description": "Optional structured error context." }
+      }
+    },
+    "runEndData": {
+      "type": "object",
+      "required": ["status", "outcome"],
+      "additionalProperties": true,
+      "properties": {
+        "status": { "$ref": "#/$defs/runStatus" },
+        "outcome": { "description": "Final run outcome (any JSON value; may be null)." },
+        "summary": { "type": ["string", "null"], "description": "Optional human-readable summary of the run." }
+      }
+    },
+    "spanStartData": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string", "description": "Span name." },
+        "attrs": { "type": ["object", "null"], "additionalProperties": true, "description": "Optional span attributes." }
+      }
+    },
+    "spanEndData": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string", "description": "Span name." },
+        "ok": { "type": ["boolean", "null"], "description": "Optional indicator of whether the span succeeded." },
+        "duration_ms": { "type": ["number", "null"], "minimum": 0, "description": "Optional span duration in milliseconds." },
+        "error": { "type": ["string", "null"], "description": "Optional error string if the span failed." },
+        "attrs": { "type": ["object", "null"], "additionalProperties": true, "description": "Optional updated span attributes." }
+      }
+    }
+  }
+}

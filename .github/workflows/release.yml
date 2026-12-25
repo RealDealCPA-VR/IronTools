@@ -1,0 +1,144 @@
+name: Release to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and validate all distributions without publishing to PyPI"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build & verify distributions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install build and validation tools
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Build wheels and sdists for root irontools and all 15 tools
+        shell: bash
+        run: |
+          python - <<'PY'
+          import shutil
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          dist_dir = Path("dist")
+          if dist_dir.exists():
+              shutil.rmtree(dist_dir)
+          dist_dir.mkdir(parents=True, exist_ok=True)
+
+          packages: list[Path] = []
+          tools = sorted(p for p in Path("tools").iterdir() if p.is_dir() and (p / "pyproject.toml").is_file())
+          assert len(tools) == 15, f"expected 15 tool packages, found {len(tools)}"
+          packages.extend(tools)
+          if Path("pyproject.toml").is_file():
+              packages.append(Path("."))
+
+          for pkg in packages:
+              label = "irontools (root)" if pkg == Path(".") else pkg.name
+              print(f"Building {label}...", flush=True)
+              subprocess.run(
+                  [sys.executable, "-m", "build", "--sdist", "--wheel", "--outdir", str(dist_dir), str(pkg)],
+                  check=True,
+              )
+
+          built = sorted(dist_dir.iterdir())
+          expected_artifacts = len(packages) * 2
+          assert len(built) == expected_artifacts, f"expected {expected_artifacts} artifacts, found {len(built)}"
+          print(f"Built {len(built)} distribution artifacts across {len(packages)} packages.")
+          PY
+
+      - name: Validate distributions with twine check
+        run: python -m twine check --strict dist/*
+
+      - name: Smoke-test installing built wheels in a clean venv
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          import venv
+          from pathlib import Path
+
+          dist_dir = Path("dist").resolve()
+          wheels = sorted(dist_dir.glob("*.whl"))
+          assert wheels, "no built wheels found in dist/"
+
+          with tempfile.TemporaryDirectory(prefix="irontools-release-smoke-") as tmp:
+              venv_dir = Path(tmp) / "venv"
+              venv.create(venv_dir, with_pip=True)
+              bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
+              vpy = str(bin_dir / ("python.exe" if os.name == "nt" else "python"))
+              subprocess.run(
+                  [vpy, "-m", "pip", "install", "--no-deps", "--no-index", "--find-links", str(dist_dir), *[str(w) for w in wheels]],
+                  check=True,
+              )
+              tools = sorted(p.name for p in Path("tools").iterdir() if (p / "pyproject.toml").is_file())
+              for name in tools:
+                  cli = bin_dir / (f"irontools-{name}.exe" if os.name == "nt" else f"irontools-{name}")
+                  assert cli.is_file(), f"missing installed console script: {cli}"
+                  subprocess.run([str(cli), "--version"], check=True)
+              if Path("pyproject.toml").is_file():
+                  root_cli = bin_dir / ("irontools.exe" if os.name == "nt" else "irontools")
+                  assert root_cli.is_file(), f"missing root irontools console script: {root_cli}"
+                  subprocess.run([str(root_cli), "--version"], check=True)
+                  subprocess.run([str(root_cli), "doctor"], check=True)
+          print("Release wheel smoke test passed.")
+          PY
+
+      - name: Upload built distributions
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish:
+    name: Publish to PyPI (OIDC)
+    needs: build
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/p/irontools
+    permissions:
+      id-token: write
+    steps:
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish distributions to PyPI via OIDC Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          skip-existing: true
