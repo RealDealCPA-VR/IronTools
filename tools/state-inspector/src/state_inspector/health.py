@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import math
 import socket
 import time
 import urllib.error
@@ -75,6 +76,24 @@ def check_http(url: str, status: int | None = 200, contains: str | None = None, 
     return True, f"HTTP {code}"
 
 
+def _finite_nonneg(value: Any, name: str) -> float:
+    if isinstance(value, bool):
+        raise HealthCheckError(f"invalid {name} {value!r}")
+    v = float(value)
+    if not math.isfinite(v) or v < 0:
+        raise HealthCheckError(f"{name} must be a non-negative finite number, got {value!r}")
+    return v
+
+
+def _finite_pos(value: Any, name: str) -> float:
+    if isinstance(value, bool):
+        raise HealthCheckError(f"invalid {name} {value!r}")
+    v = float(value)
+    if not math.isfinite(v) or v <= 0:
+        raise HealthCheckError(f"{name} must be a positive finite number, got {value!r}")
+    return v
+
+
 def check_file(path: str, max_age: float | None = None, min_size: int | None = None, contains: str | None = None, now: float | None = None) -> tuple[bool, str]:
     p = Path(path)
     if not p.exists():
@@ -86,8 +105,10 @@ def check_file(path: str, max_age: float | None = None, min_size: int | None = N
     except OSError as exc:
         return False, f"cannot stat {path}: {exc}"
     age = (now if now is not None else time.time()) - st.st_mtime
-    if max_age is not None and age > float(max_age):
-        return False, f"{path} is stale: modified {age:.0f}s ago (max {max_age}s)"
+    if max_age is not None:
+        max_age_f = _finite_nonneg(max_age, "max_age")
+        if age > max_age_f:
+            return False, f"{path} is stale: modified {age:.0f}s ago (max {max_age_f}s)"
     if min_size is not None and st.st_size < int(min_size):
         return False, f"{path} is {st.st_size} bytes (min {min_size})"
     if contains is not None:
@@ -115,9 +136,9 @@ def run_check(spec: dict[str, Any], inspector: Inspector | None = None) -> dict[
             port = int(raw_port)
             if not 0 <= port <= 65535:
                 raise HealthCheckError(f"port check port {port} out of range (0..65535)")
-            ok, detail = check_port(port, spec.get("host", "127.0.0.1"), float(spec.get("timeout", 2.0)))
+            ok, detail = check_port(port, spec.get("host", "127.0.0.1"), _finite_pos(spec.get("timeout", 2.0), "timeout"))
         elif t == "http":
-            ok, detail = check_http(spec["url"], spec.get("status", 200), spec.get("contains"), float(spec.get("timeout", 5.0)), spec.get("method", "GET"))
+            ok, detail = check_http(spec["url"], spec.get("status", 200), spec.get("contains"), _finite_pos(spec.get("timeout", 5.0), "timeout"), spec.get("method", "GET"))
         elif t == "file":
             ok, detail = check_file(spec["path"], spec.get("max_age"), spec.get("min_size"), spec.get("contains"))
         elif t == "process":
@@ -139,7 +160,7 @@ def run_check(spec: dict[str, Any], inspector: Inspector | None = None) -> dict[
             argv = spec["argv"]
             if not isinstance(argv, list) or not argv:
                 raise HealthCheckError("command check needs a non-empty 'argv' list")
-            r = run_command(argv, timeout=float(spec.get("timeout", 10)), cwd=spec.get("cwd"))
+            r = run_command(argv, timeout=_finite_pos(spec.get("timeout", 10), "timeout"), cwd=spec.get("cwd"))
             expected = int(spec.get("exit_code", 0))
             ok = r.error is None and r.returncode == expected
             detail = f"exit {r.returncode}" if r.error is None else r.error

@@ -284,6 +284,15 @@ def test_health_hardening(http_server, tmp_path):
     # Directory rejected by file check
     ok, detail = check_file(str(tmp_path))
     assert not ok and "directory" in detail
+    # Non-finite or negative max_age / timeout rejected as HealthCheckError
+    sample_file = tmp_path / "f.txt"
+    sample_file.write_text("hi", encoding="utf-8")
+    with pytest.raises(HealthCheckError):
+        run_check({"type": "file", "path": str(sample_file), "max_age": float("nan")})
+    with pytest.raises(HealthCheckError):
+        run_check({"type": "port", "port": 80, "timeout": float("nan")})
+    with pytest.raises(HealthCheckError):
+        run_check({"type": "command", "argv": ["echo", "hi"], "timeout": 0})
     # load_checks wraps OSError/JSON errors as HealthCheckError and tolerates UTF-8 BOM
     with pytest.raises(HealthCheckError):
         load_checks(tmp_path / "missing.json")

@@ -64,7 +64,7 @@ def capture_ax(app: str, max_depth: int = 25, max_nodes: int = 3000, timeout: fl
         raise CaptureError("osascript not found")
     try:
         proc = subprocess.run([exe, "-l", "JavaScript", "-", app, str(max_depth), str(max_nodes)], input=AX_SCRIPT,
-                              capture_output=True, text=True, timeout=timeout)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as exc:
         raise CaptureError(f"AX capture timed out after {timeout}s") from exc
     if proc.returncode != 0:

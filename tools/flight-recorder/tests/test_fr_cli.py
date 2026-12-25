@@ -122,6 +122,8 @@ def test_errors_are_reported_cleanly(tmp_path: Path) -> None:
     assert proc.returncode == 2 and "directory" in proc.stderr
     proc = cli("list", "--store", str(tmp_path), "--order", "drop_table")
     assert proc.returncode == 2
+    proc = cli("list", "--store", str(tmp_path), "--min-duration", "nan")
+    assert proc.returncode == 2 and "non-negative finite" in proc.stderr
     bad_bin = tmp_path / "bin.jsonl"
     bad_bin.write_bytes(b"\xff\xfe\x00")
     proc = cli("show", str(bad_bin))

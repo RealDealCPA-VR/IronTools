@@ -6,6 +6,7 @@ import glob
 import importlib
 import importlib.util
 import json
+import math
 import os
 import sys
 from pathlib import Path
@@ -148,6 +149,8 @@ def cmd_record_demo(args: argparse.Namespace) -> int:
 def cmd_list(args: argparse.Namespace) -> int:
     if args.limit is not None and args.limit < 0:
         raise CLIError("--limit must be >= 0")
+    if args.min_duration is not None and (not math.isfinite(args.min_duration) or args.min_duration < 0):
+        raise CLIError("--min-duration must be a non-negative finite number")
     root = Path(args.store or _default_store())
     if not root.exists():
         raise CLIError(f"store {root} does not exist (record a run or pass --store)")
