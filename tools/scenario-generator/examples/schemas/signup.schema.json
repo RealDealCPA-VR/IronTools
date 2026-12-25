@@ -1,0 +1,18 @@
+{
+  "title": "Signup form",
+  "type": "object",
+  "required": ["user_id", "full_name", "email", "birth_date", "plan"],
+  "properties": {
+    "user_id": {"type": "string", "format": "uuid"},
+    "full_name": {"type": "string", "minLength": 2, "maxLength": 60},
+    "email": {"type": "string", "format": "email"},
+    "birth_date": {"type": "string", "format": "date"},
+    "signed_up_at": {"type": "string", "format": "date-time"},
+    "plan": {"type": "string", "enum": ["free", "team", "enterprise"]},
+    "seats": {"type": "integer", "minimum": 1, "maximum": 500, "multipleOf": 1},
+    "referral_code": {"type": ["string", "null"], "pattern": "^[A-Z0-9]{6}$"},
+    "tags": {"type": "array", "items": {"type": "string", "maxLength": 20}, "maxItems": 5, "uniqueItems": true},
+    "website": {"type": "string", "format": "uri"},
+    "last_ip": {"type": "string", "format": "ipv4"}
+  }
+}

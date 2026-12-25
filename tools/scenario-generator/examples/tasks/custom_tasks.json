@@ -1,0 +1,12 @@
+{
+  "tasks": [
+    {
+      "name": "approve_po",
+      "template": "Approve purchase order {po} for {amount} from {vendor}.",
+      "slots": {"po": ["PO-7781", "PO-9020"], "amount": ["4,300 USD", "18,250 EUR"], "vendor": ["Granite Packaging BV", "Lumen Labs AB"]},
+      "vague": {"po": "Can you approve the PO that came in this morning?", "_slots": "po,amount,vendor"},
+      "irreversible": true,
+      "translations": {"es": "Aprueba la orden de compra {po} por {amount} de {vendor}."}
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "parameters": {
+    "os": ["Windows", "macOS", "Linux", "iOS", "Android"],
+    "browser": ["Chrome", "Firefox", "Safari", "Edge"],
+    "payment": ["card", "paypal", "bank_transfer", "invoice"],
+    "currency": ["USD", "EUR", "JPY"],
+    "customer": ["guest", "returning", "business"],
+    "coupon": [true, false]
+  },
+  "constraints": [
+    {"os": ["Windows", "Linux", "Android"], "browser": "Safari"},
+    {"os": "iOS", "browser": ["Edge", "Firefox"]},
+    {"payment": "invoice", "customer": ["guest", "returning"]},
+    {"currency": "JPY", "payment": "bank_transfer"}
+  ],
+  "include": [
+    {"os": "macOS", "browser": "Safari", "payment": "card", "currency": "USD", "customer": "guest", "coupon": false}
+  ]
+}
