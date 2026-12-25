@@ -88,21 +88,39 @@ def test_file_lock_reentrant_and_timeout(tmp_path):
     with lock:
         with lock:
             assert lock.held
+        assert lock.owner()["pid"] == os.getpid()
         other = FileLock(tmp_path / "l.lock", timeout=0.2)
         with pytest.raises(LockTimeout):
             other.acquire()
-    assert not (tmp_path / "l.lock").exists()
+    assert not lock.held
+    with FileLock(tmp_path / "l.lock", timeout=0.2):  # free again after release
+        pass
 
 
-def test_file_lock_breaks_stale_lock(tmp_path):
+def test_file_lock_leftover_file_does_not_block(tmp_path):
+    # a lock file left behind by a crashed holder is not a held lock: only the OS lock counts
     p = tmp_path / "stale.lock"
     p.write_text(json.dumps({"pid": 999999999, "host": socket.gethostname(), "time": 0}))
-    with FileLock(p, timeout=1):
-        pass
-    p.write_text("{}")
-    old = time.time() - 1000
-    os.utime(p, (old, old))
-    with FileLock(p, timeout=1, stale_after=10):
+    with FileLock(p, timeout=1) as lock:
+        assert lock.owner()["pid"] == os.getpid()
+
+
+def test_file_lock_across_processes_released_on_death(tmp_path):
+    p = tmp_path / "x.lock"
+    src = Path(__file__).resolve().parents[1] / "src"
+    code = ("import sys, time; sys.path.insert(0, sys.argv[1]);"
+            "from environment_cloner.locking import FileLock;"
+            "l = FileLock(sys.argv[2]); l.acquire(); print('locked', flush=True); time.sleep(60)")
+    holder = subprocess.Popen([PY, "-c", code, str(src), str(p)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "locked"
+        with pytest.raises(LockTimeout):
+            FileLock(p, timeout=0.3).acquire()
+    finally:
+        holder.kill()  # our own child process; the OS drops its lock
+        holder.wait(timeout=30)
+        holder.stdout.close()
+    with FileLock(p, timeout=5):
         pass
 
 

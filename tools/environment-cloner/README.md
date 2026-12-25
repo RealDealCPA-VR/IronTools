@@ -5,7 +5,7 @@
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![deps](https://img.shields.io/badge/runtime%20deps-stdlib%20only-brightgreen)
-![tests](https://img.shields.io/badge/tests-103%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-104%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why
@@ -170,8 +170,9 @@ and `IgnoreMatcher` (a reusable gitignore engine).
 
 ## Design notes
 
-- **Stdlib only.** Hashing (`hashlib`), venvs (`venv`), diffs (`difflib`), locking (atomic
-  `O_EXCL` lock files plus a per-path thread lock) and gitignore matching (own engine, regex
+- **Stdlib only.** Hashing (`hashlib`), venvs (`venv`), diffs (`difflib`), locking (OS byte-range
+  locks via `msvcrt.locking` / `fcntl.flock`, released by the OS if a holder dies, plus a per-path
+  thread lock) and gitignore matching (own engine, regex
   translation) all come from the standard library.
 - **Safety first.** Commands never go through a shell. Timeouts kill the whole process group.
   `apply` is a dry run unless `--yes`. Patch paths are validated: no absolute paths, drive letters

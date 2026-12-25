@@ -1,4 +1,11 @@
-"""Cross-platform inter-process file lock based on atomic exclusive file creation."""
+"""Cross-platform inter-process lock built on OS byte-range / flock locks (stdlib only).
+
+The OS releases the lock when the holder closes the file or dies, so there is no stale-lock
+detection to get wrong. (An earlier ``O_EXCL`` lock-file design lost updates on Windows: two
+waiters could both "break" the same stale lock and one deleted the other's fresh lock.) The lock
+file itself is never deleted, because deleting it would let two processes lock two different
+inodes with the same name.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +16,40 @@ import threading
 import time
 from pathlib import Path
 from types import TracebackType
+
+if os.name == "nt":  # pragma: no cover - platform specific
+    import msvcrt
+
+    def _try_lock(fd: int) -> bool:
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+
+    def _unlock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+
+else:  # pragma: no cover - platform specific
+    import fcntl
+
+    def _try_lock(fd: int) -> bool:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
+
+    def _unlock(fd: int) -> None:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            pass
 
 
 class LockTimeout(TimeoutError):
@@ -29,47 +70,21 @@ def _thread_lock_for(path: Path) -> threading.RLock:
 
 
 class FileLock:
-    """A simple advisory lock: holding the lock == owning ``<path>`` created with ``O_EXCL``.
+    """Exclusive advisory lock on ``path``.
 
-    * threads of one process are serialised by a per-path ``RLock`` (so one ``FileLock`` object
-      can be shared between threads), processes by the lock file
+    * processes are serialised by an OS lock on the file (``msvcrt.locking`` / ``fcntl.flock``)
+    * threads of one process by a per-path ``RLock``, so one ``FileLock`` object can be shared
     * re-entrant within the owning thread (nested ``with`` blocks)
-    * stale locks (older than *stale_after* seconds, or whose pid is gone on this host) are broken
+    * the holder's pid/host/time are written into the file for diagnostics only
     """
 
-    def __init__(self, path: str | os.PathLike[str], timeout: float = 30.0, poll: float = 0.02, stale_after: float = 120.0) -> None:
+    def __init__(self, path: str | os.PathLike[str], timeout: float = 30.0, poll: float = 0.02) -> None:
         self.path = Path(path)
         self.timeout = timeout
         self.poll = poll
-        self.stale_after = stale_after
         self._rlock = _thread_lock_for(self.path)
         self._depth = 0  # only touched by the thread holding self._rlock
-
-    def _try_create(self) -> bool:
-        try:
-            fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            return False
-        try:
-            os.write(fd, json.dumps({"pid": os.getpid(), "host": socket.gethostname(), "time": time.time()}).encode())
-        finally:
-            os.close(fd)
-        return True
-
-    def _is_stale(self) -> bool:
-        try:
-            st = self.path.stat()
-        except OSError:
-            return False
-        if time.time() - st.st_mtime > self.stale_after:
-            return True
-        try:
-            info = json.loads(self.path.read_text(encoding="utf-8") or "{}")
-        except (OSError, ValueError):
-            return False
-        if info.get("host") == socket.gethostname() and isinstance(info.get("pid"), int):
-            return not _pid_alive(info["pid"])
-        return False
+        self._fd: int | None = None
 
     def acquire(self) -> None:
         deadline = time.monotonic() + self.timeout
@@ -80,32 +95,51 @@ class FileLock:
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            while True:
-                if self._try_create():
-                    self._depth = 1
-                    return
-                if self._is_stale():
-                    try:
-                        self.path.unlink()
-                    except OSError:
-                        pass
-                    continue
-                if time.monotonic() >= deadline:
-                    raise LockTimeout(f"could not acquire {self.path} within {self.timeout}s")
-                time.sleep(self.poll)
+            fd = os.open(str(self.path), os.O_RDWR | os.O_CREAT, 0o644)
+            try:
+                while not _try_lock(fd):
+                    if time.monotonic() >= deadline:
+                        raise LockTimeout(f"could not acquire {self.path} within {self.timeout}s")
+                    time.sleep(self.poll)
+            except BaseException:
+                os.close(fd)
+                raise
+            self._fd = fd
+            self._depth = 1
+            self._write_owner()
         except BaseException:
             self._rlock.release()
             raise
+
+    def _write_owner(self) -> None:
+        assert self._fd is not None
+        info = json.dumps({"pid": os.getpid(), "host": socket.gethostname(), "time": time.time()}).encode()
+        try:
+            # bytes after the first one: byte 0 is the locked byte on Windows
+            os.lseek(self._fd, 1, os.SEEK_SET)
+            os.write(self._fd, info)
+            os.ftruncate(self._fd, 1 + len(info))
+        except OSError:
+            pass
+
+    def owner(self) -> dict | None:
+        """The last holder's pid/host/time as written into the lock file (diagnostics)."""
+        try:
+            with open(self.path, "rb") as fh:
+                fh.seek(1)  # skip the locked byte (reading it fails on Windows while held)
+                raw = fh.read()
+            return json.loads(raw.decode("utf-8")) if raw else None
+        except (OSError, ValueError):
+            return None
 
     def release(self) -> None:
         if not self._depth:
             return
         self._depth -= 1
-        if self._depth == 0:
-            try:
-                self.path.unlink()
-            except OSError:
-                pass
+        if self._depth == 0 and self._fd is not None:
+            fd, self._fd = self._fd, None
+            _unlock(fd)
+            os.close(fd)
         self._rlock.release()
 
     @property
@@ -118,26 +152,3 @@ class FileLock:
 
     def __exit__(self, exc_type: type[BaseException] | None, exc: BaseException | None, tb: TracebackType | None) -> None:
         self.release()
-
-
-def _pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if os.name == "nt":
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-        handle = kernel32.OpenProcess(0x1000, False, pid)
-        if not handle:
-            return False
-        code = ctypes.c_ulong()
-        ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
-        kernel32.CloseHandle(handle)
-        return bool(ok) and code.value == 259
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True

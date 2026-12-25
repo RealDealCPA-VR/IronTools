@@ -71,7 +71,7 @@ flowchart TB
 | `masking.py` | secret detection for env capture and run logs |
 | `manifest.py` | capture manifest, save/load, drift report, text rendering |
 | `store.py` | content-addressed blob store (sha256, fan-out dirs, atomic writes, gc) |
-| `locking.py` | cross-platform file lock (O_EXCL lock file, stale detection, timeout) |
+| `locking.py` | cross-platform inter-process lock (OS byte-range lock via `msvcrt.locking` / `fcntl.flock`, released by the OS if the holder dies; per-path thread RLock; timeout) |
 | `workspace.py` | workspace layout, registry (locked), clone metadata, TTL parsing |
 | `clone.py` | create clone / fork (copy/hardlink strategy, baseline, venv) |
 | `runner.py` | run commands inside clones, run log |
@@ -175,7 +175,7 @@ by registering clones from multiple threads and processes simultaneously.
 |---|---|
 | Hardlinks let in-place writes leak into the source | `copy` is the default; `hardlink` is opt-in, can be restricted to globs, and is documented |
 | Applying a patch over a moved source | each change carries the baseline sha; mismatches are conflicts; dry-run default |
-| Concurrent agents corrupting the registry | O_EXCL lock file with stale-lock recovery; atomic writes (temp + replace) |
+| Concurrent agents corrupting the registry | OS-level file lock (no stale-lock breaking, which raced on Windows); atomic writes (temp + replace) |
 | Windows read-only files / long paths on destroy | `rmtree` with chmod-retry error handler |
 | Huge trees | gitignore + default excludes, content dedup in the store |
 
