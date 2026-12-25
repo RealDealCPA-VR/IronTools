@@ -427,7 +427,20 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="replace")  # type: ignore[attr-defined]
         except (AttributeError, ValueError):
             pass
-    args = build_parser().parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Split off everything after the first "--" ourselves: on Python 3.10 argparse binds an
+    # empty list to the `cmd` positional (nargs="*") before it reaches "--", then rejects the
+    # command as unrecognized arguments.
+    tail: list[str] | None = None
+    if "--" in argv:
+        i = argv.index("--")
+        argv, tail = argv[:i], argv[i + 1:]
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if tail is not None:
+        if not hasattr(args, "cmd"):
+            parser.error(f"unrecognized arguments: -- {' '.join(tail)}")
+        args.cmd = list(args.cmd or []) + tail
     try:
         return int(args.func(args) or 0)
     except (CloneNotFound, CheckpointError) as exc:

@@ -18,6 +18,8 @@ Modes
 """
 from __future__ import annotations
 
+import concurrent.futures
+
 import multiprocessing
 import os
 import time
@@ -99,7 +101,7 @@ class Executor:
         except BrokenProcessPool:
             self.crashes += 1
             return failed_unit(payload, "crash", "worker process died (crash, os._exit or killed) while running this unit")
-        except TimeoutError:
+        except (TimeoutError, concurrent.futures.TimeoutError):  # distinct classes before 3.11
             return failed_unit(payload, "timeout", f"unit exceeded its {self.budget(payload, self.grace):.1f}s budget and was killed")
         finally:
             _kill_pool(pool)

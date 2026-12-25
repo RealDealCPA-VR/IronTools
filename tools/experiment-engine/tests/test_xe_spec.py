@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -124,8 +125,12 @@ cases = [{{ id = "x", input = [2, 1], expected = [1, 2] }}]
 [selection]
 objectives = [{{ metric = "wall_time" }}]
 """, encoding="utf-8")
-    exp = load_experiment(toml)
-    assert exp.name == "toml-exp" and exp.trials == 3 and validate(exp, deep=True) == []
+    if sys.version_info >= (3, 11):
+        exp = load_experiment(toml)
+        assert exp.name == "toml-exp" and exp.trials == 3 and validate(exp, deep=True) == []
+    else:  # no tomllib: a clear error pointing at JSON
+        with pytest.raises(SpecError, match="Python 3.11"):
+            load_experiment(toml)
     bad = tmp_path / "bad.json"
     bad.write_text("{nope", encoding="utf-8")
     with pytest.raises(SpecError, match="invalid JSON"):

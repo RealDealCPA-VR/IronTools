@@ -35,7 +35,9 @@ def wilson_interval(successes: float, n: float, confidence: float = 0.95) -> tup
     denom = 1 + z * z / n
     centre = (p + z * z / (2 * n)) / denom
     half = z * math.sqrt(max(0.0, p * (1 - p) / n + z * z / (4 * n * n))) / denom
-    return max(0.0, centre - half), min(1.0, centre + half)
+    lo = 0.0 if successes <= 0 else max(0.0, centre - half)  # exact at the extremes,
+    hi = 1.0 if successes >= n else min(1.0, centre + half)  # not 1e-17 round-off
+    return lo, hi
 
 
 def wilson_lower(successes: float, n: float, confidence: float = 0.95) -> float:
