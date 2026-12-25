@@ -108,6 +108,171 @@ agent cheaper, safer and more capable than the last.
 </table>
 
 <!-- ARSENAL-DETAILS:START -->
+
+### 🔥 Exceptional tier
+
+<details>
+<summary><b>⚒️ Skill Compiler</b>: converts successful agent executions into reusable, tested skills · <a href="tools/skill-compiler">tools/skill-compiler</a></summary>
+<br/>
+
+- Aligns several successful IronTrace runs step by step and **rejects failed runs with a reason**.
+- Generalises every argument into a constant, a parameter, an earlier output, a template, a join or a length. Detects **for-each loops** and learns conditions for optional steps.
+- Emits `skill.py`, `SKILL.md`, a JSON-schema program, fixtures and **generated tests that replay the source runs**.
+- A validation gate runs those tests in a sandboxed subprocess; only passing skills are **published with semver bumps** and structural diffs.
+
+```text
+skill total-invoices-directory-write-report: 1 parameter(s) [dir]
+  1. s1 = list_files(path=params.dir)
+  2. for item in s1:  (iterations seen: [2, 3])
+       s2 = read_file(path="{params.dir}/{item}")
+       s3 = llm(prompt="Extract the invoice amount as a plain number from this JSON:\n{s2}")
+```
+</details>
+
+<details>
+<summary><b>🛡️ Exception Engine</b>: converts operational failures into regression tests, rules, and remediation workflows · <a href="tools/exception-engine">tools/exception-engine</a></summary>
+<br/>
+
+- Ingests Python tracebacks (chained too), log files including logfmt, JSON error reports and IronTrace runs.
+- Normalises messages, **fingerprints stack signatures** and clusters failures in SQLite with trends and sparklines.
+- Generates **real failing-before / passing-after regression tests** where a reproduction exists, xfail scaffolds otherwise.
+- A JSON rule language with auto-generation, self-tests and a case harness; **13 failure classes with runbooks**, run by a dry-run-by-default executor.
+</details>
+
+<details>
+<summary><b>⚗️ Workflow Distiller</b>: replaces unnecessary LLM calls with deterministic code · <a href="tools/workflow-distiller">tools/workflow-distiller</a></summary>
+<br/>
+
+- Groups every `llm_call` into call sites and **induces prompt templates** (fixed text vs slots).
+- **Nine synthesizers**, each verified against every observed example: constant, lookup, arithmetic, regex extraction, JSON projection, keyword classification, template filling, case/date transforms, sort/dedupe.
+- Leave-one-out confidence, configurable accuracy gates, and **token / latency / cost savings** from a price table.
+- Emits a Python module with a `route()` function and an LLM fallback, a report and a plan; **verifies on held-out runs**.
+
+```text
+12 call-site(s), 108 LLM call(s); 10 replaceable, 2 kept
+saved: 90/108 calls, 3,202 tokens, $0.0037 of $0.0474, 28.4 s LLM latency
+```
+</details>
+
+<details>
+<summary><b>📡 Universal State Inspector</b>: structured visibility into processes, services, apps, databases and dependencies · <a href="tools/state-inspector">tools/state-inspector</a></summary>
+<br/>
+
+- Collectors for system, processes, network listeners (port → pid), services, runtimes, environment (secrets masked), SQLite databases, dependency manifests and lockfiles, and git state, each with Windows, macOS and Linux backends.
+- **Versioned snapshots** you can save, diff and query ("who owns port 5432?", "is pytest installed?").
+- Health checks plus a **JSON-RPC 2.0 stdio server** (MCP-style `tools/list` and `tools/call`), so agents call it directly.
+</details>
+
+<details>
+<summary><b>📖 Executable Knowledge Compiler</b>: converts technical documentation into callable tools and validated procedures · <a href="tools/knowledge-compiler">tools/knowledge-compiler</a></summary>
+<br/>
+
+- Parses Markdown, reStructuredText and plain text; extracts **procedures, typed parameters** (6 placeholder styles), preconditions, expected outputs, REST endpoints and CLI usage.
+- **~45 risk rules** and validation checks KC101–KC170 catch unbound placeholders, dangerous commands and missing assertions.
+- Runs procedures in a sandbox (temp cwd, timeouts, env allowlist, high-risk steps refused) and exports **MCP tools, OpenAI functions or a Python module**.
+</details>
+
+### ⚡ Very-high tier
+
+<details>
+<summary><b>📼 Agent Flight Recorder</b>: records decisions, tool calls, state changes and outcomes for deterministic replay · <a href="tools/flight-recorder">tools/flight-recorder</a></summary>
+<br/>
+
+- A recording SDK (context manager, tool/LLM wrappers, decisions, state, spans) that writes crash-safe **IronTrace** with **secret redaction**.
+- **Cassette-style deterministic replay** that pinpoints the first diverging event; run diffs, stats, terminal timelines and a **self-contained HTML viewer**.
+</details>
+
+<details>
+<summary><b>🕸️ Semantic Code Indexer</b>: an AST-backed dependency and semantic search index across repositories · <a href="tools/code-indexer">tools/code-indexer</a></summary>
+<br/>
+
+- Full Python `ast` extraction plus a hand-written JS/TS tokenizer and parser; **multi-repo SQLite index**, incremental by sha256, FTS5 when available.
+- Hybrid search (weighted keyword ranking over identifier parts + hashed embeddings, pluggable providers).
+- Callers/callees, shortest import path, **impact analysis**, **Tarjan import cycles**, dead code, exported as DOT, mermaid or JSON.
+</details>
+
+<details>
+<summary><b>🎲 Synthetic Scenario Generator</b>: realistic edge cases to stress-test agents and business systems · <a href="tools/scenario-generator">tools/scenario-generator</a></summary>
+<br/>
+
+- JSON-Schema-driven generation with **21 edge-case categories**, each labelled valid/invalid by its own validator.
+- **Business packs** (AP, AR, bank reconciliation, payroll, expenses, inventory) with **51 labelled anomaly types** in internally consistent books.
+- Persona-based agent prompts, a from-scratch **pairwise generator** (23 rows instead of 1,440), mutation fuzzing, and a runner that **shrinks crashes to minimal inputs**.
+</details>
+
+<details>
+<summary><b>🎯 Objective Verifier</b>: independently determines whether a requested outcome was achieved · <a href="tools/objective-verifier">tools/objective-verifier</a></summary>
+<br/>
+
+- **20 check types** (files, JSON paths, CSV, commands, SQLite, HTTP, ports, processes, IronTrace…) composed with all/any/not and weights.
+- A plain-English compiler ("out/report.csv exists with at least 10 rows") with confidence per clause.
+- **Claim cross-check**: catches agents that say "done" when the evidence disagrees. Outputs markdown, JSON and JUnit, with CI exit codes.
+</details>
+
+<details>
+<summary><b>📊 Model Capability Profiler</b>: which local model performs best for each task category · <a href="tools/model-profiler">tools/model-profiler</a></summary>
+<br/>
+
+- Ollama, any OpenAI-compatible server (llama.cpp, LM Studio, vLLM) and deterministic mocks.
+- **8 built-in suites, 143 items**, including code checked by actually running it; 9 scorer kinds.
+- Bootstrap confidence intervals, paired significance tests, and a **quality-vs-latency Pareto routing table** exported as a dependency-free `route()` module.
+</details>
+
+<details>
+<summary><b>🧲 Context Optimizer</b>: the minimum context an agent needs to get the task right · <a href="tools/context-optimizer">tools/context-optimizer</a></summary>
+<br/>
+
+- Code-aware chunking (Python `ast`, braces, Markdown sections, chat turns, log windows, trace spans).
+- Multi-signal scoring with dependency propagation, MinHash de-duplication and **CELF lazy-greedy selection** with per-chunk compression levels.
+- On the bundled benchmark: **0.90 recall at 93% token savings**, versus 0.64 for plain BM25 at the same budget.
+</details>
+
+<details>
+<summary><b>🧪 Environment Cloner</b>: disposable replicas of execution environments for autonomous experimentation · <a href="tools/environment-cloner">tools/environment-cloner</a></summary>
+<br/>
+
+- Captures environment manifests and reports drift between machines; a gitignore-aware **sandbox clone** in one call.
+- Run commands inside the clone, take content-addressed **checkpoints and restore** them, fork clones for parallel experiments.
+- Diff against the source, export a patch and **apply it back safely** with conflict detection; TTL garbage collection; Dockerfile/devcontainer generation.
+</details>
+
+<details>
+<summary><b>🖱️ Universal GUI Mapper</b>: desktop controls and accessibility trees as machine-readable interfaces · <a href="tools/gui-mapper">tools/gui-mapper</a></summary>
+<br/>
+
+- One canonical UI model with role normalisation across Windows UIA, macOS AX, Linux AT-SPI and HTML/ARIA.
+- **Robust selector generation** with uniqueness checks, and a resolver.
+- Synthesises **JSON-schema action interfaces** (MCP / OpenAI tool definitions), builds **navigation graphs** from interaction sessions and diffs UI versions to catch broken selectors.
+</details>
+
+<details>
+<summary><b>🏁 Parallel Experiment Engine</b>: runs competing implementations and selects the objectively superior one · <a href="tools/experiment-engine">tools/experiment-engine</a></summary>
+<br/>
+
+- Python callables or external commands, run in isolated process pools with timeouts, crash isolation, CPU time and peak-memory measurement.
+- Correctness gate first, then **Mann-Whitney U, Cliff's delta and bootstrap CIs**; only declares a winner when it is significantly better.
+- **Successive-halving tournaments** (37% fewer trials on the sorting example), regression gating for CI, and HTML reports with box plots.
+</details>
+
+<details>
+<summary><b>🌳 Decision Distiller</b>: recurring business judgments as executable decision trees with confidence thresholds · <a href="tools/decision-distiller">tools/decision-distiller</a></summary>
+<br/>
+
+- **CART from scratch** with categorical subset splits, class weights and cross-validated cost-complexity pruning.
+- Wilson-bound leaf confidence with `ESCALATE_TO_HUMAN` below a threshold chosen to **hit a target accuracy**.
+- Exports a **standalone if/else Python module**, rules, mermaid and a policy document; audits inconsistent history, checks written policies, mines rationales and detects drift (PSI).
+
+Real output, learned from 1,200 synthetic expense decisions:
+
+```text
+threshold 0.774: automates 90.2% of cases at 92.5% accuracy; the rest -> ESCALATE_TO_HUMAN
+IF has_receipt = false AND amount > 72.69 THEN reject  [conf 0.90, n=115]
+IF has_receipt = true AND category = entertainment AND employee_level = staff THEN require_approval  [conf 0.87, n=106]
+rationales point at factors the features do not capture:
+  - 'duplicate' -> reject (38 cases, 100% mispredicted)
+```
+</details>
+
 <!-- ARSENAL-DETAILS:END -->
 
 <img src="assets/divider.svg" width="100%" alt=""/>
@@ -180,6 +345,34 @@ irontools-objective-verifier --help
 ```
 
 <!-- QUICKSTART-DETAILS:START -->
+
+<p align="center">
+  <img src="assets/terminal.svg" alt="Animated terminal: record runs, compile a skill, distill LLM calls, catch a false claim" width="92%"/>
+</p>
+
+### A five-minute tour
+
+Each command below runs against examples that ship with the tool. Run it from inside that tool's
+folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool README has the full walkthrough.
+
+| Tool | Try this |
+|---|---|
+| 📼 Flight Recorder | `python -m flight_recorder timeline examples/runs/demo-invoice-failure.jsonl` |
+| ⚒️ Skill Compiler | `python -m skill_compiler compile examples/traces/invoice -o build` |
+| ⚗️ Workflow Distiller | `python -m workflow_distiller analyze examples/traces/support/train --prices examples/prices.json` |
+| 🛡️ Exception Engine | `python -m exception_engine ingest examples/app.log` then `python -m exception_engine clusters` |
+| 🎯 Objective Verifier | `python -m objective_verifier check-trace examples/traces/agent_overclaims.jsonl --root examples/workspace` (exits 1: it catches the agent's false claims) |
+| 📡 State Inspector | `python -m state_inspector diff examples/snapshots/before.json examples/snapshots/after.json` |
+| 📖 Knowledge Compiler | `python -m knowledge_compiler compile examples/ -o inventory.kc.json` then `validate inventory.kc.json` |
+| 🕸️ Code Indexer | `python -m code_indexer index examples/inventory_py examples/storefront_ts` then `cycles` |
+| 🧲 Context Optimizer | `python -m context_optimizer eval examples/tasks.json --per-task` |
+| 🎲 Scenario Generator | `python -m scenario_generator from-schema examples/schemas/invoice.schema.json --seed 7` |
+| 📊 Model Profiler | `python -m model_profiler run -m mock:swift-3b -m mock:atlas-8b -m mock:sage-14b --out runs/demo` |
+| 🏁 Experiment Engine | `python -m experiment_engine run examples/sorting/experiment.json --tournament` |
+| 🧪 Environment Cloner | `python examples/walkthrough.py` |
+| 🖱️ GUI Mapper | `python -m gui_mapper --help` (see its README for the login-page walkthrough) |
+| 🌳 Decision Distiller | `python -m decision_distiller train examples/expense_history.csv --label decision --target-accuracy 0.925 --out expense.json` |
+
 <!-- QUICKSTART-DETAILS:END -->
 
 <img src="assets/divider.svg" width="100%" alt=""/>
