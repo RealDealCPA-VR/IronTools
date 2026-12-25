@@ -1,0 +1,23 @@
+{
+  "cases": [
+    {"name": "money parse from traceback text",
+     "text": "Traceback (most recent call last):\n  File \"/x/invoicing.py\", line 8, in parse_amount\n    return float(cleaned)\nValueError: could not convert string to float: '9,999.00'\n",
+     "expect": ["billing-money-parse"], "expect_severity": "high"},
+    {"name": "429 via status code",
+     "error": {"exc_type": "HTTPError", "message": "rate limited", "context": {"status_code": 429}},
+     "expect": ["upstream-rate-limit"], "exact": true},
+    {"name": "partner 503 matches 5xx rule",
+     "error": {"exc_type": "HTTPError", "message": "503 Server Error", "source": "partner-api", "context": {"status_code": 503}},
+     "expect": ["upstream-5xx-partner"], "expect_remediation": "http_5xx"},
+    {"name": "staging 503 is ignored",
+     "error": {"exc_type": "HTTPError", "message": "503 Server Error", "source": "staging", "context": {"status_code": 503}},
+     "expect_none": true},
+    {"name": "disk full is critical",
+     "error": {"exc_type": "OSError", "message": "[Errno 28] No space left on device: '/var/x'"},
+     "expect": ["storage-exhausted"], "expect_severity": "critical"},
+    {"name": "plain ValueError elsewhere does not match the money rule",
+     "error": {"exc_type": "ValueError", "message": "could not convert string to float: 'abc'",
+               "frames": [{"filename": "/x/other.py", "lineno": 3, "function": "load"}]},
+     "expect_not": ["billing-money-parse"]}
+  ]
+}

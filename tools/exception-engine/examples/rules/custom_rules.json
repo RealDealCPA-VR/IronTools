@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "billing-money-parse",
+      "description": "Money strings that the parser cannot handle (thousands separators, currency symbols)",
+      "severity": "high",
+      "tags": ["billing", "data-quality"],
+      "remediation": null,
+      "when": {"all": [
+        {"type": "ValueError"},
+        {"message": {"regex": "could not convert string to float"}},
+        {"frame": {"function": "^parse_amount$"}}
+      ]}
+    },
+    {
+      "id": "upstream-rate-limit",
+      "description": "Any upstream API rate limiting",
+      "severity": "medium",
+      "tags": ["http", "rate-limit"],
+      "remediation": "http_429",
+      "when": {"any": [
+        {"field": "context.status_code", "eq": 429},
+        {"message": {"regex": "429|too many requests", "flags": "i"}}
+      ]}
+    },
+    {
+      "id": "upstream-5xx-partner",
+      "description": "Partner API server errors (not staging)",
+      "severity": "high",
+      "tags": ["http", "partner"],
+      "remediation": "http_5xx",
+      "when": {"all": [
+        {"field": "context.status_code", "gte": 500},
+        {"field": "context.status_code", "lt": 600},
+        {"not": {"source": "staging"}}
+      ]}
+    },
+    {
+      "id": "storage-exhausted",
+      "description": "Disk full anywhere is a page",
+      "severity": "critical",
+      "tags": ["infra", "storage"],
+      "remediation": "disk_full",
+      "when": {"class": "disk_full"}
+    },
+    {
+      "id": "agent-tool-failure",
+      "description": "Any failed tool call inside an agent run",
+      "severity": "low",
+      "tags": ["agent"],
+      "when": {"all": [{"source": "irontrace"}, {"field": "context.tool", "exists": true}]}
+    }
+  ]
+}

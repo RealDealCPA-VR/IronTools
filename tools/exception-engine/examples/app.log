@@ -1,0 +1,95 @@
+2026-12-01 08:00:00,001 INFO billing.job: starting nightly billing run run_id=4f1c2a9e-8b7d-4c1e-9a2b-0c3d4e5f6a7b
+2026-12-01 08:00:02,114 ERROR billing.job: invoice batch failed
+Traceback (most recent call last):
+  File "/srv/billing/app.py", line 8, in main
+    print(parse_amount("1,234.50"))
+          ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/srv/billing/invoicing.py", line 8, in parse_amount
+    return float(cleaned)  # BUG: thousands separators are not handled
+ValueError: could not convert string to float: '1,234.50'
+2026-12-01 08:05:13,902 ERROR billing.sync: customer sync failed for 1182 records
+Traceback (most recent call last):
+  File "/srv/billing/sync.py", line 41, in sync_customers
+    upsert(row["customer_id"], row)
+           ~~~^^^^^^^^^^^^^^^
+KeyError: 'customer_id'
+2026-12-01 09:12:44,511 ERROR reports.loader: could not load report input
+Traceback (most recent call last):
+  File "/srv/billing/reports/loader.py", line 22, in load_day
+    with open(path, encoding="utf-8") as fh:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/data/exports/2026-12-01/ledger.csv'
+2026-12-01 10:30:00,000 WARNING billing.http: slow response from https://api.payments.example.com/v2/charges (2.9s)
+2026-12-01 10:31:07,250 ERROR billing.http: charge request failed
+Traceback (most recent call last):
+  File "/srv/billing/payments.py", line 77, in charge
+    resp.raise_for_status()
+  File "/opt/venv/lib/python3.12/site-packages/requests/models.py", line 1024, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 429 Client Error: Too Many Requests for url: https://api.payments.example.com/v2/charges?customer=c_88213
+2026-12-02 08:00:01,442 ERROR billing.job: invoice batch failed
+Traceback (most recent call last):
+  File "/srv/billing/app.py", line 8, in main
+    print(parse_amount("1,234.50"))
+  File "/srv/billing/invoicing.py", line 8, in parse_amount
+    return float(cleaned)  # BUG: thousands separators are not handled
+ValueError: could not convert string to float: '1,234.50'
+2026-12-02 09:12:40,100 ERROR reports.loader: could not load report input
+Traceback (most recent call last):
+  File "/srv/billing/reports/loader.py", line 22, in load_day
+    with open(path, encoding="utf-8") as fh:
+FileNotFoundError: [Errno 2] No such file or directory: '/data/exports/2026-12-02/ledger.csv'
+2026-12-02 11:47:19,808 ERROR billing.ingest: failed to parse partner invoice
+Traceback (most recent call last):
+  File "/srv/billing/ingest.py", line 30, in read_invoice
+    return json.loads(raw)
+  File "/usr/lib/python3.12/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+  File "/usr/lib/python3.12/json/decoder.py", line 338, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+  File "/usr/lib/python3.12/json/decoder.py", line 356, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/srv/billing/ingest.py", line 52, in ingest_partner
+    invoice = read_invoice(path)
+  File "/srv/billing/ingest.py", line 32, in read_invoice
+    raise InvalidInvoice(f"partner invoice {path} is not valid JSON") from exc
+billing.errors.InvalidInvoice: partner invoice /data/partners/acme/inv-20261202-0007.json is not valid JSON
+2026-12-02 14:02:55,013 ERROR billing.http: cannot reach ledger service: ConnectionRefusedError: [Errno 111] Connection refused (host='10.20.0.15', port=5432)
+2026-12-03 02:00:00,500 CRITICAL archiver: archive write failed
+Traceback (most recent call last):
+  File "/srv/billing/archive.py", line 19, in write_archive
+    fh.write(blob)
+OSError: [Errno 28] No space left on device: '/var/archive/2026-12-03.tar'
+2026-12-03 08:00:01,013 ERROR billing.job: invoice batch failed
+Traceback (most recent call last):
+  File "/srv/billing/app.py", line 8, in main
+    print(parse_amount("1,234.50"))
+  File "/srv/billing/invoicing.py", line 8, in parse_amount
+    return float(cleaned)  # BUG: thousands separators are not handled
+ValueError: could not convert string to float: '1,234.50'
+2026-12-03 08:05:10,777 ERROR billing.sync: customer sync failed for 1204 records
+Traceback (most recent call last):
+  File "/srv/billing/sync.py", line 41, in sync_customers
+    upsert(row["customer_id"], row)
+KeyError: 'customer_id'
+2026-12-03 09:00:00,000 ERROR billing.plugins: plugin load failed
+Traceback (most recent call last):
+  File "/srv/billing/plugins.py", line 5, in load_plugins
+    import fx_rates
+ModuleNotFoundError: No module named 'fx_rates'
+2026-12-03 09:30:12,345 ERROR billing.http: ledger call timed out
+Traceback (most recent call last):
+  File "/srv/billing/ledger.py", line 63, in post_entries
+    return client.post(url, json=entries, timeout=30)
+TimeoutError: timed out after 30.0s waiting for https://ledger.internal.example.com/api/entries
+2026-12-03 10:15:00,000 ERROR imports.csv: legacy export unreadable
+Traceback (most recent call last):
+  File "/srv/billing/imports/legacy.py", line 14, in read_legacy
+    text = path.read_text(encoding="utf-8")
+UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 1832: invalid continuation byte
+FATAL: billing worker exited after 3 consecutive failures (pid 48213)

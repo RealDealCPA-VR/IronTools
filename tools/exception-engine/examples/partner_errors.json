@@ -1,0 +1,19 @@
+[
+  {"timestamp": "2026-12-02T13:00:00Z", "service": "partner-api", "level": "error",
+   "type": "HTTPError", "message": "503 Server Error: Service Unavailable for url: https://partner.example.com/v1/orders/18823",
+   "status_code": 503, "endpoint": "/v1/orders",
+   "stacktrace": [{"filename": "/app/partner/client.py", "lineno": 88, "function": "get_order"},
+                  {"filename": "/app/partner/http.py", "lineno": 41, "function": "request"}]},
+  {"timestamp": "2026-12-03T13:00:05Z", "service": "partner-api", "level": "error",
+   "type": "HTTPError", "message": "503 Server Error: Service Unavailable for url: https://partner.example.com/v1/orders/19907",
+   "status_code": 503, "endpoint": "/v1/orders",
+   "stacktrace": [{"filename": "/app/partner/client.py", "lineno": 88, "function": "get_order"},
+                  {"filename": "/app/partner/http.py", "lineno": 41, "function": "request"}]},
+  {"timestamp": "2026-12-03T15:20:00Z", "service": "partner-api", "level": "error",
+   "type": "AuthenticationError", "message": "401 Unauthorized: token expired at 2026-12-03T15:00:00Z",
+   "status_code": 401},
+  {"timestamp": "2026-12-03T15:21:00Z", "service": "partner-api", "level": "info", "message": "token refreshed"},
+  {"timestamp": "2026-12-03T16:00:00Z", "service": "billing", "level": "error",
+   "type": "ValueError", "message": "could not convert string to float: '2,500.00'",
+   "repro": {"callable": "invoicing:parse_amount", "args": ["2,500.00"], "kwargs": {}}}
+]

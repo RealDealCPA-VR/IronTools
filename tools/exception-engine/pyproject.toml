@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-exception-engine"
+version = "0.1.0"
+description = "Converts operational failures into regression tests, rules, and remediation workflows."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+irontools-exception-engine = "exception_engine.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
