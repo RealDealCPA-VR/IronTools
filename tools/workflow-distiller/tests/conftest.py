@@ -47,5 +47,7 @@ def make_traces(tmp_path: Path):
 
 
 @pytest.fixture
-def examples_dir() -> Path:
-    return EXAMPLES
+def examples_dir(request) -> Path:
+    # Resolved from the requesting test file, not this module: when several tools are collected in one
+    # pytest session, same-named fixtures from sibling tools' conftest.py files can shadow each other.
+    return Path(request.path).resolve().parents[1] / "examples"

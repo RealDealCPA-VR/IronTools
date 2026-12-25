@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from conftest import EXAMPLES, SRC
+ROOT = Path(__file__).resolve().parents[1]  # not imported from conftest: other tools have one too
+SRC = ROOT / "src"
+EXAMPLES = ROOT / "examples"
 
 TRAIN = EXAMPLES / "traces" / "support" / "train"
 HOLDOUT = EXAMPLES / "traces" / "support" / "holdout"
