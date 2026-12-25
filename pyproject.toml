@@ -1,0 +1,102 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools"
+version = "0.1.0"
+description = "Unified CLI, zero-dependency MCP server, cross-tool pipelines, and local dashboard for IronTools — 15 stdlib-only instruments for autonomous agents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "IronTools Contributors" },
+]
+keywords = [
+    "ai",
+    "agents",
+    "autonomous-agents",
+    "llm",
+    "mcp",
+    "irontrace",
+    "observability",
+    "verification",
+    "testing",
+    "stdlib",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/RealDealCPA-VR/IronTools"
+Repository = "https://github.com/RealDealCPA-VR/IronTools"
+Issues = "https://github.com/RealDealCPA-VR/IronTools/issues"
+Documentation = "https://github.com/RealDealCPA-VR/IronTools/blob/main/docs/IRONTRACE.md"
+
+[project.optional-dependencies]
+observe = [
+    "irontools-flight-recorder>=0.1.0",
+    "irontools-state-inspector>=0.1.0",
+    "irontools-code-indexer>=0.1.0",
+    "irontools-gui-mapper>=0.1.0",
+]
+prepare = [
+    "irontools-context-optimizer>=0.1.0",
+    "irontools-knowledge-compiler>=0.1.0",
+    "irontools-environment-cloner>=0.1.0",
+]
+test = [
+    "irontools-objective-verifier>=0.1.0",
+    "irontools-scenario-generator>=0.1.0",
+    "irontools-experiment-engine>=0.1.0",
+    "irontools-model-profiler>=0.1.0",
+]
+learn = [
+    "irontools-skill-compiler>=0.1.0",
+    "irontools-workflow-distiller>=0.1.0",
+    "irontools-exception-engine>=0.1.0",
+    "irontools-decision-distiller>=0.1.0",
+]
+all = [
+    "irontools-flight-recorder>=0.1.0",
+    "irontools-state-inspector>=0.1.0",
+    "irontools-code-indexer>=0.1.0",
+    "irontools-gui-mapper>=0.1.0",
+    "irontools-context-optimizer>=0.1.0",
+    "irontools-knowledge-compiler>=0.1.0",
+    "irontools-environment-cloner>=0.1.0",
+    "irontools-objective-verifier>=0.1.0",
+    "irontools-scenario-generator>=0.1.0",
+    "irontools-experiment-engine>=0.1.0",
+    "irontools-model-profiler>=0.1.0",
+    "irontools-skill-compiler>=0.1.0",
+    "irontools-workflow-distiller>=0.1.0",
+    "irontools-exception-engine>=0.1.0",
+    "irontools-decision-distiller>=0.1.0",
+]
+dev = [
+    "pytest>=7",
+]
+
+[project.scripts]
+irontools = "irontools.cli:main"
+irontools-mcp = "irontools.mcp_server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

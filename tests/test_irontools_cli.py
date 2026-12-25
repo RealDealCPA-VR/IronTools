@@ -1,0 +1,328 @@
+"""Tests for the unified IronTools CLI, registry, config (including Python 3.10 TOML fallback), and demo."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from irontools import __version__
+from irontools.cli import generate_completions, main as cli_main
+from irontools.config import (
+    CONFIG_FILENAME,
+    WORKSPACE_DIRNAME,
+    ConfigError,
+    discover_config,
+    init_workspace,
+    load_config,
+    loads_toml,
+    parse_toml_fallback,
+    render_starter_config,
+)
+from irontools.registry import (
+    STAGES,
+    TOOLS,
+    ToolUnavailableError,
+    check_tool_health,
+    ensure_tool_paths,
+    find_repo_root,
+    get_tool,
+    import_tool,
+    list_tools,
+    normalize_tool_name,
+)
+
+
+# ---------------------------------------------------------------------------
+# Registry tests
+# ---------------------------------------------------------------------------
+
+def test_registry_has_all_15_tools_and_stages() -> None:
+    assert len(TOOLS) == 15
+    assert STAGES == ("observe", "prepare", "test", "learn")
+    counts = {s: len(list_tools(s)) for s in STAGES}
+    assert counts == {"observe": 4, "prepare": 3, "test": 4, "learn": 4}
+    assert len({t.name for t in TOOLS}) == 15
+    assert len({t.package for t in TOOLS}) == 15
+    assert len({t.cli_name for t in TOOLS}) == 15
+
+
+def test_registry_lookup_and_normalization() -> None:
+    assert normalize_tool_name("flight_recorder") == "flight-recorder"
+    assert normalize_tool_name("irontools-code-indexer") == "code-indexer"
+    assert get_tool("flight-recorder") is not None
+    assert get_tool("flight_recorder") is get_tool("flight-recorder")
+    assert get_tool("irontools-flight-recorder") is get_tool("flight-recorder")
+    assert get_tool("does-not-exist") is None
+
+    with pytest.raises(ValueError, match="unknown stage"):
+        list_tools("invalid-stage")
+
+
+def test_registry_discovery_and_health(irontools_repo_root: Path) -> None:
+    root = find_repo_root()
+    assert root is not None
+    assert root.resolve() == irontools_repo_root.resolve()
+    ensure_tool_paths(root)
+
+    for spec in TOOLS:
+        health = check_tool_health(spec)
+        assert health["status"] == "ok", f"tool {spec.name} unhealthy: {health}"
+        assert health["has_cli"] is True
+        assert health["version"] == "0.1.0"
+
+    fr = import_tool("flight-recorder")
+    assert hasattr(fr, "Recorder")
+
+    with pytest.raises(ToolUnavailableError):
+        import_tool("definitely_nonexistent_irontools_pkg_xyz")
+
+
+# ---------------------------------------------------------------------------
+# Config & Python 3.10 TOML fallback tests
+# ---------------------------------------------------------------------------
+
+def test_toml_fallback_parses_all_supported_types() -> None:
+    sample = """\ufeff
+# Full feature test for Python 3.10 fallback TOML parser
+title = "IronTools\\nSuite"
+literal = 'C:\\Users\\demo\\path'
+escaped = "quote=\\"ok\\" tab=\\t unicode=\\u0041"
+multi_basic = \"\"\"
+line one
+line two\"\"\"
+multi_lit = '''
+raw \\n line'''
+
+[numbers]
+pos = 42
+neg = -1_024
+hex_val = 0x1F
+oct_val = 0o755
+bin_val = 0b1010
+flt = 3.141_59
+sci = 1.5e-3
+flag_t = true
+flag_f = false
+
+[collections]
+tags = ["observe", "prepare", "test", "learn"] # inline comment
+multiline = [
+  1,
+  2, # trailing comment
+  3,
+]
+nested = [[1, 2], ["a", "b"]]
+inline = { host = "127.0.0.1", port = 8765, nested.ok = true }
+
+[nested.section]
+dotted.key = "deep"
+"""
+    parsed_fb = parse_toml_fallback(sample)
+    parsed_std = loads_toml(sample, force_fallback=False)
+    assert parsed_fb == parsed_std
+    assert parsed_fb["title"] == "IronTools\nSuite"
+    assert parsed_fb["literal"] == "C:\\Users\\demo\\path"
+    assert parsed_fb["escaped"] == 'quote="ok" tab=\t unicode=A'
+    assert parsed_fb["multi_basic"] == "line one\nline two"
+    assert parsed_fb["multi_lit"] == "raw \\n line"
+    assert parsed_fb["numbers"]["hex_val"] == 31
+    assert parsed_fb["numbers"]["oct_val"] == 0o755
+    assert parsed_fb["numbers"]["bin_val"] == 10
+    assert parsed_fb["numbers"]["neg"] == -1024
+    assert parsed_fb["numbers"]["sci"] == pytest.approx(0.0015)
+    assert parsed_fb["collections"]["inline"] == {"host": "127.0.0.1", "port": 8765, "nested": {"ok": True}}
+    assert parsed_fb["nested"]["section"]["dotted"]["key"] == "deep"
+
+
+def test_toml_fallback_starter_config_parity() -> None:
+    starter = render_starter_config("forge-demo")
+    fb = loads_toml(starter, force_fallback=True)
+    native = loads_toml(starter, force_fallback=False)
+    assert fb == native
+    assert fb["workspace"]["name"] == "forge-demo"
+    assert fb["ui"]["port"] == 8765
+    assert fb["verify"]["fail_on_warnings"] is False
+
+
+@pytest.mark.parametrize(
+    "bad_toml",
+    [
+        'key = "unterminated\n',
+        "key = 'unterminated\n",
+        "arr = [1, 2\n",
+        "[a]\nx = 1\nx = 2\n",
+        "[a]\nx = 1\n[a]\ny = 2\n",
+        "bad = not_a_value\n",
+        "no_equals_sign\n",
+    ],
+)
+def test_toml_fallback_rejects_malformed_input(bad_toml: str) -> None:
+    with pytest.raises(ConfigError):
+        parse_toml_fallback(bad_toml)
+
+
+def test_config_discover_merge_and_init_workspace(tmp_path: Path) -> None:
+    res1 = init_workspace(tmp_path)
+    assert res1["config_status"] == "created"
+    assert (tmp_path / WORKSPACE_DIRNAME / "traces").is_dir()
+    assert (tmp_path / CONFIG_FILENAME).is_file()
+
+    # Modify config and verify idempotent init does not overwrite
+    cfg_file = tmp_path / CONFIG_FILENAME
+    cfg_file.write_text('[ui]\nport = 9999\n', encoding="utf-8", newline="\n")
+    res2 = init_workspace(tmp_path, force=False)
+    assert res2["config_status"] == "exists"
+
+    # Discover upwards from nested child dir
+    nested = tmp_path / "a" / "b" / "c"
+    nested.mkdir(parents=True)
+    found = discover_config(nested)
+    assert found == cfg_file.resolve()
+
+    merged, loaded_path = load_config(start_dir=nested)
+    assert loaded_path == cfg_file.resolve()
+    assert merged["ui"]["port"] == 9999
+    assert merged["ui"]["host"] == "127.0.0.1"  # preserved from defaults
+    assert merged["context"]["default_budget"] == 4000
+
+    # Force overwrites back to starter
+    res3 = init_workspace(tmp_path, force=True)
+    assert res3["config_status"] == "overwritten"
+    reloaded, _ = load_config(cfg_file)
+    assert reloaded["ui"]["port"] == 8765
+
+    with pytest.raises(ConfigError):
+        load_config(tmp_path / "missing.toml")
+
+
+# ---------------------------------------------------------------------------
+# Unified CLI tests
+# ---------------------------------------------------------------------------
+
+def test_cli_version_and_list(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli_main(["--version"]) == 0
+    out = capsys.readouterr().out
+    assert __version__ in out
+
+    assert cli_main(["list", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["count"] == 15
+    assert len(data["tools"]) == 15
+
+    assert cli_main(["list", "--stage", "test", "--json"]) == 0
+    data_test = json.loads(capsys.readouterr().out)
+    assert data_test["count"] == 4
+    assert all(t["stage"] == "test" for t in data_test["tools"])
+
+    assert cli_main(["list"]) == 0
+    txt = capsys.readouterr().out
+    txt.encode("cp1252")  # Must be Windows CP1252-safe
+    assert "flight-recorder" in txt
+    assert "decision-distiller" in txt
+
+
+def test_cli_doctor(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli_main(["doctor", "--json", "--strict"]) == 0
+    rep = json.loads(capsys.readouterr().out)
+    assert rep["ok"] is True
+    assert rep["python"]["ok"] is True
+    assert rep["tools_summary"]["ok"] == 15
+    assert rep["tools_summary"]["error"] == 0
+    assert rep["irontrace_self_check"]["status"] == "ok"
+    assert set(rep["optional_extras"]) == {"psutil", "tiktoken", "tree_sitter"}
+
+    assert cli_main(["doctor"]) == 0
+    txt = capsys.readouterr().out
+    txt.encode("cp1252")
+    assert "15/15 ready" in txt
+
+
+def test_cli_init(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli_main(["init", "--dir", str(tmp_path), "--json"]) == 0
+    res = json.loads(capsys.readouterr().out)
+    assert res["config_status"] == "created"
+    assert (tmp_path / ".irontools").is_dir()
+    assert (tmp_path / "irontools.toml").is_file()
+
+    assert cli_main(["init", "--dir", str(tmp_path), "--force"]) == 0
+    txt = capsys.readouterr().out
+    txt.encode("cp1252")
+    assert "overwritten" in txt
+
+
+def test_cli_demo_and_keep_dir(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    keep = tmp_path / "demo_artifacts"
+    assert cli_main(["demo", "--json", "--keep-dir", str(keep)]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["kept_dir"] == str(keep.resolve())
+    assert data["steps"]["1_flight_recorder"]["all_valid_irontrace"] is True
+    assert data["steps"]["1_flight_recorder"]["runs_recorded"] == 4
+    assert data["steps"]["2_objective_verifier"]["discrepancy_caught"] is True
+    assert data["steps"]["3_skill_compiler"]["compiled"] is True
+    assert data["steps"]["3_skill_compiler"]["quality"]["grade"] == "A"
+    assert data["steps"]["4_workflow_distiller"]["replaceable_sites"] == 2
+    assert data["steps"]["4_workflow_distiller"]["calls_saved"] > 0
+    assert data["steps"]["4_workflow_distiller"]["cost_saved_usd"] > 0
+    assert data["steps"]["4_workflow_distiller"]["latency_saved_ms"] > 0
+    assert (keep / "compiled_skill").is_dir()
+    assert (keep / "distilled" / "distilled_workflow.py").is_file()
+
+    # Text demo output should also succeed and be CP1252-safe
+    assert cli_main(["demo"]) == 0
+    txt = capsys.readouterr().out
+    txt.encode("cp1252")
+    assert "Flight Recorder" in txt
+    assert "Workflow Distiller" in txt
+
+
+@pytest.mark.parametrize("shell", ["bash", "zsh", "powershell"])
+def test_cli_completions(shell: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli_main(["completions", shell]) == 0
+    script = capsys.readouterr().out
+    assert script == generate_completions(shell)
+    for cmd in ("list", "doctor", "init", "demo", "verify-run", "optimize-traces", "context-pack", "ui", "mcp"):
+        assert cmd in script
+    for spec in TOOLS:
+        assert spec.name in script
+
+
+def test_cli_tool_dispatch_hyphen_and_underscore(
+    irontools_repo_root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    trace = irontools_repo_root / "tools" / "flight-recorder" / "examples" / "runs" / "demo-invoice-failure.jsonl"
+
+    # Hyphenated name
+    assert cli_main(["flight-recorder", "validate", str(trace), "--json"]) == 0
+    out1 = json.loads(capsys.readouterr().out)
+    assert out1[0]["ok"] is True
+
+    # Underscored name
+    assert cli_main(["flight_recorder", "validate", str(trace), "--json"]) == 0
+    out2 = json.loads(capsys.readouterr().out)
+    assert out2[0]["ok"] is True
+
+    # Sub-tool --help must reach the tool, not root irontools argparse
+    assert cli_main(["objective-verifier", "--help"]) == 0
+    help_text = capsys.readouterr().out
+    assert "check-trace" in help_text
+
+
+def test_cli_subprocess_entrypoint(irontools_repo_root: Path) -> None:
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(irontools_repo_root / "src")
+    proc = subprocess.run(
+        [sys.executable, "-m", "irontools", "list", "--stage", "observe", "--json"],
+        cwd=str(irontools_repo_root),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout)
+    assert data["count"] == 4
