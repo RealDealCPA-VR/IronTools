@@ -80,7 +80,7 @@ def cmd_suites(args: argparse.Namespace) -> int:
 
 
 def _api_key(args: argparse.Namespace) -> str | None:
-    return getattr(args, "api_key", None) or os.environ.get("IRONTOOLS_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    return getattr(args, "api_key", None) or os.environ.get("IRONTOOLS_API_KEY")
 
 
 def _summary_rows(results: list[ItemResult]) -> tuple[list[str], list[str], dict[tuple[str, str], Any]]:
@@ -101,7 +101,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                     timeout=args.timeout, warmup=args.warmup, seed=args.seed, allow_exec=not args.no_exec,
                     exec_timeout=args.exec_timeout, max_tokens=args.max_tokens, out=args.out, run_id=args.run_id,
                     resume=args.resume, max_calls=args.max_calls, mock_profiles=profiles,
-                    ollama_url=args.ollama_url, openai_url=args.openai_url, api_key=_api_key(args))
+                    ollama_url=args.ollama_url, openai_url=args.openai_url,
+                    anthropic_url=args.anthropic_url, gemini_url=args.gemini_url, api_key=_api_key(args))
     try:
         runner = Runner(cfg, progress=None if (args.quiet or args.json) else _progress)
     except ValueError as exc:
@@ -250,10 +251,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
 
     m = sub.add_parser("models", help="list models available from a provider")
-    m.add_argument("--provider", default="mock", choices=["ollama", "openai", "mock"])
-    m.add_argument("--base-url", help="server URL (default: localhost:11434 for ollama, localhost:8080 for openai)")
+    m.add_argument("--provider", default="mock", choices=["ollama", "openai", "anthropic", "gemini", "mock"])
+    m.add_argument("--base-url", help="server URL (or $OLLAMA_HOST / $OPENAI_BASE_URL / $ANTHROPIC_BASE_URL / $GEMINI_BASE_URL)")
     m.add_argument("--timeout", type=float, default=10.0)
-    m.add_argument("--api-key", help="bearer token for OpenAI-compatible servers (or $IRONTOOLS_API_KEY)")
+    m.add_argument("--api-key", help="API key override (otherwise uses provider env var or $IRONTOOLS_API_KEY)")
     m.add_argument("--mock-profiles", help="JSON file with extra mock model profiles")
     m.add_argument("--json", action="store_true")
     m.set_defaults(func=cmd_models)
@@ -268,7 +269,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_suites)
 
     r = sub.add_parser("run", help="run benchmarks against one or more models")
-    r.add_argument("--model", "-m", action="append", help="model spec provider:model[@url]; repeatable")
+    r.add_argument("--model", "-m", action="append", help="model spec provider:model or provider://model[@url]; repeatable")
     r.add_argument("--suite", "-s", action="append", help="built-in suite name(s); default all")
     r.add_argument("--custom", action="append", help="custom suite JSONL file(s)")
     r.add_argument("--limit", type=int, help="max items per suite")
@@ -288,6 +289,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--mock-profiles", help="JSON file with mock model profiles")
     r.add_argument("--ollama-url")
     r.add_argument("--openai-url")
+    r.add_argument("--anthropic-url")
+    r.add_argument("--gemini-url")
     r.add_argument("--api-key")
     r.add_argument("--dry-run", action="store_true", help="show what would run without calling models")
     r.add_argument("--quiet", "-q", action="store_true")

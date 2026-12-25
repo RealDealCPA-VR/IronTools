@@ -77,29 +77,28 @@ def _type_ok(value: Any, types: tuple[type, ...]) -> bool:
 
 def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | None = None,
                     *, strict_types: bool = False) -> ValidationReport:
-    """Validate parsed JSON objects given as ``(line_number, obj)`` pairs.
+    """Validate parsed JSON objects given as ``(line_number, obj)`` pairs in one streaming pass.
 
     ``strict_types`` turns unknown event types into errors (default: warnings, since the
     spec says consumers must ignore them).
     """
     rep = report or ValidationReport()
-    items = list(objs)
-    rep.n_events = len(items)
-    if not items:
-        rep.error(None, "empty", "trace contains no events")
-        return rep
 
     run_id: str | None = None
     prev_seq: int | None = None
     prev_ts: float | None = None
     open_calls: dict[str, int] = {}
     seen_calls: set[str] = set()
-    # LLM spans are written after the events nested inside them, so collect span ids up front
-    spans: set[str] = {o["span_id"] for _, o in items if isinstance(o, dict) and isinstance(o.get("span_id"), str)}
+    # LLM spans are written after the events nested inside them, so verify parent_id refs at EOF
+    seen_spans: set[str] = set()
+    parent_refs: list[tuple[int, str]] = []
     span_starts: dict[str, int] = {}
+    run_end_positions: list[tuple[int, int]] = []
     n_start = n_end = 0
+    n_events = 0
 
-    for idx, (line, obj) in enumerate(items):
+    for idx, (line, obj) in enumerate(objs):
+        n_events += 1
         if not isinstance(obj, dict):
             rep.error(line, "not_object", "event is not a JSON object")
             continue
@@ -120,6 +119,10 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
         for name in ("span_id", "parent_id"):
             if name in obj and obj[name] is not None and not isinstance(obj[name], str):
                 rep.error(line, "bad_type", f"'{name}' must be a string")
+
+        sid = obj.get("span_id")
+        if isinstance(sid, str):
+            seen_spans.add(sid)
 
         rid = obj.get("run_id")
         if isinstance(rid, str):
@@ -165,8 +168,7 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
             rep.error(line, "run_start_position", f"first event is {etype!r}, expected run_start")
         if etype == "run_end":
             n_end += 1
-            if idx != len(items) - 1:
-                rep.error(line, "run_end_position", "run_end must be the last event")
+            run_end_positions.append((idx, line))
 
         # payload --------------------------------------------------------------
         if etype not in KNOWN_TYPES:
@@ -211,14 +213,25 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
                     rep.warn(line, "missing_error", "failed tool_result has no 'error' message")
 
         # spans ------------------------------------------------------------------
-        sid = obj.get("span_id")
         if isinstance(sid, str):
             if etype == "span_start":
                 span_starts[sid] = line
             if etype == "span_end":
                 span_starts.pop(sid, None)
         pid = obj.get("parent_id")
-        if isinstance(pid, str) and pid not in spans:
+        if isinstance(pid, str):
+            parent_refs.append((line, pid))
+
+    rep.n_events = n_events
+    if n_events == 0:
+        rep.error(None, "empty", "trace contains no events")
+        return rep
+
+    for end_idx, end_line in run_end_positions:
+        if end_idx != n_events - 1:
+            rep.error(end_line, "run_end_position", "run_end must be the last event")
+    for line, pid in parent_refs:
+        if pid not in seen_spans:
             rep.warn(line, "unknown_parent", f"parent_id {pid!r} does not refer to any span in the run")
 
     if n_start == 0:
@@ -236,25 +249,33 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
     return rep
 
 
-def validate_text(text: str, path: str | None = None, *, strict_types: bool = False) -> ValidationReport:
-    rep = ValidationReport(path=path)
-    objs: list[tuple[int, Any]] = []
-    for i, line in enumerate(text.lstrip("\ufeff").splitlines(), start=1):
+def _iter_json_lines(lines: Iterable[str], rep: ValidationReport) -> Iterable[tuple[int, Any]]:
+    first = True
+    for i, line in enumerate(lines, start=1):
+        if first:
+            first = False
+            if line.startswith("\ufeff"):
+                line = line[1:]
         if not line.strip():
             continue
         try:
-            objs.append((i, json.loads(line)))
+            yield (i, json.loads(line))
         except json.JSONDecodeError as exc:
             rep.error(i, "invalid_json", exc.msg)
-    return validate_events(objs, rep, strict_types=strict_types)
+
+
+def validate_text(text: str, path: str | None = None, *, strict_types: bool = False) -> ValidationReport:
+    rep = ValidationReport(path=path)
+    return validate_events(_iter_json_lines(text.lstrip("\ufeff").splitlines(), rep), rep, strict_types=strict_types)
 
 
 def validate_file(path: str | Path, *, strict_types: bool = False) -> ValidationReport:
+    """Validate an IronTrace JSONL file in a single streaming pass (UTF-8 BOM safe)."""
     p = Path(path)
+    rep = ValidationReport(path=str(p))
     try:
-        text = p.read_text(encoding="utf-8-sig")
+        with p.open("r", encoding="utf-8-sig") as fh:
+            return validate_events(_iter_json_lines(fh, rep), rep, strict_types=strict_types)
     except (OSError, UnicodeDecodeError) as exc:
-        rep = ValidationReport(path=str(p))
         rep.error(None, "unreadable", str(exc))
         return rep
-    return validate_text(text, str(p), strict_types=strict_types)

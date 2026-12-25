@@ -1,0 +1,37 @@
+{
+  "modelVersion": "gemini-2.0-flash",
+  "contents": [
+    {
+      "role": "user",
+      "parts": [{"text": "Convert 100 USD to EUR."}]
+    },
+    {
+      "role": "model",
+      "parts": [
+        {"functionCall": {"name": "fx_rate", "args": {"from": "USD", "to": "EUR"}}}
+      ],
+      "usageMetadata": {"promptTokenCount": 16, "candidatesTokenCount": 10},
+      "latency_ms": 190.0
+    },
+    {
+      "role": "user",
+      "parts": [
+        {"functionResponse": {"name": "fx_rate", "response": {"rate": 0.92}}}
+      ]
+    }
+  ],
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [{"text": "100 USD is 92.00 EUR at a rate of 0.92."}]
+      },
+      "finishReason": "STOP"
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 34,
+    "candidatesTokenCount": 14,
+    "totalTokenCount": 48
+  }
+}

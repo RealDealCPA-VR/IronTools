@@ -721,8 +721,10 @@ def route(prompt, *, model: str | None = None, site: str | None = None) -> Route
 class DistilledLLM:
     """Wrap an LLM callable; answer from distilled functions first, fall back otherwise."""
 
-    def __init__(self, llm=None) -> None:
-        self.llm = llm
+    def __init__(self, llm=None, *, fallback=None) -> None:
+        if llm is not None and fallback is not None:
+            raise ValueError("pass either llm or fallback, not both")
+        self.llm = llm if llm is not None else fallback
         self.stats = {"distilled": 0, "fallback": 0, "by_site": {}}
 
     def __call__(self, prompt, *, model: str | None = None, site: str | None = None, **kwargs):

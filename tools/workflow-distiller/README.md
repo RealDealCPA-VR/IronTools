@@ -4,7 +4,7 @@
 
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen)
-![tests](https://img.shields.io/badge/tests-104%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-107%20passing-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Agents send a surprising share of their LLM traffic to work a regex, a sum or a lookup table

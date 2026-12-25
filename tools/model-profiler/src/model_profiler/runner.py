@@ -45,6 +45,8 @@ class RunConfig:
     mock_profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
     ollama_url: str | None = None
     openai_url: str | None = None
+    anthropic_url: str | None = None
+    gemini_url: str | None = None
     api_key: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,6 +110,10 @@ class Runner:
             kwargs["ollama_url"] = config.ollama_url
         if config.openai_url:
             kwargs["openai_url"] = config.openai_url
+        if config.anthropic_url:
+            kwargs["anthropic_url"] = config.anthropic_url
+        if config.gemini_url:
+            kwargs["gemini_url"] = config.gemini_url
         self.providers: dict[str, Provider] = dict(providers or {})
         for spec in config.models:
             if spec not in self.providers:

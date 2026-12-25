@@ -16,12 +16,15 @@ __version__ = "0.1.0"
 from .metrics import CategoryMetrics, CostModel, CostRate, aggregate, compare_models
 from .providers import (
     CATEGORIES,
+    AnthropicProvider,
     FunctionProvider,
+    GeminiProvider,
     GenerationResult,
     MockProfile,
     MockProvider,
     OllamaProvider,
     OpenAICompatProvider,
+    OpenAIProvider,
     Provider,
     ProviderError,
     list_models,
@@ -36,10 +39,11 @@ from .store import ItemResult, ResultStore, load_results
 from .suites import Item, Suite, builtin_suite, builtin_suites, load_jsonl, save_jsonl, wrong_answer
 
 __all__ = [
-    "__version__", "CATEGORIES", "CategoryMetrics", "CostModel", "CostRate", "FunctionProvider", "GenerationResult",
-    "Item", "ItemResult", "MockProfile", "MockProvider", "OllamaProvider", "OpenAICompatProvider", "Provider",
-    "ProviderError", "ResultStore", "RoutingTable", "RunConfig", "RunSummary", "Runner", "ScoreContext",
-    "ScoreResult", "Suite", "Weights", "aggregate", "bootstrap_ci", "build_routing_table", "builtin_suite",
+    "__version__", "AnthropicProvider", "CATEGORIES", "CategoryMetrics", "CostModel", "CostRate",
+    "FunctionProvider", "GeminiProvider", "GenerationResult", "Item", "ItemResult", "MockProfile",
+    "MockProvider", "OllamaProvider", "OpenAICompatProvider", "OpenAIProvider", "Provider", "ProviderError",
+    "ResultStore", "RoutingTable", "RunConfig", "RunSummary", "Runner", "ScoreContext", "ScoreResult",
+    "Suite", "Weights", "aggregate", "bootstrap_ci", "build_routing_table", "builtin_suite",
     "builtin_suites", "compare_models", "compare_paired", "list_models", "load_jsonl", "load_results",
     "make_provider", "paired_bootstrap", "pareto_front", "parse_model_spec", "register_scorer", "route_from_file",
     "run_benchmark", "save_jsonl", "score", "sign_test", "wrong_answer",

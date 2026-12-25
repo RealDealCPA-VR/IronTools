@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import socket
 import threading
 import time
@@ -23,6 +24,10 @@ from typing import Any, Callable, Protocol, runtime_checkable
 
 DEFAULT_OLLAMA_URL = "http://localhost:11434"
 DEFAULT_OPENAI_URL = "http://localhost:8080"
+DEFAULT_OPENAI_CLOUD_URL = "https://api.openai.com/v1"
+DEFAULT_ANTHROPIC_URL = "https://api.anthropic.com"
+DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com"
+DEFAULT_ANTHROPIC_VERSION = "2023-06-01"
 
 CATEGORIES: tuple[str, ...] = (
     "math",
@@ -93,6 +98,43 @@ def approx_tokens(text: str) -> int:
 
 
 _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "[::1]"}
+_SENSITIVE_QUERY_KEYS = {"key", "api_key", "apikey", "token", "access_token", "secret"}
+_SENSITIVE_HEADER_KEYS = {"authorization", "x-api-key", "x-goog-api-key", "api-key"}
+
+
+def _sanitize_url(url: str) -> str:
+    """Strip embedded credentials and sensitive query parameters before logging/errors."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return "<invalid-url>"
+    netloc = parsed.netloc
+    if "@" in netloc:
+        netloc = netloc.rsplit("@", 1)[1]
+    query = parsed.query
+    if query:
+        pairs = urllib.parse.parse_qsl(query, keep_blank_values=True)
+        redacted = [
+            (k, "[REDACTED]" if k.lower() in _SENSITIVE_QUERY_KEYS else v)
+            for k, v in pairs
+        ]
+        query = urllib.parse.urlencode(redacted)
+    return urllib.parse.urlunsplit((parsed.scheme, netloc, parsed.path, query, ""))
+
+
+def _scrub_secrets(text: str, secrets: list[str]) -> str:
+    out = text
+    for sec in secrets:
+        if sec and len(sec) >= 4 and sec in out:
+            out = out.replace(sec, "[REDACTED]")
+    return out
+
+
+def _normalize_ollama_url(url: str | None) -> str:
+    raw = (url or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_URL).strip()
+    if "://" not in raw:
+        raw = "http://" + raw
+    return raw.rstrip("/")
 
 
 def http_json(
@@ -104,13 +146,24 @@ def http_json(
     method: str | None = None,
 ) -> Any:
     """GET (payload None) or POST JSON to *url* and decode the JSON response."""
+    if not (isinstance(timeout, (int, float)) and not isinstance(timeout, bool) and timeout > 0):
+        raise ValueError("timeout must be a positive number")
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in ("http", "https"):
         raise ProviderError(f"unsupported URL scheme {parsed.scheme!r}", retryable=False)
+    if not parsed.hostname:
+        raise ProviderError(f"URL has no host: {_sanitize_url(url)!r}", retryable=False)
+    safe_url = _sanitize_url(url)
+    secret_vals: list[str] = []
     data = None
     hdrs = {"Accept": "application/json", "User-Agent": "irontools-model-profiler/0.1"}
     if headers:
         hdrs.update(headers)
+        for k, v in headers.items():
+            if k.lower() in _SENSITIVE_HEADER_KEYS and v:
+                secret_vals.append(v)
+                if v.lower().startswith("bearer "):
+                    secret_vals.append(v[7:].strip())
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
         hdrs["Content-Type"] = "application/json"
@@ -128,16 +181,17 @@ def http_json(
             pass
         finally:
             exc.close()
+        detail = _scrub_secrets(detail, secret_vals)
         retryable = exc.code >= 500 or exc.code == 429
-        raise ProviderError(f"HTTP {exc.code} from {url}: {detail}", retryable=retryable, status=exc.code) from exc
+        raise ProviderError(f"HTTP {exc.code} from {safe_url}: {detail}", retryable=retryable, status=exc.code) from exc
     except (socket.timeout, TimeoutError) as exc:
-        raise ProviderError(f"timeout after {timeout}s calling {url}") from exc
+        raise ProviderError(f"timeout after {timeout}s calling {safe_url}") from exc
     except urllib.error.URLError as exc:
         if isinstance(exc.reason, (socket.timeout, TimeoutError)):
-            raise ProviderError(f"timeout after {timeout}s calling {url}") from exc
-        raise ProviderError(f"cannot reach {url}: {exc.reason}") from exc
+            raise ProviderError(f"timeout after {timeout}s calling {safe_url}") from exc
+        raise ProviderError(f"cannot reach {safe_url}: {_scrub_secrets(str(exc.reason), secret_vals)}") from exc
     except (ConnectionError, OSError) as exc:
-        raise ProviderError(f"connection error calling {url}: {exc}") from exc
+        raise ProviderError(f"connection error calling {safe_url}: {_scrub_secrets(str(exc), secret_vals)}") from exc
     try:
         return json.loads(body) if body.strip() else {}
     except json.JSONDecodeError as exc:
@@ -145,7 +199,9 @@ def http_json(
         merged = _merge_json_lines(body)
         if merged is not None:
             return merged
-        raise ProviderError(f"invalid JSON from {url}: {body[:200]!r}", retryable=False) from exc
+        raise ProviderError(
+            f"invalid JSON from {safe_url}: {_scrub_secrets(body[:200], secret_vals)!r}", retryable=False
+        ) from exc
 
 
 def _merge_json_lines(body: str) -> dict[str, Any] | None:
@@ -176,10 +232,10 @@ def _merge_json_lines(body: str) -> dict[str, Any] | None:
 class OllamaProvider:
     """Client for an Ollama server (``/api/tags``, ``/api/chat``, ``/api/generate``)."""
 
-    def __init__(self, model: str, base_url: str = DEFAULT_OLLAMA_URL, *, use_chat: bool = True,
+    def __init__(self, model: str, base_url: str | None = None, *, use_chat: bool = True,
                  options: dict[str, Any] | None = None, keep_alive: str | None = None) -> None:
         self.model = model
-        self.base_url = base_url.rstrip("/")
+        self.base_url = _normalize_ollama_url(base_url)
         self.use_chat = use_chat
         self.options = dict(options or {})
         self.keep_alive = keep_alive
@@ -288,6 +344,229 @@ class OpenAICompatProvider:
         gen_ms = float(timings["predicted_ms"]) if timings.get("predicted_ms") else None
         return GenerationResult(text=str(text), latency_ms=latency, tokens_in=tokens_in, tokens_out=tokens_out,
                                 model=self.model, raw=data, gen_ms=gen_ms)
+
+
+# --------------------------------------------------------------------------- OpenAI (cloud / URI)
+
+
+class OpenAIProvider(OpenAICompatProvider):
+    """Stdlib HTTP client for OpenAI Chat Completions (``openai://<model>``).
+
+    Reads ``OPENAI_API_KEY`` and ``OPENAI_BASE_URL`` (default ``https://api.openai.com/v1``)
+    when not passed explicitly. Fails fast (retryable=False) when the API key is missing.
+    """
+
+    def __init__(
+        self,
+        model: str,
+        base_url: str | None = None,
+        *,
+        api_key: str | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        resolved_url = base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_CLOUD_URL
+        resolved_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY")
+        super().__init__(model, resolved_url, api_key=resolved_key, extra=extra)
+        self.name = f"openai://{model}"
+
+    def _headers(self) -> dict[str, str]:
+        if not self.api_key:
+            raise ProviderError(
+                "missing API key for openai: set OPENAI_API_KEY or pass api_key",
+                retryable=False,
+            )
+        return {"Authorization": f"Bearer {self.api_key}"}
+
+
+# --------------------------------------------------------------------------- Anthropic
+
+
+class AnthropicProvider:
+    """Stdlib HTTP client for Anthropic Messages API (``anthropic://<model>``).
+
+    Reads ``ANTHROPIC_API_KEY`` and ``ANTHROPIC_BASE_URL`` (default ``https://api.anthropic.com``).
+    """
+
+    def __init__(
+        self,
+        model: str,
+        base_url: str | None = None,
+        *,
+        api_key: str | None = None,
+        anthropic_version: str = DEFAULT_ANTHROPIC_VERSION,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        self.model = model
+        base = (base_url or os.environ.get("ANTHROPIC_BASE_URL") or DEFAULT_ANTHROPIC_URL).strip().rstrip("/")
+        self.base_url = base[:-3] if base.endswith("/v1") else base
+        self.api_key = api_key if api_key is not None else os.environ.get("ANTHROPIC_API_KEY")
+        self.anthropic_version = anthropic_version
+        self.extra = dict(extra or {})
+        self.name = f"anthropic://{model}"
+
+    def _headers(self) -> dict[str, str]:
+        if not self.api_key:
+            raise ProviderError(
+                "missing API key for anthropic: set ANTHROPIC_API_KEY or pass api_key",
+                retryable=False,
+            )
+        return {
+            "x-api-key": self.api_key,
+            "anthropic-version": self.anthropic_version,
+        }
+
+    def list_models(self, timeout: float = 10.0) -> list[str]:
+        data = http_json(f"{self.base_url}/v1/models", timeout=timeout, headers=self._headers())
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected /v1/models response type: {type(data).__name__}", retryable=False)
+        return [str(m.get("id", "")) for m in data.get("data", []) if isinstance(m, dict) and m.get("id")]
+
+    def generate(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        timeout: float = 60.0,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+        context: dict[str, Any] | None = None,
+    ) -> GenerationResult:
+        headers = self._headers()
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": int(max_tokens) if max_tokens else 1024,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": temperature,
+            **self.extra,
+        }
+        if system:
+            payload["system"] = system
+        start = time.perf_counter()
+        data = http_json(f"{self.base_url}/v1/messages", payload, timeout=timeout, headers=headers)
+        latency = (time.perf_counter() - start) * 1000.0
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected /v1/messages response type: {type(data).__name__}", retryable=False)
+        if data.get("type") == "error" or ("error" in data and "content" not in data):
+            err = data.get("error")
+            msg = err.get("message", err) if isinstance(err, dict) else err
+            raise ProviderError(f"anthropic error: {msg}", retryable=False)
+        blocks = data.get("content")
+        if not isinstance(blocks, list):
+            raise ProviderError("anthropic response missing 'content' blocks", retryable=False)
+        parts = [
+            str(b.get("text", ""))
+            for b in blocks
+            if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)
+        ]
+        text = "\n".join(p for p in parts if p) if len(parts) > 1 else (parts[0] if parts else "")
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        tokens_in = int(usage.get("input_tokens") or approx_tokens(prompt + (system or "")))
+        tokens_out = int(usage.get("output_tokens") or approx_tokens(text))
+        return GenerationResult(
+            text=text,
+            latency_ms=latency,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            model=str(data.get("model") or self.model),
+            raw=data,
+        )
+
+
+# --------------------------------------------------------------------------- Gemini
+
+
+class GeminiProvider:
+    """Stdlib HTTP client for Google Gemini ``generateContent`` API (``gemini://<model>``).
+
+    Reads ``GEMINI_API_KEY`` and ``GEMINI_BASE_URL``
+    (default ``https://generativelanguage.googleapis.com``). Sends the API key via the
+    ``x-goog-api-key`` header (never in the URL query string).
+    """
+
+    def __init__(
+        self,
+        model: str,
+        base_url: str | None = None,
+        *,
+        api_key: str | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        self.model = model[7:] if model.startswith("models/") else model
+        base = (base_url or os.environ.get("GEMINI_BASE_URL") or DEFAULT_GEMINI_URL).strip().rstrip("/")
+        self.base_url = base[:-7] if base.endswith("/v1beta") else base
+        self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY")
+        self.extra = dict(extra or {})
+        self.name = f"gemini://{self.model}"
+
+    def _headers(self) -> dict[str, str]:
+        if not self.api_key:
+            raise ProviderError(
+                "missing API key for gemini: set GEMINI_API_KEY or pass api_key",
+                retryable=False,
+            )
+        return {"x-goog-api-key": self.api_key}
+
+    def list_models(self, timeout: float = 10.0) -> list[str]:
+        data = http_json(f"{self.base_url}/v1beta/models", timeout=timeout, headers=self._headers())
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected /v1beta/models response type: {type(data).__name__}", retryable=False)
+        out: list[str] = []
+        for m in data.get("models", []):
+            if isinstance(m, dict) and m.get("name"):
+                name = str(m["name"])
+                out.append(name[7:] if name.startswith("models/") else name)
+        return out
+
+    def generate(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        timeout: float = 60.0,
+        max_tokens: int | None = None,
+        temperature: float = 0.0,
+        context: dict[str, Any] | None = None,
+    ) -> GenerationResult:
+        headers = self._headers()
+        gen_cfg: dict[str, Any] = {"temperature": temperature}
+        if max_tokens:
+            gen_cfg["maxOutputTokens"] = int(max_tokens)
+        payload: dict[str, Any] = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": gen_cfg,
+            **self.extra,
+        }
+        if system:
+            payload["systemInstruction"] = {"parts": [{"text": system}]}
+        quoted = urllib.parse.quote(self.model, safe="")
+        url = f"{self.base_url}/v1beta/models/{quoted}:generateContent"
+        start = time.perf_counter()
+        data = http_json(url, payload, timeout=timeout, headers=headers)
+        latency = (time.perf_counter() - start) * 1000.0
+        if not isinstance(data, dict):
+            raise ProviderError(f"unexpected generateContent response type: {type(data).__name__}", retryable=False)
+        if "error" in data and "candidates" not in data:
+            err = data["error"]
+            msg = err.get("message", err) if isinstance(err, dict) else err
+            raise ProviderError(f"gemini error: {msg}", retryable=False)
+        candidates = data.get("candidates") or []
+        if not candidates or not isinstance(candidates[0], dict):
+            raise ProviderError("gemini response has no candidates", retryable=False)
+        content = candidates[0].get("content") or {}
+        parts = content.get("parts") or []
+        texts = [str(p["text"]) for p in parts if isinstance(p, dict) and isinstance(p.get("text"), str)]
+        text = "\n".join(texts) if len(texts) > 1 else (texts[0] if texts else "")
+        usage = data.get("usageMetadata") if isinstance(data.get("usageMetadata"), dict) else {}
+        tokens_in = int(usage.get("promptTokenCount") or approx_tokens(prompt + (system or "")))
+        tokens_out = int(usage.get("candidatesTokenCount") or approx_tokens(text))
+        return GenerationResult(
+            text=text,
+            latency_ms=latency,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            model=str(data.get("modelVersion") or self.model),
+            raw=data,
+        )
 
 
 # --------------------------------------------------------------------------- Mock
@@ -423,41 +702,70 @@ class ModelSpec:
     provider: str
     model: str
     base_url: str | None = None
+    is_uri: bool = False
 
     @property
     def label(self) -> str:
-        return f"{self.provider}:{self.model}"
+        sep = "://" if self.is_uri else ":"
+        return f"{self.provider}{sep}{self.model}"
 
 
 def parse_model_spec(spec: str) -> ModelSpec:
-    """Parse ``provider:model[@base_url]``. The provider is split on the first colon."""
+    """Parse ``provider:model[@base_url]`` or ``provider://model[@base_url]``.
+
+    Supported providers: ``ollama``, ``openai``, ``anthropic``, ``gemini``, ``mock``
+    (plus OpenAI-compatible aliases ``lmstudio``, ``llamacpp``, ``vllm``, ``openai-compat``).
+    """
     spec = spec.strip()
-    if ":" not in spec:
-        raise ValueError(f"model spec {spec!r} must look like provider:model (e.g. ollama:llama3.1:8b)")
-    provider, rest = spec.split(":", 1)
-    provider = provider.lower()
+    colon = spec.find(":")
+    if colon == -1:
+        raise ValueError(
+            f"model spec {spec!r} must look like provider:model or provider://model "
+            f"(e.g. ollama:llama3.1:8b, openai://gpt-4o-mini)"
+        )
+    is_uri = spec[colon:colon + 3] == "://"
+    provider = spec[:colon].lower()
+    rest = spec[colon + 3:] if is_uri else spec[colon + 1:]
     base_url = None
     at = rest.rfind("@")
     if at != -1 and rest[at + 1:].startswith(("http://", "https://")):
         rest, base_url = rest[:at], rest[at + 1:]
     if provider in ("lmstudio", "llamacpp", "llama.cpp", "vllm", "openai-compat"):
         provider = "openai"
-    if provider not in ("ollama", "openai", "mock"):
-        raise ValueError(f"unknown provider {provider!r}; use ollama, openai or mock")
+    if provider not in ("ollama", "openai", "anthropic", "gemini", "mock"):
+        raise ValueError(f"unknown provider {provider!r}; use ollama, openai, anthropic, gemini or mock")
     if not rest:
         raise ValueError(f"model spec {spec!r} has an empty model name")
-    return ModelSpec(provider, rest, base_url)
+    return ModelSpec(provider, rest, base_url, is_uri=is_uri)
 
 
-def make_provider(spec: str | ModelSpec, *, seed: int = 0, mock_profiles: dict[str, MockProfile] | None = None,
-                  ollama_url: str = DEFAULT_OLLAMA_URL, openai_url: str = DEFAULT_OPENAI_URL,
-                  api_key: str | None = None) -> Provider:
-    """Build a provider from a model spec."""
+def make_provider(
+    spec: str | ModelSpec,
+    *,
+    seed: int = 0,
+    mock_profiles: dict[str, MockProfile] | None = None,
+    ollama_url: str | None = None,
+    openai_url: str | None = None,
+    anthropic_url: str | None = None,
+    gemini_url: str | None = None,
+    api_key: str | None = None,
+) -> Provider:
+    """Build a provider from a model spec (``provider:model`` or ``provider://model``)."""
     ms = parse_model_spec(spec) if isinstance(spec, str) else spec
     if ms.provider == "ollama":
         return OllamaProvider(ms.model, ms.base_url or ollama_url)
     if ms.provider == "openai":
-        return OpenAICompatProvider(ms.model, ms.base_url or openai_url, api_key=api_key)
+        if ms.is_uri:
+            return OpenAIProvider(ms.model, ms.base_url or openai_url, api_key=api_key)
+        return OpenAICompatProvider(
+            ms.model,
+            ms.base_url or openai_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_URL,
+            api_key=api_key if api_key is not None else os.environ.get("OPENAI_API_KEY"),
+        )
+    if ms.provider == "anthropic":
+        return AnthropicProvider(ms.model, ms.base_url or anthropic_url, api_key=api_key)
+    if ms.provider == "gemini":
+        return GeminiProvider(ms.model, ms.base_url or gemini_url, api_key=api_key)
     profiles = {**BUILTIN_MOCKS, **(mock_profiles or {})}
     if ms.model not in profiles:
         raise ValueError(f"unknown mock model {ms.model!r}; known: {', '.join(sorted(profiles))}")
@@ -483,9 +791,15 @@ def list_models(provider: str, base_url: str | None = None, *, timeout: float = 
     """List models available from a provider endpoint (as full model specs)."""
     provider = provider.lower()
     if provider == "ollama":
-        names = OllamaProvider("_", base_url or DEFAULT_OLLAMA_URL).list_models(timeout)
+        names = OllamaProvider("_", base_url).list_models(timeout)
     elif provider == "openai":
-        names = OpenAICompatProvider("_", base_url or DEFAULT_OPENAI_URL, api_key=api_key).list_models(timeout)
+        resolved_url = base_url or os.environ.get("OPENAI_BASE_URL") or DEFAULT_OPENAI_URL
+        resolved_key = api_key if api_key is not None else os.environ.get("OPENAI_API_KEY")
+        names = OpenAICompatProvider("_", resolved_url, api_key=resolved_key).list_models(timeout)
+    elif provider == "anthropic":
+        names = AnthropicProvider("_", base_url, api_key=api_key).list_models(timeout)
+    elif provider == "gemini":
+        names = GeminiProvider("_", base_url, api_key=api_key).list_models(timeout)
     elif provider == "mock":
         names = sorted({**BUILTIN_MOCKS, **(mock_profiles or {})})
     else:

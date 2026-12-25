@@ -257,49 +257,98 @@ class Run:
         return "".join(e.to_json() + "\n" for e in self.events)
 
 
+def _iter_parsed_lines(
+    lines: Iterable[str],
+    *,
+    tolerant: bool = True,
+    state: dict[str, bool] | None = None,
+) -> Iterator[Event]:
+    """Stream-parse JSONL lines into :class:`Event` objects in O(1) memory.
+
+    Uses a 1-item error lookahead so a malformed *final* non-empty line (a crash
+    mid-write) is tolerated when ``tolerant`` is True, while malformed JSON earlier
+    in the stream raises :class:`TraceError`.
+    """
+    pending_err: tuple[int, str] | None = None
+    first_line = True
+    for line_no, raw_line in enumerate(lines, start=1):
+        if first_line:
+            first_line = False
+            if raw_line.startswith("\ufeff"):
+                raw_line = raw_line[1:]
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if pending_err is not None:
+            bad_no, bad_msg = pending_err
+            raise TraceError(f"line {bad_no}: invalid JSON ({bad_msg})")
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            if tolerant:
+                pending_err = (line_no, exc.msg)
+                continue
+            raise TraceError(f"line {line_no}: invalid JSON ({exc.msg})") from exc
+        if not isinstance(obj, dict):
+            raise TraceError(f"line {line_no}: expected a JSON object")
+        try:
+            yield Event.from_dict(obj)
+        except (TypeError, ValueError) as exc:
+            raise TraceError(f"line {line_no}: invalid event fields ({exc})") from exc
+    if pending_err is not None and state is not None:
+        state["truncated"] = True
+
+
+def iter_events(path: str | Path, *, tolerant: bool = True) -> Iterator[Event]:
+    """Stream :class:`Event` objects from an IronTrace JSONL file in O(1) memory.
+
+    Safely strips a leading UTF-8 BOM. When ``tolerant`` is True, a crash-truncated
+    malformed final line is ignored; malformed JSON earlier in the file raises
+    :class:`TraceError`.
+    """
+    p = Path(path)
+    try:
+        fh = p.open("r", encoding="utf-8-sig")
+    except FileNotFoundError:
+        raise
+    with fh:
+        try:
+            yield from _iter_parsed_lines(fh, tolerant=tolerant)
+        except UnicodeDecodeError as exc:
+            raise TraceError(f"{p}: not valid UTF-8 ({exc.reason})") from exc
+
+
+def iter_run_events(path: str | Path, *, tolerant: bool = True) -> Iterator[Event]:
+    """Alias for :func:`iter_events` — stream events from an IronTrace file."""
+    return iter_events(path, tolerant=tolerant)
+
+
 def parse_lines(lines: Iterable[str], *, tolerant: bool = True) -> tuple[list[Event], bool]:
     """Parse JSONL lines into events.
 
     With ``tolerant`` a malformed *final* line (a crash mid-write) is dropped and the
     run is flagged truncated; malformed lines elsewhere always raise ``TraceError``.
     """
-    raw = [ln for ln in lines]
-    # strip trailing blank lines
-    while raw and not raw[-1].strip():
-        raw.pop()
-    events: list[Event] = []
-    truncated = False
-    for i, line in enumerate(raw):
-        if not line.strip():
-            continue
-        try:
-            obj = json.loads(line)
-        except json.JSONDecodeError as exc:
-            if tolerant and i == len(raw) - 1:
-                truncated = True
-                break
-            raise TraceError(f"line {i + 1}: invalid JSON ({exc.msg})") from exc
-        if not isinstance(obj, dict):
-            raise TraceError(f"line {i + 1}: expected a JSON object")
-        try:
-            events.append(Event.from_dict(obj))
-        except (TypeError, ValueError) as exc:
-            raise TraceError(f"line {i + 1}: invalid event fields ({exc})") from exc
+    state: dict[str, bool] = {"truncated": False}
+    events = list(_iter_parsed_lines(lines, tolerant=tolerant, state=state))
+    truncated = state["truncated"]
     if events and events[-1].type != "run_end":
         truncated = True
     return events, truncated
 
 
 def load_run(path: str | Path, *, tolerant: bool = True) -> Run:
-    """Load an IronTrace file into a :class:`Run`."""
+    """Load an IronTrace file into a :class:`Run` using streaming line-by-line I/O."""
     p = Path(path)
     try:
-        text = p.read_text(encoding="utf-8-sig")
+        fh = p.open("r", encoding="utf-8-sig")
     except FileNotFoundError:
         raise
-    except UnicodeDecodeError as exc:
-        raise TraceError(f"{p}: not valid UTF-8 ({exc.reason})") from exc
-    events, truncated = parse_lines(text.splitlines(), tolerant=tolerant)
+    with fh:
+        try:
+            events, truncated = parse_lines(fh, tolerant=tolerant)
+        except UnicodeDecodeError as exc:
+            raise TraceError(f"{p}: not valid UTF-8 ({exc.reason})") from exc
     if not events:
         raise TraceError(f"{p}: no events")
     return Run(events=events, path=p, truncated=truncated)

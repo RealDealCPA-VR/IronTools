@@ -2,7 +2,7 @@
 
 **Compile successful agent runs into reusable, tested skills: a generalized tool-call program, readable Python, a SKILL.md, and generated tests that replay every source trace.**
 
-![python](https://img.shields.io/badge/python-3.10%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen) ![tests](https://img.shields.io/badge/tests-66%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![python](https://img.shields.io/badge/python-3.10%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen) ![tests](https://img.shields.io/badge/tests-69%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why
 

@@ -5,6 +5,7 @@ __version__ = "0.1.0"
 
 from .planner import Plan, Settings, SitePlan, analyze, analyze_examples  # noqa: E402
 from .codegen import render_module  # noqa: E402
+from .providers import HttpLLMProvider, ProviderError, http_llm_provider  # noqa: E402
 from .report import render_markdown, render_text  # noqa: E402
 from .templates import Template, cluster, induce  # noqa: E402
 from .trace import LLMExample, collect  # noqa: E402
@@ -35,4 +36,5 @@ def distill(paths, out_dir, settings=None, prices_path=None, module_name="distil
 
 __all__ = ["__version__", "Plan", "Settings", "SitePlan", "analyze", "analyze_examples", "distill", "render_module",
            "render_markdown", "render_text", "Template", "cluster", "induce", "LLMExample", "collect",
-           "VerifyReport", "verify", "verify_module", "verify_plan"]
+           "VerifyReport", "verify", "verify_module", "verify_plan",
+           "HttpLLMProvider", "ProviderError", "http_llm_provider"]

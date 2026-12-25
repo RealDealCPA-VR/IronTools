@@ -1,0 +1,32 @@
+{
+  "id": "msg_demo_001",
+  "model": "claude-3-5-sonnet-20241022",
+  "system": "You calculate order totals accurately.",
+  "messages": [
+    {"role": "user", "content": "Look up order #42 and tell me the total."},
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "thinking", "thinking": "I should call get_order with order_id 42."},
+        {"type": "text", "text": "Checking order #42."},
+        {"type": "tool_use", "id": "toolu_01", "name": "get_order", "input": {"order_id": 42}}
+      ],
+      "usage": {"input_tokens": 45, "output_tokens": 32},
+      "latency_ms": 410.0
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_01", "content": "{\"total\": 149.50, \"currency\": \"USD\"}"}
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {"type": "text", "text": "Order #42 totals $149.50 USD."}
+      ],
+      "usage": {"input_tokens": 78, "output_tokens": 12},
+      "latency_ms": 260.0
+    }
+  ]
+}

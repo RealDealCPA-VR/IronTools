@@ -16,12 +16,14 @@ from . import __version__
 from .demo import SCENARIOS, record_demo
 from .diff import diff_runs
 from .html import render_html
+from .importers import IMPORT_FORMATS, import_file
+from .redact import Redactor
 from .replay import replay
 from .stats import aggregate_stats, render_stats, run_stats
 from .storage import ORDER_COLUMNS, RunStore, safe_filename
 from .timeline import build_tree, render_timeline
 from .trace import Run, TraceError, load_run, short, to_jsonable
-from .validate import validate_file
+from .validate import validate_events, validate_file
 
 DEFAULT_STORE = ".flight-recorder"
 
@@ -149,6 +151,8 @@ def cmd_record_demo(args: argparse.Namespace) -> int:
 def cmd_list(args: argparse.Namespace) -> int:
     if args.limit is not None and args.limit < 0:
         raise CLIError("--limit must be >= 0")
+    if args.offset < 0:
+        raise CLIError("--offset must be >= 0")
     if args.min_duration is not None and (not math.isfinite(args.min_duration) or args.min_duration < 0):
         raise CLIError("--min-duration must be a non-negative finite number")
     root = Path(args.store or _default_store())
@@ -157,9 +161,9 @@ def cmd_list(args: argparse.Namespace) -> int:
     store = RunStore(root, create=False)
     if args.reindex or len(store) == 0:
         store.reindex()
-    rows = store.query(status=args.status, agent=args.agent, goal_contains=args.goal,
-                       min_duration_ms=args.min_duration, has_errors=args.errors,
-                       order_by=args.order, descending=args.desc, limit=args.limit)
+    rows = store.list_runs(status=args.status, agent=args.agent, goal_contains=args.goal,
+                           min_duration_ms=args.min_duration, has_errors=args.errors,
+                           order_by=args.order, descending=args.desc, limit=args.limit, offset=args.offset)
     if args.json:
         _print_json([r.to_dict() for r in rows])
         return 0
@@ -292,6 +296,45 @@ def cmd_replay_check(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_import(args: argparse.Namespace) -> int:
+    src = Path(args.input)
+    if not src.is_file():
+        raise CLIError(f"input file not found: {src}")
+    store = RunStore(args.store) if args.store else None
+    out = None if (args.output is None or args.output == "-") else Path(args.output)
+    redactor = Redactor.disabled() if args.no_redact else Redactor()
+    run, detected, written = import_file(
+        src,
+        fmt=args.format,
+        output=out,
+        store=store,
+        run_id=args.run_id,
+        agent=args.agent,
+        goal=args.goal,
+        redactor=redactor,
+    )
+    rep = validate_events((i, e.to_dict()) for i, e in enumerate(run.events, start=1))
+    if args.json:
+        _print_json({
+            "format": detected,
+            "run_id": run.run_id,
+            "agent": run.agent,
+            "goal": run.goal,
+            "status": run.status,
+            "events": len(run.events),
+            "path": str(written) if written is not None else None,
+            "valid": rep.ok,
+            "errors": len(rep.errors),
+            "warnings": len(rep.warnings),
+        })
+        return 0
+    if written is None:
+        sys.stdout.write(run.to_jsonl())
+        return 0
+    print(f"imported {detected:<11} {run.run_id}  [{run.status}]  {len(run.events)} events -> {written}")
+    return 0
+
+
 # ------------------------------------------------------------------ parser
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
@@ -322,6 +365,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--order", default="started", choices=sorted(ORDER_COLUMNS))
     sp.add_argument("--desc", action="store_true")
     sp.add_argument("--limit", type=int)
+    sp.add_argument("--offset", type=int, default=0, help="skip the first N runs")
     sp.add_argument("--reindex", action="store_true", help="rebuild the index from files first")
     sp.set_defaults(func=cmd_list)
 
@@ -376,6 +420,18 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--out", help="write the replayed run to this file")
     add_common(sp)
     sp.set_defaults(func=cmd_replay_check)
+
+    sp = sub.add_parser("import", help="convert external agent logs (OTel/OpenAI/Anthropic/Gemini/Claude Code/LangGraph) to IronTrace v1")
+    sp.add_argument("input", help="input JSON or JSONL log file")
+    sp.add_argument("--format", choices=list(IMPORT_FORMATS), default="auto",
+                    help="input log format (default: auto)")
+    sp.add_argument("-o", "--output", help="output IronTrace .jsonl file (default: stdout unless --store)")
+    sp.add_argument("--run-id", help="override the imported run_id")
+    sp.add_argument("--agent", help="override the imported agent name")
+    sp.add_argument("--goal", help="override the imported goal")
+    sp.add_argument("--no-redact", action="store_true", help="disable secret redaction during import")
+    add_common(sp)
+    sp.set_defaults(func=cmd_import)
     return p
 
 
