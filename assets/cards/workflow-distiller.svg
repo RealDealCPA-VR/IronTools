@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 220" width="440" height="220" role="img" aria-label="Workflow Distiller: Swaps needless LLM calls for exact code">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1320"/><stop offset="1" stop-color="#151b28"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e63900"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#e63900"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="3.5s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".2" cy=".45" r=".5"><stop offset="0" stop-color="#ff8c1a" stop-opacity=".22"/><stop offset="1" stop-color="#ff8c1a" stop-opacity="0"/></radialGradient>
+    <style>
+      .t { font: 700 21px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #eef3fb; }
+      .d { font: 400 13.5px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #9fb3c8; }
+      .n { font: 700 12px 'Cascadia Code','SFMono-Regular',Consolas,monospace; fill: #ff8c1a; letter-spacing: 2px; }
+      .chip { font: 700 10px 'Segoe UI','Helvetica Neue',Arial,sans-serif; letter-spacing: 1.5px; }
+    </style>
+  </defs>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#bg)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#halo)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="none" stroke="url(#edge)" stroke-width="2.5"/>
+  <g transform="translate(26 50)"><circle cx="24" cy="18" r="3" fill="#8a95a8"><animate attributeName="cy" values="10;44" dur="1.8s" begin="0s" repeatCount="indefinite"/><animate attributeName="cx" values="24;60" dur="1.8s" begin="0s" repeatCount="indefinite"/></circle><circle cx="44" cy="18" r="3" fill="#8a95a8"><animate attributeName="cy" values="10;44" dur="1.8s" begin="0.3s" repeatCount="indefinite"/><animate attributeName="cx" values="44;60" dur="1.8s" begin="0.3s" repeatCount="indefinite"/></circle><circle cx="76" cy="18" r="3" fill="#8a95a8"><animate attributeName="cy" values="10;44" dur="1.8s" begin="0.6s" repeatCount="indefinite"/><animate attributeName="cx" values="76;60" dur="1.8s" begin="0.6s" repeatCount="indefinite"/></circle><circle cx="96" cy="18" r="3" fill="#8a95a8"><animate attributeName="cy" values="10;44" dur="1.8s" begin="0.9s" repeatCount="indefinite"/><animate attributeName="cx" values="96;60" dur="1.8s" begin="0.9s" repeatCount="indefinite"/></circle><circle cx="34" cy="18" r="3" fill="#8a95a8"><animate attributeName="cy" values="10;44" dur="1.8s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="cx" values="34;60" dur="1.8s" begin="1.2s" repeatCount="indefinite"/></circle><circle cx="86" cy="18" r="3" fill="#8a95a8"><animate attributeName="cy" values="10;44" dur="1.8s" begin="1.5s" repeatCount="indefinite"/><animate attributeName="cx" values="86;60" dur="1.8s" begin="1.5s" repeatCount="indefinite"/></circle><path d="M10 14 H110 L70 54 V66 H50 V54 Z" fill="none" stroke="#ff8c1a" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="70" r="4" fill="#ff8c1a"><animate attributeName="cy" values="66;112" dur="1.4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" begin="0s" repeatCount="indefinite"/></circle><circle cx="60" cy="70" r="4" fill="#ff8c1a"><animate attributeName="cy" values="66;112" dur="1.4s" begin="0.47s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" begin="0.47s" repeatCount="indefinite"/></circle><circle cx="60" cy="70" r="4" fill="#ff8c1a"><animate attributeName="cy" values="66;112" dur="1.4s" begin="0.94s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.4s" begin="0.94s" repeatCount="indefinite"/></circle></g>
+  <text x="168" y="44" class="n">IRON·03</text>
+  <text x="168" y="92" class="t">Workflow Distiller</text>
+  <text x="168" y="124" class="d">Swaps needless LLM calls for exact code</text>
+  <g transform="translate(168 146)">
+    <rect width="110" height="22" rx="11" fill="#ff8c1a" fill-opacity=".14" stroke="#ff8c1a" stroke-opacity=".6"/>
+    <text x="11" y="15" class="chip" fill="#ff8c1a">EXCEPTIONAL</text>
+    <rect x="118" width="62" height="22" rx="11" fill="#ff8c1a" fill-opacity=".12" stroke="#ff8c1a" stroke-opacity=".6"/>
+    <text x="129" y="15" class="chip" fill="#ff8c1a">LEARN</text>
+  </g>
+</svg>

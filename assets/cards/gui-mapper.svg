@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 220" width="440" height="220" role="img" aria-label="Universal GUI Mapper: Desktop UIs → machine-readable interfaces">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1320"/><stop offset="1" stop-color="#151b28"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4361ee"/><stop offset=".5" stop-color="#a5f3fc"/><stop offset="1" stop-color="#4361ee"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="3.5s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".2" cy=".45" r=".5"><stop offset="0" stop-color="#4cc9f0" stop-opacity=".22"/><stop offset="1" stop-color="#4cc9f0" stop-opacity="0"/></radialGradient>
+    <style>
+      .t { font: 700 21px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #eef3fb; }
+      .d { font: 400 13.5px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #9fb3c8; }
+      .n { font: 700 12px 'Cascadia Code','SFMono-Regular',Consolas,monospace; fill: #4cc9f0; letter-spacing: 2px; }
+      .chip { font: 700 10px 'Segoe UI','Helvetica Neue',Arial,sans-serif; letter-spacing: 1.5px; }
+    </style>
+  </defs>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#bg)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#halo)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="none" stroke="url(#edge)" stroke-width="2.5"/>
+  <g transform="translate(26 50)"><rect x="6" y="12" width="108" height="92" rx="8" fill="none" stroke="#c9d4e3" stroke-width="4"/><path d="M6 30 H114" stroke="#c9d4e3" stroke-width="3"/><circle cx="18" cy="21" r="3" fill="#ff5f57"/><circle cx="28" cy="21" r="3" fill="#febc2e"/><circle cx="38" cy="21" r="3" fill="#28c840"/><rect x="18" y="42" width="60" height="12" rx="3" fill="none" stroke="#4cc9f0" stroke-width="2.5"/><rect x="18" y="62" width="60" height="12" rx="3" fill="none" stroke="#4cc9f0" stroke-width="2.5"/><rect x="18" y="82" width="34" height="14" rx="4" fill="#4cc9f0"/><rect x="6" y="36" width="108" height="3" fill="#4cc9f0" opacity=".7"><animate attributeName="y" values="34;100;34" dur="3s" repeatCount="indefinite"/></rect><path d="M0 0 L0 18 L5 13 L9 22 L12 21 L8 12 L15 12 Z" fill="#fff" stroke="#0b0f17" stroke-width="1"><animateTransform attributeName="transform" type="translate" values="96 46;40 88;40 88;96 46" keyTimes="0;.4;.7;1" dur="3s" repeatCount="indefinite"/></path></g>
+  <text x="168" y="44" class="n">IRON·13</text>
+  <text x="168" y="92" class="t">Universal GUI Mapper</text>
+  <text x="168" y="124" class="d">Desktop UIs → machine-readable interfaces</text>
+  <g transform="translate(168 146)">
+    <rect width="94" height="22" rx="11" fill="#4cc9f0" fill-opacity=".14" stroke="#4cc9f0" stroke-opacity=".6"/>
+    <text x="11" y="15" class="chip" fill="#4cc9f0">VERY HIGH</text>
+    <rect x="102" width="78" height="22" rx="11" fill="#4cc9f0" fill-opacity=".12" stroke="#4cc9f0" stroke-opacity=".6"/>
+    <text x="113" y="15" class="chip" fill="#4cc9f0">OBSERVE</text>
+  </g>
+</svg>

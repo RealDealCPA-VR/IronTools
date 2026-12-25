@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 220" width="440" height="220" role="img" aria-label="Exception Engine: Failures → regression tests, rules, runbooks">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1320"/><stop offset="1" stop-color="#151b28"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e63900"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#e63900"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="3.5s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".2" cy=".45" r=".5"><stop offset="0" stop-color="#ff8c1a" stop-opacity=".22"/><stop offset="1" stop-color="#ff8c1a" stop-opacity="0"/></radialGradient>
+    <style>
+      .t { font: 700 21px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #eef3fb; }
+      .d { font: 400 13.5px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #9fb3c8; }
+      .n { font: 700 12px 'Cascadia Code','SFMono-Regular',Consolas,monospace; fill: #ff8c1a; letter-spacing: 2px; }
+      .chip { font: 700 10px 'Segoe UI','Helvetica Neue',Arial,sans-serif; letter-spacing: 1.5px; }
+    </style>
+  </defs>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#bg)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#halo)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="none" stroke="url(#edge)" stroke-width="2.5"/>
+  <g transform="translate(26 50)"><path d="M60 8 L104 26 V60 C104 88 84 106 60 114 C36 106 16 88 16 60 V26 Z" fill="none" stroke="#ff8c1a" stroke-width="5"/><path d="M66 24 L42 64 H60 L52 98 L80 52 H62 Z" fill="#ff8c1a"><animate attributeName="opacity" values="1;0;0;1" keyTimes="0;.45;.9;1" dur="3s" repeatCount="indefinite"/></path><path d="M38 60 L54 76 L84 44" fill="none" stroke="#06d6a0" stroke-width="8" stroke-linecap="round" stroke-dasharray="70" stroke-dashoffset="70"><animate attributeName="stroke-dashoffset" values="70;70;0;0;70" keyTimes="0;.45;.6;.9;1" dur="3s" repeatCount="indefinite"/></path></g>
+  <text x="168" y="44" class="n">IRON·02</text>
+  <text x="168" y="92" class="t">Exception Engine</text>
+  <text x="168" y="124" class="d">Failures → regression tests, rules, runbooks</text>
+  <g transform="translate(168 146)">
+    <rect width="110" height="22" rx="11" fill="#ff8c1a" fill-opacity=".14" stroke="#ff8c1a" stroke-opacity=".6"/>
+    <text x="11" y="15" class="chip" fill="#ff8c1a">EXCEPTIONAL</text>
+    <rect x="118" width="62" height="22" rx="11" fill="#ff8c1a" fill-opacity=".12" stroke="#ff8c1a" stroke-opacity=".6"/>
+    <text x="129" y="15" class="chip" fill="#ff8c1a">LEARN</text>
+  </g>
+</svg>

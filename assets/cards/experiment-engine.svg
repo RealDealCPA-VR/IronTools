@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 220" width="440" height="220" role="img" aria-label="Parallel Experiment Engine: Competing builds, one objective winner">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1320"/><stop offset="1" stop-color="#151b28"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4361ee"/><stop offset=".5" stop-color="#a5f3fc"/><stop offset="1" stop-color="#4361ee"/>
+      <animateTransform attributeName="gradientTransform" type="translate" values="-1 0;1 0" dur="3.5s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".2" cy=".45" r=".5"><stop offset="0" stop-color="#4cc9f0" stop-opacity=".22"/><stop offset="1" stop-color="#4cc9f0" stop-opacity="0"/></radialGradient>
+    <style>
+      .t { font: 700 21px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #eef3fb; }
+      .d { font: 400 13.5px 'Segoe UI','Helvetica Neue',Arial,sans-serif; fill: #9fb3c8; }
+      .n { font: 700 12px 'Cascadia Code','SFMono-Regular',Consolas,monospace; fill: #4cc9f0; letter-spacing: 2px; }
+      .chip { font: 700 10px 'Segoe UI','Helvetica Neue',Arial,sans-serif; letter-spacing: 1.5px; }
+    </style>
+  </defs>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#bg)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="url(#halo)"/>
+  <rect x="2" y="2" width="436" height="216" rx="18" fill="none" stroke="url(#edge)" stroke-width="2.5"/>
+  <g transform="translate(26 50)"><rect x="8" y="22" width="104" height="16" rx="8" fill="#1a2230"/><rect x="8" y="22" width="0" height="16" rx="8" fill="#8a95a8"><animate attributeName="width" values="0;104;104" keyTimes="0;0.70;1" dur="3s" repeatCount="indefinite"/></rect><rect x="8" y="54" width="104" height="16" rx="8" fill="#1a2230"/><rect x="8" y="54" width="0" height="16" rx="8" fill="#4cc9f0"><animate attributeName="width" values="0;104;104" keyTimes="0;0.50;1" dur="3s" repeatCount="indefinite"/></rect><rect x="8" y="86" width="104" height="16" rx="8" fill="#1a2230"/><rect x="8" y="86" width="0" height="16" rx="8" fill="#8a95a8"><animate attributeName="width" values="0;104;104" keyTimes="0;0.87;1" dur="3s" repeatCount="indefinite"/></rect><text x="104" y="68" font-size="22" text-anchor="middle" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif">🏆<animate attributeName="opacity" values="0;0;1;1" keyTimes="0;.5;.55;1" dur="3s" repeatCount="indefinite"/></text></g>
+  <text x="168" y="44" class="n">IRON·14</text>
+  <text x="168" y="80" class="t">Parallel</text><text x="168" y="108" class="t">Experiment Engine</text>
+  <text x="168" y="140" class="d">Competing builds, one objective winner</text>
+  <g transform="translate(168 160)">
+    <rect width="94" height="22" rx="11" fill="#4cc9f0" fill-opacity=".14" stroke="#4cc9f0" stroke-opacity=".6"/>
+    <text x="11" y="15" class="chip" fill="#4cc9f0">VERY HIGH</text>
+    <rect x="102" width="54" height="22" rx="11" fill="#06d6a0" fill-opacity=".12" stroke="#06d6a0" stroke-opacity=".6"/>
+    <text x="113" y="15" class="chip" fill="#06d6a0">TEST</text>
+  </g>
+</svg>
