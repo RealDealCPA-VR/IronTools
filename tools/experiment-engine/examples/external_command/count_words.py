@@ -10,6 +10,7 @@ import json
 import re
 import sys
 from collections import Counter
+from pathlib import Path
 
 
 def main() -> int:
@@ -17,7 +18,7 @@ def main() -> int:
     ap.add_argument("--file")
     ap.add_argument("--top", type=int, default=3)
     args = ap.parse_args()
-    text = open(args.file, encoding="utf-8").read() if args.file else sys.stdin.read()
+    text = Path(args.file).read_text(encoding="utf-8") if args.file else sys.stdin.read()
     words = re.findall(r"[a-z']+", text.lower())
     counts = Counter(words)
     top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[: args.top]

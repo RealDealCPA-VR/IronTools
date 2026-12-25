@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import math
 import os
 import shlex
 import sys
@@ -30,6 +31,42 @@ _MISSING = object()
 
 class SpecError(ValueError):
     """Raised for invalid experiment definitions."""
+
+
+def _split_cmd(cmd: str) -> list[str]:
+    if os.name == "nt":
+        out: list[str] = []
+        for tok in shlex.split(cmd, posix=False):
+            if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ("'", '"'):
+                inner = tok[1:-1]
+                if tok[0] == '"':
+                    inner = inner.replace('\\"', '"')
+                out.append(inner)
+            else:
+                out.append(tok)
+        return out
+    return shlex.split(cmd, posix=True)
+
+
+def _as_int(value: Any, what: str) -> int:
+    if isinstance(value, bool):
+        raise SpecError(f"{what} must be an integer, got {value!r}")
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise SpecError(f"{what} must be an integer, got {value!r}") from None
+
+
+def _as_float(value: Any, what: str) -> float:
+    if isinstance(value, bool):
+        raise SpecError(f"{what} must be a number, got {value!r}")
+    try:
+        f = float(value)
+    except (TypeError, ValueError):
+        raise SpecError(f"{what} must be a number, got {value!r}") from None
+    if not math.isfinite(f):
+        raise SpecError(f"{what} must be a finite number, got {value!r}")
+    return f
 
 
 @dataclass
@@ -63,7 +100,9 @@ class CandidateSpec:
         if "command" in data:
             cmd = data["command"]
             if isinstance(cmd, str):
-                cmd = shlex.split(cmd, posix=os.name != "nt")
+                cmd = _split_cmd(cmd)
+            elif not isinstance(cmd, list):
+                raise SpecError(f"candidate {data['name']!r}: command must be an argv list or string")
             return cls(name=str(data["name"]), kind="command", command=[str(c) for c in cmd],
                        paths=resolved or [str(base_dir)], input=data.get("input", "stdin"),
                        output=data.get("output", "stdout"), parse=data.get("parse", data.get("format", "text")),
@@ -221,10 +260,15 @@ def parse_experiment(data: dict[str, Any], base_dir: str | Path = ".", source: s
     base = Path(base_dir).resolve()
     if not isinstance(data, dict):
         raise SpecError("experiment must be a JSON/TOML object")
-    cands = [CandidateSpec.from_any(c, base) for c in data.get("candidates", [])]
+    raw_cands = data.get("candidates", [])
+    if not isinstance(raw_cands, list):
+        raise SpecError("candidates must be a list")
+    cands = [CandidateSpec.from_any(c, base) for c in raw_cands]
     b = data.get("benchmark", {})
     if isinstance(b, list):
         b = {"cases": b}
+    if not isinstance(b, dict):
+        raise SpecError("benchmark must be an object or list of cases")
     compare = b.get("compare", "exact")
     if isinstance(compare, str):
         compare = {"mode": compare}
@@ -234,35 +278,50 @@ def parse_experiment(data: dict[str, Any], base_dir: str | Path = ".", source: s
         generator=b.get("generator"), generator_args=dict(b.get("generator_args", {})),
         paths=_resolve_paths(b, base), compare=dict(compare), checker=b.get("checker"))
     metrics: list[MetricSpec] = []
-    for m in data.get("metrics", ["correctness", "wall_time", "cpu_time", "peak_memory", "output_size"]):
+    raw_metrics = data.get("metrics", ["correctness", "wall_time", "cpu_time", "peak_memory", "output_size"])
+    if not isinstance(raw_metrics, list):
+        raise SpecError("metrics must be a list")
+    for m in raw_metrics:
         if isinstance(m, str):
             metrics.append(MetricSpec(m, BUILTIN_METRICS.get(m, "min")))
-        else:
+        elif isinstance(m, dict):
             metrics.append(MetricSpec(str(m.get("name")), m.get("goal", BUILTIN_METRICS.get(str(m.get("name")), "min")),
                                       m.get("function"), _resolve_paths(m, base) if m.get("function") else []))
+        else:
+            raise SpecError(f"metric entry must be a string or object, got {type(m).__name__}")
     if not any(m.name == "correctness" for m in metrics):
         metrics.insert(0, MetricSpec("correctness", "max"))
     sel_d = data.get("selection", {})
+    if not isinstance(sel_d, dict):
+        raise SpecError("selection must be an object")
     objectives = []
     for o in sel_d.get("objectives", [{"metric": "wall_time"}]):
         if isinstance(o, str):
             o = {"metric": o}
+        if not isinstance(o, dict):
+            raise SpecError("selection objective must be a string or object")
         metric = str(o.get("metric"))
         default_goal = BUILTIN_METRICS.get(metric) or next((m.goal for m in metrics if m.name == metric), "min")
-        objectives.append(Objective(metric, o.get("goal", default_goal), float(o.get("weight", 1.0))))
-    sel = SelectionSpec(correctness_threshold=float(sel_d.get("correctness_threshold", 1.0)),
+        objectives.append(Objective(metric, o.get("goal", default_goal), _as_float(o.get("weight", 1.0), "objective.weight")))
+    sel = SelectionSpec(correctness_threshold=_as_float(sel_d.get("correctness_threshold", 1.0), "selection.correctness_threshold"),
                         mode=sel_d.get("mode", "lexicographic"), objectives=objectives,
-                        alpha=float(sel_d.get("alpha", 0.05)), min_effect=float(sel_d.get("min_effect", 0.147)))
+                        alpha=_as_float(sel_d.get("alpha", 0.05), "selection.alpha"),
+                        min_effect=_as_float(sel_d.get("min_effect", 0.147), "selection.min_effect"))
     t = data.get("tournament", {})
-    tour = TournamentSpec(enabled=bool(t.get("enabled", False)), rounds=int(t.get("rounds", 3)),
-                          keep=float(t.get("keep", 0.5)), min_survivors=int(t.get("min_survivors", 2)))
+    if not isinstance(t, dict):
+        raise SpecError("tournament must be an object")
+    tour = TournamentSpec(enabled=bool(t.get("enabled", False)), rounds=_as_int(t.get("rounds", 3), "tournament.rounds"),
+                          keep=_as_float(t.get("keep", 0.5), "tournament.keep"),
+                          min_survivors=_as_int(t.get("min_survivors", 2), "tournament.min_survivors"))
     e = data.get("execution", {})
-    exe = ExecutionSpec(mode=e.get("mode", "process"), workers=int(e.get("workers", 0)),
+    if not isinstance(e, dict):
+        raise SpecError("execution must be an object")
+    exe = ExecutionSpec(mode=e.get("mode", "process"), workers=_as_int(e.get("workers", 0), "execution.workers"),
                         measure_memory=bool(e.get("measure_memory", True)), keep_workdirs=bool(e.get("keep_workdirs", False)),
-                        grace=float(e.get("grace", 10.0)))
+                        grace=_as_float(e.get("grace", 10.0), "execution.grace"))
     return Experiment(name=str(data.get("name", "experiment")), candidates=cands, benchmark=bench, metrics=metrics,
-                      trials=int(data.get("trials", 5)), warmup=int(data.get("warmup", 1)),
-                      timeout=float(data.get("timeout", 30.0)), seed=int(data.get("seed", 0)),
+                      trials=_as_int(data.get("trials", 5), "trials"), warmup=_as_int(data.get("warmup", 1), "warmup"),
+                      timeout=_as_float(data.get("timeout", 30.0), "timeout"), seed=_as_int(data.get("seed", 0), "seed"),
                       description=str(data.get("description", "")), execution=exe, selection=sel, tournament=tour,
                       base_dir=str(base), source=source)
 
@@ -272,7 +331,7 @@ def load_experiment(path: str | Path) -> Experiment:
     path = Path(path)
     if not path.exists():
         raise SpecError(f"experiment file not found: {path}")
-    text = path.read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".toml":
         try:
             import tomllib  # type: ignore[import-not-found]
@@ -297,11 +356,20 @@ def materialize_cases(exp: Experiment) -> list[Case]:
         p = Path(exp.benchmark.cases_file)
         if not p.exists():
             raise SpecError(f"cases_file not found: {p}")
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8-sig")
         if text.lstrip().startswith("["):
-            rows = json.loads(text)
+            try:
+                rows = json.loads(text)
+            except json.JSONDecodeError as exc:
+                raise SpecError(f"{p.name}: invalid JSON ({exc.msg})") from exc
         else:
-            rows = [json.loads(ln) for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+            rows = []
+            for lineno, ln in enumerate(text.splitlines(), 1):
+                if ln.strip() and not ln.lstrip().startswith("#"):
+                    try:
+                        rows.append(json.loads(ln))
+                    except json.JSONDecodeError as exc:
+                        raise SpecError(f"{p.name}:{lineno}: invalid JSON ({exc.msg})") from exc
         cases += [_case_from(r, len(cases) + i) for i, r in enumerate(rows)]
     if exp.benchmark.generator:
         gen = load_callable(exp.benchmark.generator, exp.benchmark.paths)
@@ -367,6 +435,8 @@ def validate(exp: Experiment, *, deep: bool = False) -> list[str]:
         errors.append("correctness_threshold must be within [0, 1]")
     if not 0.0 < sel.alpha < 1.0:
         errors.append("alpha must be within (0, 1)")
+    if not 0.0 <= sel.min_effect <= 1.0:
+        errors.append("min_effect must be within [0, 1]")
     if not sel.objectives:
         errors.append("selection needs at least one objective")
     for o in sel.objectives:
@@ -384,10 +454,16 @@ def validate(exp: Experiment, *, deep: bool = False) -> list[str]:
         errors.append("timeout must be > 0")
     if exp.execution.mode not in EXEC_MODES:
         errors.append(f"execution mode must be one of {EXEC_MODES}")
+    if exp.execution.workers < 0:
+        errors.append("execution.workers must be >= 0")
+    if exp.execution.grace < 0:
+        errors.append("execution.grace must be >= 0")
     if exp.tournament.enabled and not (0 < exp.tournament.keep < 1):
         errors.append("tournament.keep must be within (0, 1)")
     if exp.tournament.enabled and exp.tournament.rounds < 1:
         errors.append("tournament.rounds must be >= 1")
+    if exp.tournament.enabled and exp.tournament.min_survivors < 1:
+        errors.append("tournament.min_survivors must be >= 1")
     if deep and not errors:
         for c in exp.candidates:
             if c.kind == "python":

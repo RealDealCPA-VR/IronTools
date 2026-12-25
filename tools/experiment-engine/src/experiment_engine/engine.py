@@ -242,20 +242,22 @@ def _nondeterministic(rs: list[dict[str, Any]]) -> list[str]:
 
 def run_experiment(path_or_exp: str | Path | Experiment, *, progress: ProgressFn | None = None,
                    **overrides: Any) -> dict[str, Any]:
-    """Load (if needed), apply overrides (trials, seed, workers, mode, tournament) and run."""
+    """Load (if needed), apply overrides (trials, warmup, timeout, seed, workers, mode, tournament) and run."""
     exp = path_or_exp if isinstance(path_or_exp, Experiment) else load_experiment(path_or_exp)
-    if overrides.get("trials"):
+    if overrides.get("trials") is not None:
         exp.trials = int(overrides["trials"])
     if overrides.get("seed") is not None:
         exp.seed = int(overrides["seed"])
-    if overrides.get("workers"):
+    if overrides.get("workers") is not None:
         exp.execution.workers = int(overrides["workers"])
-    if overrides.get("mode"):
+    if overrides.get("mode") is not None:
         exp.execution.mode = str(overrides["mode"])
     if overrides.get("warmup") is not None:
         exp.warmup = int(overrides["warmup"])
-    if overrides.get("tournament"):
-        exp.tournament.enabled = True
+    if overrides.get("timeout") is not None:
+        exp.timeout = float(overrides["timeout"])
+    if overrides.get("tournament") is not None:
+        exp.tournament.enabled = bool(overrides["tournament"])
     return Engine(exp, progress=progress).run()
 
 

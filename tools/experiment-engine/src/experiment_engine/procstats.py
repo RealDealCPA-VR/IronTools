@@ -11,6 +11,7 @@ Values that cannot be measured are returned as ``None``.
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -90,7 +91,9 @@ def run_measured(argv: list[str], *, stdin: bytes | None = None, cwd: str | None
                  env: dict[str, str] | None = None, timeout: float = 30.0) -> ProcResult:
     """Run *argv* (never through a shell) and measure it."""
     start = time.perf_counter()
-    proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
+    exe = shutil.which(argv[0]) if argv and not os.path.isabs(argv[0]) else None
+    full = [exe or argv[0], *argv[1:]]
+    proc = subprocess.Popen(full, cwd=cwd, env=env, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     use_wait4 = hasattr(os, "wait4") and sys.platform != "win32"
     have_psutil = False
@@ -110,7 +113,10 @@ def run_measured(argv: list[str], *, stdin: bytes | None = None, cwd: str | None
         out, err = proc.communicate(stdin, timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
-        out, err = proc.communicate()
+        try:
+            out, err = proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            out, err = b"", b""
         timed_out = True
     wall = time.perf_counter() - start
     stop.set()

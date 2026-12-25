@@ -118,15 +118,21 @@ def run_python_unit(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 records.append(_record(payload, t2, error="skipped after timeout", error_kind="timeout"))
             break
     if payload.get("measure_memory") and outputs:
+        was_tracing = tracemalloc.is_tracing()
         try:
             gc.collect()
-            tracemalloc.start()
+            random.seed(f"{payload.get('seed', 0)}:{case['id']}:mem")
+            if was_tracing:
+                tracemalloc.reset_peak()
+            else:
+                tracemalloc.start()
             _invoke(fn, cand.get("call", "single"), copy.deepcopy(case["input"]))
             peak = tracemalloc.get_traced_memory()[1]
         except BaseException:  # noqa: BLE001
             peak = None
         finally:
-            tracemalloc.stop()
+            if not was_tracing:
+                tracemalloc.stop()
         if peak is not None:
             for rec in records:
                 if rec["ok"]:
@@ -186,7 +192,12 @@ def run_command_unit(payload: dict[str, Any]) -> list[dict[str, Any]]:
         return [_record(payload, t, error=f"cannot start {argv[0]}: {exc}", error_kind="launch") for t in range(trials)]
     records = []
     for t in range(trials):
-        res = once()
+        try:
+            res = once()
+        except OSError as exc:
+            for t2 in range(t, trials):
+                records.append(_record(payload, t2, error=f"cannot start {argv[0]}: {exc}", error_kind="launch"))
+            break
         rec = _record(payload, t, metrics={"wall_time": res.wall_time})
         if res.cpu_time is not None:
             rec["metrics"]["cpu_time"] = res.cpu_time
@@ -197,9 +208,11 @@ def run_command_unit(payload: dict[str, Any]) -> list[dict[str, Any]]:
         elif res.returncode != 0:
             err = res.stderr.decode("utf-8", errors="replace").strip().splitlines()
             rec.update(error=f"exit code {res.returncode}: {(err[-1] if err else '')[:300]}", error_kind="exit")
+        elif cand.get("output") == "file" and not out_file.exists():
+            rec.update(error=f"candidate did not create output file {out_file.name}", error_kind="output")
         else:
             raw = (out_file.read_text(encoding="utf-8", errors="replace") if cand.get("output") == "file"
-                   and out_file.exists() else res.stdout.decode("utf-8", errors="replace"))
+                   else res.stdout.decode("utf-8", errors="replace"))
             parse = cand.get("parse", "text")
             try:
                 if parse == "json":
@@ -225,6 +238,7 @@ def run_command_unit(payload: dict[str, Any]) -> list[dict[str, Any]]:
 def run_unit(payload: dict[str, Any]) -> dict[str, Any]:
     """Entry point used by every executor mode."""
     old_cwd = os.getcwd()
+    did_chdir = False
     workdir = Path(payload["workdir"])
     workdir.mkdir(parents=True, exist_ok=True)
     started = time.time()
@@ -234,9 +248,11 @@ def run_unit(payload: dict[str, Any]) -> dict[str, Any]:
         else:
             if payload.get("chdir", True):
                 os.chdir(workdir)
+                did_chdir = True
             records = run_python_unit(payload)
     finally:
-        os.chdir(old_cwd)
+        if did_chdir:
+            os.chdir(old_cwd)
     return {"candidate": payload["candidate"]["name"], "case_id": payload["case"]["id"], "records": records,
             "started": started, "pid": os.getpid()}
 

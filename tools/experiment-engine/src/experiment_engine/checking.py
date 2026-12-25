@@ -21,7 +21,7 @@ def _jsonable(value: Any) -> Any:
 
 def _float_equal(a: Any, b: Any, tol: float, rel: float) -> bool:
     if isinstance(a, bool) or isinstance(b, bool):
-        return a == b
+        return type(a) is type(b) and a == b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         if math.isnan(a) and math.isnan(b):
             return True
@@ -30,6 +30,16 @@ def _float_equal(a: Any, b: Any, tol: float, rel: float) -> bool:
         return a.keys() == b.keys() and all(_float_equal(a[k], b[k], tol, rel) for k in a)
     if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
         return len(a) == len(b) and all(_float_equal(x, y, tol, rel) for x, y in zip(a, b))
+    return a == b
+
+
+def _strict_equal(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_strict_equal(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_strict_equal(x, y) for x, y in zip(a, b))
     return a == b
 
 
@@ -44,12 +54,12 @@ def compare_output(output: Any, expected: Any, spec: dict[str, Any]) -> tuple[bo
     if mode == "none":
         return True, ""
     if mode == "exact":
-        ok = output == expected or _jsonable(output) == _jsonable(expected)
+        ok = _strict_equal(_jsonable(output), _jsonable(expected))
     elif mode == "text":
         norm = lambda v: "\n".join(ln.rstrip() for ln in str(v).strip().splitlines())  # noqa: E731
         ok = norm(output) == norm(expected)
     elif mode == "json":
-        ok = _jsonable(output) == _jsonable(expected)
+        ok = _strict_equal(_jsonable(output), _jsonable(expected))
     elif mode == "float":
         ok = _float_equal(_jsonable(output), _jsonable(expected), float(spec.get("tolerance", 1e-9)),
                           float(spec.get("rel_tolerance", 0.0)))

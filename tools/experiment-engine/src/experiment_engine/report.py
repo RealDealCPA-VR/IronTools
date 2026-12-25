@@ -140,7 +140,7 @@ def render_markdown(results: dict[str, Any]) -> str:
 
 def svg_boxplot(groups: list[tuple[str, list[float]]], *, title: str, width: int = 820) -> str:
     """Horizontal box plots (Tukey whiskers) for each named sample; log x-axis if the range is wide."""
-    groups = [(n, [v for v in xs if v is not None and v > 0]) for n, xs in groups]
+    groups = [(n, [v for v in xs if v is not None and math.isfinite(v)]) for n, xs in groups]
     groups = [(n, xs) for n, xs in groups if xs]
     row_h, left, right, top, bottom = 30, 200, 30, 10, 34
     height = top + bottom + row_h * max(1, len(groups))
@@ -152,8 +152,8 @@ def svg_boxplot(groups: list[tuple[str, list[float]]], *, title: str, width: int
     lo = min(min(xs) for _, xs in groups)
     hi = max(max(xs) for _, xs in groups)
     if hi <= lo:
-        hi = lo * 1.1 + 1e-9
-    use_log = hi / lo > 20
+        hi = lo * 1.1 + 1e-9 if lo > 0 else lo + 1.0
+    use_log = lo > 0 and hi / lo > 20
     plot_w = width - left - right
 
     def x(v: float) -> float:
@@ -211,7 +211,7 @@ def svg_bars(rows: list[tuple[str, float]], *, title: str, width: int = 820, pct
              f'aria-label="{html.escape(title)}">']
     for i, (name, v) in enumerate(rows):
         y = top + i * row_h
-        w = plot_w * v / vmax
+        w = plot_w * max(0.0, v) / vmax
         color = "#16a34a" if (not pct or v >= 0.999) else ("#ca8a04" if v >= 0.5 else "#dc2626")
         parts.append(f'<text x="{left - 8}" y="{y + 16}" font-size="12" text-anchor="end" fill="#111827">{html.escape(name)}</text>')
         parts.append(f'<rect x="{left}" y="{y + 4}" width="{w:.1f}" height="{row_h - 8}" fill="{color}" rx="2"/>')

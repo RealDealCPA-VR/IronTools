@@ -25,9 +25,11 @@ def _values(results: dict[str, Any]) -> dict[tuple[str, str, str], list[float]]:
     return out
 
 
-def _correctness(results: dict[str, Any]) -> dict[str, float]:
+def _correctness(results: dict[str, Any], cases: set[str] | None = None) -> dict[str, float]:
     tot: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for r in results["records"]:
+        if cases is not None and r["case_id"] not in cases:
+            continue
         tot[r["candidate"]][1] += 1
         tot[r["candidate"]][0] += int(r["ok"] and r["correct"])
     return {c: k / n for c, (k, n) in tot.items() if n}
@@ -50,8 +52,9 @@ def compare_results(old: dict[str, Any], new: dict[str, Any], *, alpha: float = 
     env_diff = {k: [fp_old.get(k), fp_new.get(k)] for k in sorted(set(fp_old) | set(fp_new))
                 if fp_old.get(k) != fp_new.get(k)}
     goals = _goals(new)
+    case_filter = set(comparable_cases) if comparable_cases else None
     ov, nv = _values(old), _values(new)
-    oc, nc = _correctness(old), _correctness(new)
+    oc, nc = _correctness(old, case_filter), _correctness(new, case_filter)
     cands = sorted(set(oc) & set(nc))
     metrics = sorted({m for (_, m, _) in ov} & {m for (_, m, _) in nv})
     rows = []
@@ -68,18 +71,29 @@ def compare_results(old: dict[str, Any], new: dict[str, Any], *, alpha: float = 
                 if not o or not n:
                     continue
                 base = stats.median(o)
-                if base <= 0:
-                    continue
-                a_old += [x / base for x in o]
-                a_new += [x / base for x in n]
+                if base != 0:
+                    scale = abs(base)
+                    a_old += [x / scale for x in o]
+                    a_new += [x / scale for x in n]
+                else:
+                    nz = [abs(x) for x in o + n if x != 0]
+                    if not nz:
+                        continue
+                    scale = stats.mean(nz)
+                    a_old += [x / scale for x in o]
+                    a_new += [x / scale for x in n]
             if not a_old or not a_new:
                 continue
             cmp = stats.compare_samples(a_new, a_old, goal=goals.get(m, "min"), alpha=alpha, min_effect=min_effect)
+            med_old = stats.median(a_old)
+            med_new = stats.median(a_new)
+            rel_move = abs(med_new - med_old) / abs(med_old) if med_old != 0 else abs(med_new - med_old)
             verdict = "unchanged"
-            if cmp.significant and abs(stats.median(a_new) - 1.0) >= min_change:
+            if cmp.significant and rel_move >= min_change:
                 verdict = "improvement" if cmp.a_better else "regression"
-            rows.append({"candidate": c, "metric": m, "old": 1.0, "new": stats.median(a_new),
-                         "ratio": stats.median(a_new), "p_value": cmp.p_value, "delta": cmp.delta,
+            ratio = (med_new / med_old) if med_old != 0 else None
+            rows.append({"candidate": c, "metric": m, "old": med_old, "new": med_new,
+                         "ratio": ratio, "p_value": cmp.p_value, "delta": cmp.delta,
                          "magnitude": cmp.magnitude, "verdict": verdict})
     od, nd = old.get("decision", {}), new.get("decision", {})
     return {

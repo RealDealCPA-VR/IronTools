@@ -111,6 +111,22 @@ def per_case_medians(records: Iterable[Record], metric: str) -> dict[str, dict[s
     return {c: {k: stats.median(v) for k, v in cases.items()} for c, cases in vals.items()}
 
 
+def _case_scales(pooled: dict[str, list[float]]) -> dict[str, tuple[float, bool]]:
+    """Return case -> (positive scale, all_zero). Handles zero-median and negative-valued metrics cleanly."""
+    scales: dict[str, tuple[float, bool]] = {}
+    for case, vals in pooled.items():
+        med = stats.median(vals)
+        if med != 0:
+            scales[case] = (abs(med), False)
+        else:
+            nz = [abs(x) for x in vals if x != 0]
+            if nz:
+                scales[case] = (stats.mean(nz), False)
+            else:
+                scales[case] = (1.0, True)
+    return scales
+
+
 def normalized_samples(records: list[Record], metric: str, candidates: list[str]) -> dict[str, list[float]]:
     """Per-trial values divided by the per-case median across *candidates*."""
     if metric == "correctness":
@@ -122,21 +138,29 @@ def normalized_samples(records: list[Record], metric: str, candidates: list[str]
     pooled: dict[str, list[float]] = defaultdict(list)
     for r in records:
         if r["candidate"] in candidates and r["ok"] and r["metrics"].get(metric) is not None:
-            pooled[r["case_id"]].append(float(r["metrics"][metric]))
-    ref = {case: stats.median(v) for case, v in pooled.items()}
+            v = float(r["metrics"][metric])
+            if math.isfinite(v):
+                pooled[r["case_id"]].append(v)
+    scales = _case_scales(pooled)
     out = defaultdict(list)
     for r in records:
         if r["candidate"] in candidates and r["ok"] and r["metrics"].get(metric) is not None:
-            base = ref.get(r["case_id"], 0.0)
             v = float(r["metrics"][metric])
-            out[r["candidate"]].append(v / base if base > 0 else (1.0 if v == 0 else v))
+            if not math.isfinite(v):
+                continue
+            scale, all_zero = scales.get(r["case_id"], (1.0, True))
+            out[r["candidate"]].append(1.0 if all_zero else v / scale)
     return dict(out)
 
 
-def _cost(value: float, goal: str) -> float:
+def _cost(value: float | None, goal: str) -> float:
+    if value is None or not math.isfinite(value):
+        return math.inf
     if goal == "min":
         return value
-    return 1.0 / value if value > 0 else 1e9
+    if value > 0:
+        return 1.0 / value
+    return 1e9 - value
 
 
 def composite_samples(records: list[Record], objectives: list[Objective], candidates: list[str]) -> dict[str, list[float]]:
@@ -151,13 +175,17 @@ def composite_samples(records: list[Record], objectives: list[Objective], candid
             pooled: dict[str, list[float]] = defaultdict(list)
             for r in records:
                 if r["candidate"] in candidates and r["ok"] and r["metrics"].get(o.metric) is not None:
-                    pooled[r["case_id"]].append(float(r["metrics"][o.metric]))
-            ref = {case: stats.median(v) for case, v in pooled.items()}
+                    v = float(r["metrics"][o.metric])
+                    if math.isfinite(v):
+                        pooled[r["case_id"]].append(v)
+            scales = _case_scales(pooled)
             for r in records:
                 if r["candidate"] in candidates and r["ok"] and r["metrics"].get(o.metric) is not None:
-                    base = ref[r["case_id"]]
                     v = float(r["metrics"][o.metric])
-                    samples[(r["candidate"], r["case_id"], r["trial"], r.get("round", 0))] = v / base if base > 0 else 1.0
+                    if not math.isfinite(v):
+                        continue
+                    scale, all_zero = scales[r["case_id"]]
+                    samples[(r["candidate"], r["case_id"], r["trial"], r.get("round", 0))] = 1.0 if all_zero else v / scale
         norm_by_metric[o.metric] = samples
     total_w = sum(o.weight for o in objectives) or 1.0
     out: dict[str, list[float]] = defaultdict(list)
@@ -227,7 +255,7 @@ def select(records: list[Record], candidates: list[str], spec: SelectionSpec,
             cmp = stats.compare_samples(comp.get(best, []), comp.get(c, []), goal="min", alpha=spec.alpha,
                                         min_effect=spec.min_effect)
             cmps[c] = cmp.to_dict()
-            if not cmp.significant:
+            if not (cmp.significant and cmp.a_better):
                 tied.append(c)
         steps.append(Step("composite", "min", list(eligible), tied, best, cmps))
         for c in eligible:
@@ -257,12 +285,12 @@ def select(records: list[Record], candidates: list[str], spec: SelectionSpec,
         tied = survivors
 
         def key(c: str) -> tuple[float, ...]:
-            return tuple(_cost(summaries[c].get(o.metric, math.inf), o.goal) if o.metric != "correctness"
-                         else -summaries[c].get("correctness", 0) for o in spec.objectives)
+            return tuple(_cost(summaries[c].get(o.metric), o.goal) if o.metric != "correctness"
+                         else -summaries[c].get("correctness", 0.0) for o in spec.objectives)
         ranking = sorted(eligible, key=lambda c: (c not in tied, key(c), c))
     ranking += sorted([c for c in candidates if c not in eligible], key=lambda c: -g[c].rate)
-    pts = {c: [(-summaries[c].get("correctness", 0) if o.metric == "correctness"
-                else _cost(summaries[c].get(o.metric, math.inf), o.goal)) for o in spec.objectives] for c in eligible}
+    pts = {c: [(-summaries[c].get("correctness", 0.0) if o.metric == "correctness"
+                else _cost(summaries[c].get(o.metric), o.goal)) for o in spec.objectives] for c in eligible}
     pareto = pareto_front(pts)
     status = "winner" if len(tied) == 1 else "tie"
     d = Decision(status, tied[0] if status == "winner" else None, ranking[0], sorted(tied, key=ranking.index), g,

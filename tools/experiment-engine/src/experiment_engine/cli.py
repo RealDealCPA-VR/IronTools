@@ -55,17 +55,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     except SpecError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if args.trials:
+    if args.trials is not None:
         exp.trials = args.trials
     if args.warmup is not None:
         exp.warmup = args.warmup
     if args.seed is not None:
         exp.seed = args.seed
-    if args.workers:
+    if args.workers is not None:
         exp.execution.workers = args.workers
     if args.mode:
         exp.execution.mode = args.mode
-    if args.timeout:
+    if args.timeout is not None:
         exp.timeout = args.timeout
     if args.tournament:
         exp.tournament.enabled = True
@@ -130,12 +130,13 @@ def _print_board(results: dict[str, Any]) -> None:
 def cmd_report(args: argparse.Namespace) -> int:
     try:
         results = load_results(args.results)
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     fmt = args.format or ("html" if args.out and args.out.endswith((".html", ".htm")) else "md")
     text = render_html(results) if fmt == "html" else render_markdown(results)
     if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {fmt} report to {args.out}")
     else:
@@ -146,7 +147,7 @@ def cmd_report(args: argparse.Namespace) -> int:
 def cmd_leaderboard(args: argparse.Namespace) -> int:
     try:
         results = load_results(args.results)
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     if args.json:
@@ -159,7 +160,7 @@ def cmd_leaderboard(args: argparse.Namespace) -> int:
 def cmd_compare(args: argparse.Namespace) -> int:
     try:
         old, new = load_results(args.old), load_results(args.new)
-    except (FileNotFoundError, ValueError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     cmp = compare_results(old, new, alpha=args.alpha, min_effect=args.min_effect, min_change=args.min_change)

@@ -19,7 +19,6 @@ Modes
 from __future__ import annotations
 
 import concurrent.futures
-
 import multiprocessing
 import os
 import time
@@ -55,6 +54,10 @@ class Executor:
     def __init__(self, mode: str = "process", workers: int = 0, grace: float = 10.0) -> None:
         if mode not in ("process", "thread", "serial"):
             raise ValueError(f"unknown execution mode {mode!r}")
+        if workers < 0:
+            raise ValueError("workers must be >= 0")
+        if grace < 0:
+            raise ValueError("grace must be >= 0")
         self.mode = mode
         self.workers = workers or default_workers()
         self.grace = grace
@@ -118,19 +121,49 @@ class Executor:
             if on_result:
                 on_result(r)
 
+        def _drain_python_inflight() -> list[dict[str, Any]]:
+            affected: list[dict[str, Any]] = []
+            for fut in [f for f, (_, d) in inflight.items() if d is not None]:
+                p, _ = inflight.pop(fut)
+                if fut.done():
+                    try:
+                        emit(fut.result())
+                    except BrokenProcessPool:
+                        affected.append(p)
+                    except Exception as exc:  # noqa: BLE001
+                        emit(failed_unit(p, "internal", f"{type(exc).__name__}: {exc}"))
+                else:
+                    affected.append(p)
+            return affected
+
         try:
             while queue or inflight:
+                pool_broken = False
                 while queue and len(inflight) < self.workers:
                     p = queue.pop(0)
                     if p["candidate"]["kind"] == "command":
                         inflight[threads.submit(run_unit, p)] = (p, None)
                     else:
-                        # the first spawn of a pool imports the package: give it extra time
-                        inflight[pool.submit(run_unit, p)] = (p, time.monotonic() + self.budget(p, self.grace))
+                        try:
+                            # the first spawn of a pool imports the package: give it extra time
+                            inflight[pool.submit(run_unit, p)] = (p, time.monotonic() + self.budget(p, self.grace))
+                        except BrokenProcessPool:
+                            # Pool broke between completions before we submitted p; put p back for later
+                            queue.insert(0, p)
+                            pool_broken = True
+                            break
+                if pool_broken:
+                    broken = _drain_python_inflight()
+                    _kill_pool(pool)
+                    pool = self._new_pool()
+                    self.restarts += 1
+                    for p in broken:
+                        emit(self._run_isolated(p))
+                    continue
                 deadlines = [d for _, d in inflight.values() if d is not None]
                 wait_for = max(0.05, min(deadlines) - time.monotonic()) if deadlines else None
                 done, _ = wait(list(inflight), timeout=wait_for, return_when=FIRST_COMPLETED)
-                broken: list[dict[str, Any]] = []
+                broken = []
                 for fut in done:
                     p, _ = inflight.pop(fut)
                     try:
@@ -141,8 +174,7 @@ class Executor:
                         emit(failed_unit(p, "internal", f"{type(exc).__name__}: {exc}"))
                 if broken:
                     # every python unit still in flight shares the dead pool
-                    for fut in [f for f, (p, d) in inflight.items() if d is not None]:
-                        broken.append(inflight.pop(fut)[0])
+                    broken.extend(_drain_python_inflight())
                     _kill_pool(pool)
                     pool = self._new_pool()
                     self.restarts += 1
@@ -156,7 +188,7 @@ class Executor:
                         p, _ = inflight.pop(f)
                         emit(failed_unit(p, "timeout", f"unit exceeded its {self.budget(p, self.grace):.1f}s budget "
                                                        f"(timeout {p['timeout']}s per trial) and was killed"))
-                    survivors = [inflight.pop(f)[0] for f in [f for f, (p, d) in inflight.items() if d is not None]]
+                    survivors = _drain_python_inflight()
                     _kill_pool(pool)
                     pool = self._new_pool()
                     self.restarts += 1

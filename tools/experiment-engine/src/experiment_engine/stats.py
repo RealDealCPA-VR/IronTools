@@ -102,7 +102,7 @@ class Description:
 
 
 def describe(xs: Sequence[float], *, seed: int = 0, n_resamples: int = 1000) -> Description:
-    xs = [float(x) for x in xs if x is not None and not math.isnan(float(x))]
+    xs = [float(x) for x in xs if x is not None and math.isfinite(float(x))]
     if not xs:
         nan = math.nan
         return Description(0, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, 0)
@@ -207,5 +207,7 @@ def compare_samples(a: Sequence[float], b: Sequence[float], *, goal: str = "min"
     ma, mb = median(a) if a else math.nan, median(b) if b else math.nan
     ratio = ma / mb if mb and not math.isnan(mb) else math.nan
     a_better = (ma < mb) if goal == "min" else (ma > mb)
-    significant = mw.p_value < alpha and abs(d) >= min_effect
+    # Require Cliff's delta direction to agree with median direction when medians differ
+    direction_agrees = (d < 0) if (ma < mb) else ((d > 0) if (ma > mb) else True)
+    significant = mw.p_value < alpha and abs(d) >= min_effect and direction_agrees
     return Comparison(mw.p_value, d, effect_magnitude(d), ma, mb, ratio, a_better, significant)
