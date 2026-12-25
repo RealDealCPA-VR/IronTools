@@ -396,6 +396,91 @@ def divider_svg() -> str:
 '''
 
 
+# (kind, text): kind is "cmd" (typed), "out" (plain), "ok", "warn", "bad", "dim", "gap"
+TERMINAL_SCRIPT = [
+    ("cmd", "irontools-flight-recorder stats runs/*.jsonl"),
+    ("out", "3 runs  statuses={'failure': 1, 'success': 2}  success rate 66.7%"),
+    ("out", "tokens:   in 239  out 8  total 247"),
+    ("warn", "tools:    12 calls, 1 errors (8.3%)"),
+    ("gap", ""),
+    ("cmd", "irontools-skill-compiler compile runs/ -o skills"),
+    ("ok", "accepted  demo-invoice-success"),
+    ("ok", "accepted  demo-invoice-variant"),
+    ("bad", "rejected  demo-invoice-failure: run status is 'failure'"),
+    ("out", "skill total-invoices-directory-write-report: 1 parameter(s) [dir]"),
+    ("dim", "  1. s1 = list_files(path=params.dir)"),
+    ("dim", "  2. for item in s1:  s2 = read_file(...); s3 = llm(...)"),
+    ("gap", ""),
+    ("cmd", "irontools-workflow-distiller analyze runs/support"),
+    ("ok", "  cs1  extract_order_id   9 calls  REPLACE 100.0%  regex"),
+    ("ok", "  cs8  order_total_usd    9 calls  REPLACE 100.0%  arithmetic"),
+    ("dim", "  cs11 summarise_issue    9 calls  keep     free-form prose"),
+    ("ok", "saved: 90/108 calls, 3,202 tokens, 28.4 s LLM latency"),
+    ("gap", ""),
+    ("cmd", "irontools-objective-verifier check-trace agent_run.jsonl"),
+    ("bad", "# Claim cross-check: CLAIMED SUCCESS BUT FAILED"),
+    ("warn", "- false claim: out/report.pdf was created (missing)"),
+    ("warn", "- false claim: out/report.csv has 50 rows (12 data rows)"),
+]
+
+
+def terminal_svg() -> str:
+    lh, top, left = 21, 66, 26
+    W = 960
+    H = top + lh * len(TERMINAL_SCRIPT) + 30
+    colors = {"out": "#c9d4e3", "ok": "#06d6a0", "warn": "#ffd166", "bad": "#ff6b6b", "dim": "#7f8ea3", "cmd": "#eef3fb"}
+    # timeline
+    t, events = 0.6, []
+    for kind, text in TERMINAL_SCRIPT:
+        if kind == "cmd":
+            t += 0.5
+            dur = max(0.6, len(text) * 0.035)
+            events.append((t, dur))
+            t += dur + 0.25
+        elif kind == "gap":
+            events.append((t, 0))
+            t += 0.2
+        else:
+            events.append((t, 0))
+            t += 0.16
+    total = t + 4.0
+    lines = []
+    for i, ((kind, text), (start, dur)) in enumerate(zip(TERMINAL_SCRIPT, events)):
+        if kind == "gap":
+            continue
+        y = top + i * lh
+        a = start / total
+        hold = (total - 0.6) / total
+        if kind == "cmd":
+            w = len(text) * 9.0 + 30
+            b = (start + dur) / total
+            cid = f"c{i}"
+            lines.append(
+                f'<clipPath id="{cid}"><rect x="{left}" y="{y-16}" height="{lh}" width="0">'
+                f'<animate attributeName="width" values="0;0;{w:.0f};{w:.0f};0" keyTimes="0;{a:.4f};{b:.4f};{hold:.4f};1" dur="{total:.1f}s" repeatCount="indefinite"/></rect></clipPath>'
+                f'<g clip-path="url(#{cid})"><text x="{left}" y="{y}" class="ln"><tspan fill="#ff8c1a">❯</tspan> <tspan fill="{colors[kind]}">{esc(text)}</tspan></text></g>'
+            )
+        else:
+            a2 = min(a + 0.004, hold)
+            lines.append(
+                f'<text x="{left}" y="{y}" class="ln" fill="{colors[kind]}" opacity="0">{esc(text)}'
+                f'<animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;{a:.4f};{a2:.4f};{hold:.4f};1" dur="{total:.1f}s" repeatCount="indefinite"/></text>'
+            )
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Terminal session: record, compile a skill, distill LLM calls, verify claims">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1320"/><stop offset="1" stop-color="#090c14"/></linearGradient>
+    <style>.ln {{ font: 14.5px {MONO}; white-space: pre; }} .ttl {{ font: 600 13px {FONT}; fill: #7f8ea3; }}</style>
+  </defs>
+  <rect x="1" y="1" width="{W-2}" height="{H-2}" rx="14" fill="url(#bg)" stroke="#263247" stroke-width="2"/>
+  <rect x="1" y="1" width="{W-2}" height="36" rx="14" fill="#141b29"/>
+  <rect x="1" y="24" width="{W-2}" height="13" fill="#141b29"/>
+  <circle cx="24" cy="19" r="6" fill="#ff5f57"/><circle cx="44" cy="19" r="6" fill="#febc2e"/><circle cx="64" cy="19" r="6" fill="#28c840"/>
+  <text x="{W/2}" y="24" text-anchor="middle" class="ttl">irontools — the loop, live</text>
+  {''.join(lines)}
+</svg>
+"""
+
+
 def main() -> None:
     cards = ASSETS / "cards"
     cards.mkdir(parents=True, exist_ok=True)
@@ -403,7 +488,8 @@ def main() -> None:
         (cards / f"{t[0]}.svg").write_text(card(i, *t), encoding="utf-8")
     (ASSETS / "loop.svg").write_text(loop_svg(), encoding="utf-8")
     (ASSETS / "divider.svg").write_text(divider_svg(), encoding="utf-8")
-    print(f"wrote {len(TOOLS)} cards, loop.svg, divider.svg")
+    (ASSETS / "terminal.svg").write_text(terminal_svg(), encoding="utf-8")
+    print(f"wrote {len(TOOLS)} cards, loop.svg, divider.svg, terminal.svg")
 
 
 if __name__ == "__main__":
