@@ -273,6 +273,7 @@ def clean_json(obj: Any) -> Any:
 
 
 def save_results(results: dict[str, Any], path: str | Path) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text(json.dumps(clean_json(results), indent=1, default=repr, allow_nan=False), encoding="utf-8")
 
 

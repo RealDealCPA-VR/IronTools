@@ -100,6 +100,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     out = args.out or str(Path(args.experiment).with_suffix("")) + ".results.json"
     save_results(results, out)
     if args.report:
+        Path(args.report).parent.mkdir(parents=True, exist_ok=True)
         text = render_html(results) if args.report.endswith((".html", ".htm")) else render_markdown(results)
         Path(args.report).write_text(text, encoding="utf-8")
     d = results["decision"]

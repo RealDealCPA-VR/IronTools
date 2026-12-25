@@ -106,33 +106,33 @@ irontools-experiment-engine compare OLD_RESULTS NEW_RESULTS [--alpha A] [--json]
 ## Phases
 
 ### Phase 1 — core model
-- [ ] spec dataclasses, JSON + TOML (tomllib when available) loading, relative path resolution
-- [ ] validation with precise error messages (`validate` command)
-- [ ] benchmark cases: inline, JSONL file, seeded generator `module:function`
-- [ ] canonical input hashing
+- [x] spec dataclasses, JSON + TOML (tomllib when available) loading, relative path resolution
+- [x] validation with precise error messages (`validate` command)
+- [x] benchmark cases: inline, JSONL file, seeded generator `module:function`
+- [x] canonical input hashing
 
 ### Phase 2 — engines
-- [ ] worker for Python callables: call conventions (single/args/kwargs), fresh input copy per trial, seeded RNG, wall + CPU time, tracemalloc peak in a separate untimed pass
-- [ ] worker for external commands: argv templates (`{python}`, `{input}`, `{input_file}`, `{output_file}`, `{workdir}`), stdin/arg/file input, stdout/file output, text/json/lines parsing, no shell
-- [ ] per-child CPU and peak memory for subprocesses (POSIX wait4, Windows ctypes, optional psutil)
-- [ ] executor: process pool (spawn), timeouts that kill and restart workers, crash capture, thread and serial modes
-- [ ] per-candidate/per-case temp working directories
-- [ ] checking: compare modes, checker callables, custom metrics, output size
-- [ ] stats: descriptive, bootstrap CI, Mann-Whitney U, Cliff's delta, outliers
-- [ ] selection: correctness gate, lexicographic + weighted with significance tie-breaking, Pareto front, "statistical tie"
-- [ ] tournament mode (successive halving)
-- [ ] reproducibility: fingerprint, input hashes, seed, results JSON, re-run comparison
+- [x] worker for Python callables: call conventions (single/args/kwargs), fresh input copy per trial, seeded RNG, wall + CPU time, tracemalloc peak in a separate untimed pass
+- [x] worker for external commands: argv templates (`{python}`, `{input}`, `{input_file}`, `{output_file}`, `{workdir}`), stdin/arg/file input, stdout/file output, text/json/lines parsing, no shell
+- [x] per-child CPU and peak memory for subprocesses (POSIX wait4, Windows ctypes, optional psutil)
+- [x] executor: process pool (spawn), timeouts that kill and restart workers, crash capture, thread and serial modes
+- [x] per-candidate/per-case temp working directories
+- [x] checking: compare modes, checker callables, custom metrics, output size
+- [x] stats: descriptive, bootstrap CI, Mann-Whitney U, Cliff's delta, outliers
+- [x] selection: correctness gate, lexicographic + weighted with significance tie-breaking, Pareto front, "statistical tie"
+- [x] tournament mode (successive halving)
+- [x] reproducibility: fingerprint, input hashes, seed, results JSON, re-run comparison
 
 ### Phase 3 — CLI and outputs
-- [ ] `run`, `report`, `compare`, `leaderboard`, `validate`, `--json`, `--dry-run`
-- [ ] Markdown report with leaderboard and winner justification
-- [ ] HTML report with inline SVG box plots and bars
+- [x] `run`, `report`, `compare`, `leaderboard`, `validate`, `--json`, `--dry-run`
+- [x] Markdown report with leaderboard and winner justification
+- [x] HTML report with inline SVG box plots and bars
 
 ### Phase 4 — tests, examples, docs
-- [ ] unit tests: spec/validation, stats (against hand-computed values), checking, selection, worker, executor (timeouts, crashes), tournament, compare, reports
-- [ ] end-to-end CLI tests via `python -m experiment_engine`
-- [ ] examples: sorting shoot-out, invoice-line parser shoot-out (one buggy), external-command example that works on Windows
-- [ ] README
+- [x] unit tests: spec/validation, stats (against hand-computed values), checking, selection, worker, executor (timeouts, crashes), tournament, compare, reports
+- [x] end-to-end CLI tests via `python -m experiment_engine`
+- [x] examples: sorting shoot-out, invoice-line parser shoot-out (one buggy), external-command example that works on Windows
+- [x] README
 
 ## Test strategy
 
