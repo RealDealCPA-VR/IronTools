@@ -186,6 +186,23 @@ class _Visitor(ast.NodeVisitor):
                 return True
         return False
 
+    def _visit_annotation(self, node: ast.AST | None) -> None:
+        """Visit a type annotation, including string (forward-reference) annotations."""
+        if node is None:
+            return
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            try:
+                expr = ast.parse(node.value.strip(), mode="eval").body
+            except SyntaxError:
+                return
+            for sub in ast.walk(expr):
+                if hasattr(sub, "lineno"):
+                    sub.lineno = node.lineno  # type: ignore[attr-defined]
+                    sub.col_offset = node.col_offset  # type: ignore[attr-defined]
+            self.visit(expr)
+            return
+        self.visit(node)
+
     def _local_type(self, head: str) -> str | None:
         for qual, kind, names in reversed(self.scope):
             if kind == "function":
@@ -245,11 +262,6 @@ class _Visitor(ast.NodeVisitor):
             self.visit(d)
         for default in node.args.defaults + [d for d in node.args.kw_defaults if d is not None]:
             self.visit(default)
-        for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs:
-            if a.annotation is not None:
-                self.visit(a.annotation)
-        if node.returns is not None:
-            self.visit(node.returns)
         is_async = isinstance(node, ast.AsyncFunctionDef)
         kind = "method" if self._in_class() else "function"
         sig = f"{'async ' if is_async else ''}def {node.name}({_unparse(node.args)})"
@@ -265,6 +277,11 @@ class _Visitor(ast.NodeVisitor):
         self.nested_defs[self._qual(node.name)] = _nested_defs(node)
         self.local_types[self._qual(node.name)] = _local_types(node)
         self.scope.append((self._qual(node.name), "function", _assigned_names(node)))
+        all_args = node.args.posonlyargs + node.args.args + node.args.kwonlyargs + \
+            [a for a in (node.args.vararg, node.args.kwarg) if a is not None]
+        for a in all_args:
+            self._visit_annotation(a.annotation)
+        self._visit_annotation(node.returns)
         for stmt in node.body:
             self.visit(stmt)
         self.scope.pop()
@@ -289,7 +306,7 @@ class _Visitor(ast.NodeVisitor):
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
         if (not self.scope or self._in_class()) and isinstance(node.target, ast.Name):
             self._variable(node.target.id, node, _unparse(node.annotation))
-        self.visit(node.annotation)
+        self._visit_annotation(node.annotation)
         if node.value is not None:
             self.visit(node.value)
 
@@ -401,6 +418,8 @@ def parse_python(source: str, path: str, module: str | None = None) -> FileIndex
         tree = ast.parse(source, filename=path)
     except (SyntaxError, ValueError) as e:
         fi.error = f"syntax error: {e}"
+        fi.symbols = [Symbol(name=mod.rsplit(".", 1)[-1], qualname="", kind="module", line=1, end_line=fi.lines,
+                             signature=f"module {mod}")]
         return fi
     v = _Visitor(mod, is_pkg)
     doc = ast.get_docstring(tree) or ""

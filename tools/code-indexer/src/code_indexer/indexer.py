@@ -22,6 +22,7 @@ SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "ven
              ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build", ".next", ".cache", "coverage",
              ".idea", ".vscode", "site-packages", ".eggs"}
 PY_EXTS = (".py",)
+CALLABLE_KINDS = ("function", "method", "class")
 # method names so common on builtin containers/strings/promises that a unique-name guess would mislead
 COMMON_METHODS = frozenset("""
 get set items keys values append extend pop push shift unshift map filter reduce find forEach some every join split
@@ -272,6 +273,12 @@ class Resolver:
             self.repo_files.setdefault(d["repo_id"], {})[d["path"]] = d["id"]
             if d["lang"] == "python":
                 self.py_modules.setdefault(d["module"], []).append(d["id"])
+                # also register the literal path (``lib/x.py`` -> ``lib.x``) for repos without a src layout
+                literal = d["path"][:-3].replace("/", ".")
+                if literal.endswith(".__init__"):
+                    literal = literal[: -len(".__init__")]
+                if literal != d["module"]:
+                    self.py_modules.setdefault(literal, []).append(d["id"])
         self.packages: dict[str, tuple[int, str | None]] = {}
         self.repo_roots: dict[int, str] = {}
         for r in self.c.execute("SELECT id, root, package FROM repo"):
@@ -621,7 +628,11 @@ class Resolver:
                 caller = self.by_file.get(r["file_id"], {}).get(r["scope"])
             if caller is None:
                 caller = self.module_sym.get(r["file_id"])
-            out.append((r["file_id"], caller, r["target_id"], r["name"], r["kind"], r["line"], r["confidence"]))
+            callee = r["target_id"]
+            if callee is not None and self.symbols.get(callee, {}).get("kind") not in CALLABLE_KINDS:
+                callee = None  # e.g. `PATTERN.test()` resolves the variable, not a callable
+            out.append((r["file_id"], caller, callee, r["name"], r["kind"], r["line"],
+                        r["confidence"] if callee is not None else None))
         self.c.executemany("INSERT INTO call_edge(file_id, caller_id, callee_id, callee_name, kind, line, confidence) "
                            "VALUES (?,?,?,?,?,?,?)", out)
         # refresh scope ids for all refs (they may have been inserted before their scope symbol existed)

@@ -19,7 +19,8 @@ built with the Python standard library.
 
 In scope: Python (full `ast`), JavaScript/TypeScript (careful tokenizer-based parser), multi-repo
 SQLite index with incremental re-indexing, BM25 + hashed-embedding hybrid search with synonyms,
-graph queries and DOT/mermaid/JSON exports. Out of scope: type inference, full TS grammar,
+graph queries and DOT/mermaid/JSON exports. Out of scope: real type inference (only best-effort local
+types from annotations and constructor assignments are used), full TS grammar,
 language servers, other languages (future work).
 
 ## Architecture
@@ -69,32 +70,32 @@ mermaid, and JSON `{"nodes": [...], "edges": [...]}`. All CLI commands support `
 ## Phases
 
 ### Phase 1 — core model
-- [ ] Data model dataclasses and identifier/text utilities (camelCase/snake/digit splitting, stemming, synonyms, abbreviations)
-- [ ] SQLite schema with repo/file/symbol/ref/import/call/embedding tables and indexes
-- [ ] FTS5 detection with transparent fallback
+- [x] Data model dataclasses and identifier/text utilities (camelCase/snake/digit splitting, stemming, synonyms, abbreviations)
+- [x] SQLite schema with repo/file/symbol/ref/import/call/embedding tables and indexes
+- [x] FTS5 detection with transparent fallback
 
 ### Phase 2 — engines
-- [ ] Python extractor: modules, classes, functions, methods, signatures, decorators, docstrings, line spans, module variables
-- [ ] Python imports with absolute and relative resolution, aliasing, `__init__` packages, `src/` layouts
-- [ ] Python call sites, attribute references, inheritance, scope-aware local-name filtering, comments
-- [ ] JS/TS tokenizer: line/block comments, JSDoc, strings, template literals with nested expressions, regex literals
-- [ ] JS/TS parser: ESM imports/exports/re-exports, `require`, `module.exports`, functions, classes, methods, arrow functions assigned to consts, TS interfaces/types/enums, call sites
-- [ ] Multi-repo indexer with sha256-based incremental re-index (changed re-parsed, deleted removed)
-- [ ] Resolver: imports → files (Python modules, JS relative paths with extension/index probing, package names across repos), names → symbols through imports/scope/`self`/`this`/base classes
-- [ ] BM25F search over name/qualname/signature/doc/comment fields with boosts, synonyms, abbreviation expansion
-- [ ] Embedding provider protocol + deterministic hashed embeddings; lexical/vector blending
-- [ ] Graph queries: def, refs, callers/callees (transitive with depth), deps, shortest path, impact, Tarjan SCC cycles, dead code, cross-repo edges, stats
+- [x] Python extractor: modules, classes, functions, methods, signatures, decorators, docstrings, line spans, module variables
+- [x] Python imports with absolute and relative resolution, aliasing, `__init__` packages, `src/` layouts
+- [x] Python call sites, attribute references, inheritance, scope-aware local-name filtering, comments
+- [x] JS/TS tokenizer: line/block comments, JSDoc, strings, template literals with nested expressions, regex literals
+- [x] JS/TS parser: ESM imports/exports/re-exports, `require`, `module.exports`, functions, classes, methods, arrow functions assigned to consts, TS interfaces/types/enums, call sites
+- [x] Multi-repo indexer with sha256-based incremental re-index (changed re-parsed, deleted removed)
+- [x] Resolver: imports → files (Python modules, JS relative paths with extension/index probing, package names across repos), names → symbols through imports/scope/`self`/`this`/base classes
+- [x] BM25F search over name/qualname/signature/doc/comment fields with boosts, synonyms, abbreviation expansion
+- [x] Embedding provider protocol + deterministic hashed embeddings; lexical/vector blending
+- [x] Graph queries: def, refs, callers/callees (transitive with depth), deps, shortest path, impact, Tarjan SCC cycles, dead code, cross-repo edges, stats
 
 ### Phase 3 — CLI and outputs
-- [ ] CLI subcommands with `--json`
-- [ ] DOT, mermaid and JSON graph export with focus/depth/repo filters
-- [ ] Search result snippets with line numbers
+- [x] CLI subcommands with `--json`
+- [x] DOT, mermaid and JSON graph export with focus/depth/repo filters
+- [x] Search result snippets with line numbers
 
 ### Phase 4 — tests, examples, docs
-- [ ] `examples/inventory_py` (Python) and `examples/storefront_ts` (JS/TS) sample repos with a planted import cycle and dead code each, conceptually mirroring each other
-- [ ] Unit tests: text utils, Python extractor, JS tokenizer/parser, store, incremental indexing, resolution, search, graph queries, exports
-- [ ] End-to-end CLI tests via `python -m code_indexer`
-- [ ] README with quickstart, CLI reference, Python API, architecture, interop
+- [x] `examples/inventory_py` (Python) and `examples/storefront_ts` (JS/TS) sample repos with a planted import cycle and dead code each, conceptually mirroring each other
+- [x] Unit tests: text utils, Python extractor, JS tokenizer/parser, store, incremental indexing, resolution, search, graph queries, exports
+- [x] End-to-end CLI tests via `python -m code_indexer`
+- [x] README with quickstart, CLI reference, Python API, architecture, interop
 
 ## Test strategy
 
@@ -122,3 +123,5 @@ mermaid, and JSON `{"nodes": [...], "edges": [...]}`. All CLI commands support `
 - Optional tree-sitter backend (lazy import) for exact JS/TS parsing.
 - Real embedding providers (sentence-transformers / API) through the provider protocol.
 - Watch mode for continuous incremental indexing.
+- Flow-sensitive type inference for receivers (return-type propagation, `this.x = new Y()` fields).
+- Distinguishing type-only imports (`import type`, `if TYPE_CHECKING:`) in the dependency graph.

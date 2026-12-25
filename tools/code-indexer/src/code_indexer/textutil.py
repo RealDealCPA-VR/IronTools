@@ -69,27 +69,31 @@ _SYN: dict[str, set[str]] = {}
 
 @lru_cache(maxsize=65536)
 def stem(word: str) -> str:
+    """A tiny, deterministic suffix stripper: plurals, -ing, -ed, and a trailing silent 'e'.
+
+    ``calculate``/``calculating``/``calculated`` all map to ``calculat``.
+    """
     w = word
     if len(w) <= 3 or w.isdigit():
         return w
     if w.endswith("ies") and len(w) > 4:
-        return w[:-3] + "y"
-    if w.endswith("sses"):
-        return w[:-2]
-    if w.endswith("es") and (w[-3] in "sxz" or w.endswith(("ches", "shes"))):
-        return w[:-2]
-    if w.endswith("s") and not w.endswith(("ss", "us", "is")):
-        return w[:-1]
-    if w.endswith("ing") and len(w) > 5:
-        base = w[:-3]
-        if len(base) > 2 and base[-1] == base[-2] and base[-1] not in "lsz":
-            base = base[:-1]
-        return base
-    if w.endswith("ed") and len(w) > 4:
-        base = w[:-2]
-        if len(base) > 2 and base[-1] == base[-2] and base[-1] not in "lsz":
-            base = base[:-1]
-        return base
+        w = w[:-3] + "y"
+    elif w.endswith("sses"):
+        w = w[:-2]
+    elif w.endswith("es") and (w[-3] in "sxz" or w.endswith(("ches", "shes"))):
+        w = w[:-2]
+    elif w.endswith("s") and not w.endswith(("ss", "us", "is")):
+        w = w[:-1]
+    elif w.endswith("ing") and len(w) > 5:
+        w = w[:-3]
+        if len(w) > 2 and w[-1] == w[-2] and w[-1] not in "lsz":
+            w = w[:-1]
+    elif w.endswith("ed") and len(w) > 4:
+        w = w[:-2]
+        if len(w) > 2 and w[-1] == w[-2] and w[-1] not in "lsz":
+            w = w[:-1]
+    if w.endswith("e") and len(w) > 4:
+        w = w[:-1]
     return w
 
 

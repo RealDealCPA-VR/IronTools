@@ -461,7 +461,7 @@ class JsParser:
                 j = end + 1
                 continue
             if tk.value == "*" and self.is_(j + 1, "as") and self.is_id(j + 2):
-                bindings.append((None, self.toks[j + 2].value))
+                bindings.append(("*", self.toks[j + 2].value))
                 j += 3
                 continue
             if tk.kind == "id" and tk.value not in ("type",):
@@ -694,7 +694,7 @@ class JsParser:
             if self.toks[j].value in ("extends", "implements", ","):
                 k = j + 1
                 parts = []
-                while self.is_id(k) or self.is_(k, "."):
+                while (self.is_id(k) and self.toks[k].value not in ("extends", "implements")) or self.is_(k, "."):
                     parts.append(self.toks[k].value)
                     k += 1
                 if parts:
