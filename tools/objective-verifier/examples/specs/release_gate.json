@@ -1,0 +1,14 @@
+{
+  "objective": "Q4 release artifacts complete",
+  "root": "../workspace",
+  "partial_threshold": 0.6,
+  "checks": {"all": [
+    {"id": "report-exists", "type": "file_exists", "path": "out/report.csv", "critical": true},
+    {"id": "report-big-enough", "type": "csv_row_count", "path": "out/report.csv", "op": "gte", "value": 50, "weight": 1},
+    {"id": "pdf-exists", "type": "file_exists", "path": "out/report.pdf", "weight": 1},
+    {"id": "summary-ok", "type": "json_path", "path": "out/summary.json", "json_path": "$.status", "value": "ok", "weight": 2},
+    {"id": "currency", "type": "json_path", "path": "out/summary.json", "json_path": "$.currency", "op": "in", "value": ["EUR", "USD"], "weight": 2},
+    {"id": "no-debug", "type": "json_path", "path": "config.json", "json_path": "$.debug", "op": "eq", "value": false, "weight": 2},
+    {"id": "trace-clean", "type": "trace_no_errors", "trace": "../traces/agent_honest.jsonl", "weight": 2}
+  ]}
+}

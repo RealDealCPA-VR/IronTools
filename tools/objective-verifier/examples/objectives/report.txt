@@ -1,0 +1,10 @@
+The file out/report.csv exists with at least 10 rows.
+out/report.csv has columns invoice_id, customer and amount.
+Column amount in out/report.csv sums to approximately 1234.5 ± 0.01.
+In out/summary.json, status is "ok" and the total in out/summary.json is approximately 1234.5 ± 0.01.
+config.json has debug set to false.
+The log out/run.log does not contain "Traceback".
+The directory out/charts contains at least 3 .png files.
+Table invoices has 12 rows.
+The command `${python} -c "print('hello')"` prints "hello".
+The report should look professional.

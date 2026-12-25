@@ -1,0 +1,26 @@
+{
+  "objective": "December invoice report is ready",
+  "root": "../workspace",
+  "vars": {"out": "out"},
+  "checks": {"all": [
+    {"id": "report-exists", "type": "file_exists", "path": "${out}/report.csv", "kind": "file", "non_empty": true, "critical": true},
+    {"id": "report-rows", "type": "csv_row_count", "path": "${out}/report.csv", "op": "gte", "value": 10},
+    {"id": "report-columns", "type": "csv_columns", "path": "${out}/report.csv", "required": ["invoice_id", "customer", "amount"]},
+    {"id": "amount-filled", "type": "csv_column", "path": "${out}/report.csv", "column": "amount", "aggregate": "not_empty"},
+    {"id": "ids-unique", "type": "csv_column", "path": "${out}/report.csv", "column": "invoice_id", "aggregate": "unique"},
+    {"id": "csv-total", "type": "csv_column", "path": "${out}/report.csv", "column": "amount", "aggregate": "sum", "op": "approx", "value": 1234.5, "abs_tol": 0.01},
+    {"id": "summary-status", "type": "json_path", "path": "${out}/summary.json", "json_path": "$.status", "value": "ok"},
+    {"id": "summary-total", "type": "numeric", "path": "${out}/summary.json", "json_path": "$.total", "op": "approx", "value": 1234.5, "abs_tol": 0.005},
+    {"id": "debug-off", "type": "json_path_equals", "path": "config.json", "json_path": "$.debug", "value": false},
+    {"id": "log-clean", "type": "file_contains", "path": "${out}/run.log", "regex": "Traceback|ERROR", "negate": true},
+    {"id": "charts", "type": "dir_listing", "path": "${out}/charts", "include": "*.png", "op": "gte", "count": 3},
+    {"id": "db-invoices", "type": "sqlite_query", "db": "data/app.db", "query": "SELECT COUNT(*) FROM invoices", "value": 12},
+    {"id": "db-matches-csv", "type": "sqlite_query", "db": "data/app.db", "query": "SELECT ROUND(SUM(amount), 2) FROM invoices", "op": "approx", "value": 1234.5, "abs_tol": 0.01},
+    {"id": "chart-unchanged", "type": "file_hash", "path": "${out}/charts/totals.png", "sha256": "6cac6088d0ad583ed0e09f29d4a382a6c879aa4d43cc7b7d4f652d4246a3bec5"},
+    {"id": "validator", "type": "command", "argv": ["${python}", "-c", "import csv,sys; rows=list(csv.DictReader(open('out/report.csv'))); print('rows', len(rows)); sys.exit(0 if rows else 1)"], "stdout_contains": "rows 12", "timeout": 30},
+    {"any": [
+      {"id": "trace-success", "type": "trace_status", "trace": "../traces/agent_honest.jsonl", "status": "success"},
+      {"id": "trace-wrote", "type": "trace_tool_called", "trace": "../traces/agent_honest.jsonl", "tool": "write_file", "min_count": 2, "ok": true}
+    ], "weight": 2}
+  ]}
+}

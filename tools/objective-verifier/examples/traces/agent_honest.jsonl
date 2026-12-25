@@ -1,0 +1,8 @@
+{"v":1,"run_id":"run-honest","seq":0,"ts":1797757200.0,"type":"run_start","data":{"goal":"Build the December invoice report in out/","agent":"billing-agent","inputs":{"month":"2026-12"}}}
+{"v":1,"run_id":"run-honest","seq":1,"ts":1797757201.0,"type":"tool_call","span_id":"s1","data":{"tool":"query_db","args":{"sql":"SELECT * FROM invoices"},"call_id":"c1"}}
+{"v":1,"run_id":"run-honest","seq":2,"ts":1797757201.2,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":true,"output":"12 rows","latency_ms":12.0}}
+{"v":1,"run_id":"run-honest","seq":3,"ts":1797757202.0,"type":"tool_call","span_id":"s2","data":{"tool":"write_file","args":{"path":"out/report.csv"},"call_id":"c2"}}
+{"v":1,"run_id":"run-honest","seq":4,"ts":1797757202.1,"type":"tool_result","span_id":"s2","data":{"call_id":"c2","ok":true,"output":"written","latency_ms":2.0}}
+{"v":1,"run_id":"run-honest","seq":5,"ts":1797757202.5,"type":"tool_call","span_id":"s3","data":{"tool":"write_file","args":{"path":"out/summary.json"},"call_id":"c3"}}
+{"v":1,"run_id":"run-honest","seq":6,"ts":1797757202.6,"type":"tool_result","span_id":"s3","data":{"call_id":"c3","ok":true,"output":"written","latency_ms":1.5}}
+{"v":1,"run_id":"run-honest","seq":7,"ts":1797757203.0,"type":"run_end","data":{"status":"success","outcome":{"rows":12,"total":1234.5},"summary":"I created out/report.csv with 12 rows and wrote the totals to out/summary.json."}}

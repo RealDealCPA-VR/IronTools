@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-objective-verifier"
+version = "0.1.0"
+description = "Independently determines whether a requested outcome was actually achieved, trusting evidence, not claims."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+irontools-objective-verifier = "objective_verifier.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

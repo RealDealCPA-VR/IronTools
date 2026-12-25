@@ -1,0 +1,9 @@
+{
+  "objective": "Summary agrees with the CSV (python predicate, opt-in)",
+  "root": "../workspace",
+  "checks": [
+    {"id": "totals-agree", "type": "python",
+     "code": "import csv\nrows = list(csv.DictReader(open(root / 'out' / 'report.csv')))\nresult = abs(sum(float(r['amount']) for r in rows) - load_json('out/summary.json')['total']) < 0.01"},
+    {"id": "count-agrees", "type": "python", "expr": "load_json('out/summary.json')['count'] == 12"}
+  ]
+}

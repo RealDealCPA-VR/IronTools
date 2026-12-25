@@ -1,0 +1,13 @@
+invoice_id,customer,amount,currency
+INV-0001,Acme GmbH,120.5,EUR
+INV-0002,Globex,79.5,EUR
+INV-0003,Initech,310.0,EUR
+INV-0004,Umbrella,45.25,EUR
+INV-0005,Hooli,99.99,EUR
+INV-0006,Stark Ind,150.01,EUR
+INV-0007,Wayne Ent,60.0,EUR
+INV-0008,Acme GmbH,88.8,EUR
+INV-0009,Soylent,12.2,EUR
+INV-0010,Tyrell,140.25,EUR
+INV-0011,Cyberdyne,70.0,EUR
+INV-0012,Globex,58.0,EUR

@@ -1,0 +1,9 @@
+{
+  "debug": false,
+  "retries": 3,
+  "output_dir": "out",
+  "features": {
+    "charts": true,
+    "email": false
+  }
+}

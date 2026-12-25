@@ -1,0 +1,8 @@
+{
+  "status": "ok",
+  "count": 12,
+  "total": 1234.5,
+  "currency": "EUR",
+  "top_customer": "Initech",
+  "generated_by": "billing-agent"
+}
