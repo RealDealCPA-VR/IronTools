@@ -267,20 +267,24 @@ def test_mcp_framing_resilience_stdout_isolation_and_bool_rejection(irontools_re
     parsed_noisy = json.loads(out_noisy.strip())
     assert parsed_noisy["id"] == 4 and parsed_noisy["result"]["isError"] is False
 
-    # 5. Bool values rejected for integer/numeric params across tools
+    # 5. Bool/non-bool strict type rejection across MCP tools
     srv4 = IronToolsMcpServer(workspace=irontools_repo_root)
     trace_fail = "tools/flight-recorder/examples/runs/demo-invoice-failure.jsonl"
     py_repo = "tools/code-indexer/examples/inventory_py"
     for tool_name, bad_args in (
+        ("flight_recorder_validate", {"path": trace_fail, "strict_types": "false"}),
+        ("flight_recorder_validate", {"path": trace_fail, "strict_types": 1}),
         ("flight_recorder_timeline", {"path": trace_fail, "max_depth": True}),
         ("code_indexer_search", {"repo": py_repo, "query": "price", "limit": True}),
         ("code_indexer_impact", {"repo": py_repo, "symbol": "apply_discount", "depth": False}),
         ("context_optimizer_pack", {"task": "price", "texts": [{"text": "abc"}], "budget": True}),
+        ("knowledge_compiler_compile", {"paths": ["tools/knowledge-compiler/examples"], "export_mcp": "false"}),
+        ("exception_engine_analyze", {"path": trace_fail, "include_runbooks": "false"}),
         ("workflow_distiller_analyze", {"paths": [trace_fail], "min_examples": True}),
         ("workflow_distiller_analyze", {"paths": [trace_fail], "threshold": True}),
     ):
         res = _call_tool(srv4, tool_name, bad_args)
-        assert res["isError"] is True, f"expected bool rejection for {tool_name}({bad_args})"
+        assert res["isError"] is True, f"expected strict type rejection for {tool_name}({bad_args})"
 
 
 # ---------------------------------------------------------------------------
@@ -684,9 +688,10 @@ def test_mcp_flight_recorder_import_formats_and_confinement(
     assert "escapes workspace" in json.loads(escape_res["content"][0]["text"])["error"]
     assert not (tmp_path / "escaped.jsonl").exists()
 
-    # URL scheme rejected in gui_mapper_tree (no SSRF)
-    ssrf_res = _call_tool(srv, "gui_mapper_tree", {"path": "http://127.0.0.1:9222/json"})
-    assert ssrf_res["isError"] is True
+    # URL schemes (including cdp://) rejected in gui_mapper_tree and gui_mapper_export_tools (no SSRF)
+    for url_arg in ("http://127.0.0.1:9222/json", "ws://127.0.0.1:9222/devtools", "cdp://127.0.0.1:9222"):
+        assert _call_tool(srv, "gui_mapper_tree", {"path": url_arg})["isError"] is True
+        assert _call_tool(srv, "gui_mapper_export_tools", {"path": url_arg})["isError"] is True
 
 
 def test_mcp_wheel_installed_resources_without_repo_root(

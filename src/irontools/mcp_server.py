@@ -279,7 +279,7 @@ _CODE_INDEXER_LANG_MAP: dict[str, str] = {
 }
 
 _GUI_MAPPER_FORMATS: tuple[str, ...] = ("auto", "tree", "generic", "uia", "ax", "atspi", "html", "cdp")
-_URL_PREFIXES: tuple[str, ...] = ("http://", "https://", "ws://", "wss://")
+_URL_PREFIXES: tuple[str, ...] = ("http://", "https://", "ws://", "wss://", "cdp://")
 
 
 class McpParamError(ValueError):
@@ -980,7 +980,7 @@ class IronToolsMcpServer:
         path = self._resolve_path(self._req_str(args, "path"))
         if not path.is_file():
             raise FileNotFoundError(f"trace file not found: {path}")
-        strict = bool(args.get("strict_types", False))
+        strict = self._opt_bool(args, "strict_types", False)
         return fr.validate_file(path, strict_types=strict).to_dict()
 
     def _tool_fr_timeline(self, args: dict[str, Any]) -> dict[str, Any]:
@@ -1313,7 +1313,8 @@ class IronToolsMcpServer:
             "validation": report.to_dict(),
             "procedures": [{"id": p.id, "title": p.title, "steps": len(p.steps)} for p in bundle.procedures],
         }
-        if bool(args.get("export_mcp", True)):
+        export_mcp = self._opt_bool(args, "export_mcp", True)
+        if export_mcp:
             out["mcp"] = kc.to_mcp(bundle)
         return out
 
@@ -1549,7 +1550,7 @@ class IronToolsMcpServer:
         if not path.is_file():
             raise FileNotFoundError(f"file not found: {path}")
         fmt = str(args.get("format", "auto"))
-        include_runbooks = bool(args.get("include_runbooks", True))
+        include_runbooks = self._opt_bool(args, "include_runbooks", True)
         events = ee.parse_file(path, fmt=fmt)
         store = ee.Store(":memory:")
         try:

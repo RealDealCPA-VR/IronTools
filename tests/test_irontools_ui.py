@@ -95,6 +95,89 @@ def ui_workspace(irontools_repo_root: Path, tmp_path: Path) -> Path:
         ),
         encoding="utf-8",
     )
+    (specs_dir / "numeric_rce_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Disallowed numeric argv RCE",
+                "checks": {
+                    "all": [
+                        {"id": "num-rce", "type": "numeric", "argv": ["python", "-c", "print(42)"], "value": 42},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (specs_dir / "port_open_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Disallowed port_open alias probe",
+                "checks": {
+                    "all": [
+                        {"id": "probe-port", "type": "port_open", "port": 80},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (specs_dir / "process_probe_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Disallowed process_running probe",
+                "checks": {
+                    "all": [
+                        {"id": "probe-proc", "type": "process_running", "name": "python"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (specs_dir / "subdir_root_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Legitimate spec with workspace-internal root",
+                "root": "../verify_ws",
+                "checks": {
+                    "all": [
+                        {"id": "csv-exists", "type": "file_exists", "path": "out/report.csv", "non_empty": True},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    nested_spec_dir = ws / "a" / "b"
+    nested_spec_dir.mkdir(parents=True)
+    (nested_spec_dir / "root_bypass_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Attempt root overwrite bypass",
+                "root": ".",
+                "checks": {
+                    "all": [
+                        {"id": "bypass-read", "type": "file_contains", "path": "../../outside_secret.jsonl", "text": "secret"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (nested_spec_dir / "root_escape3_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Escape 3 levels up from a/b",
+                "root": ".",
+                "checks": {
+                    "all": [
+                        {"id": "escape-read", "type": "file_contains", "path": "../../../outside_secret.jsonl", "text": "secret"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
 
     # Train a compact decision-distiller model inside workspace
     dd = import_tool("decision-distiller")
@@ -108,6 +191,10 @@ def ui_workspace(irontools_repo_root: Path, tmp_path: Path) -> Path:
     models_dir = ws / "models"
     models_dir.mkdir()
     dd.DecisionModel.train(ds, seed=0, target_accuracy=0.9).save(models_dir / "expense_model.json")
+    (models_dir / "corrupt_model.json").write_text(
+        json.dumps({"tree": {}, "schema": {}, "classes": []}),
+        encoding="utf-8",
+    )
 
     # Build a real model-profiler run directory and JSON report with cost metrics
     mp = import_tool("model-profiler")
@@ -120,6 +207,9 @@ def ui_workspace(irontools_repo_root: Path, tmp_path: Path) -> Path:
         seed=0,
         out=str(prof_dir),
     )
+    bad_meta_prof = ws / "bad_meta_profiler_run"
+    shutil.copytree(prof_dir, bad_meta_prof)
+    (bad_meta_prof / "run.json").write_text("[]\n", encoding="utf-8")
     (ws / "profiler_cost_report.json").write_text(
         json.dumps(
             {
@@ -306,6 +396,10 @@ def test_ui_security_path_traversal_and_error_codes(ui_server: tuple[IronToolsHT
         "/api/verify?spec=specs/escape_spec.json&root=verify_ws",
         "/api/verify?spec=specs/escape_root_spec.json",
         "/api/verify?spec=specs/cmd_spec.json&root=verify_ws",
+        "/api/verify?spec=specs/numeric_rce_spec.json&root=verify_ws",
+        "/api/verify?spec=specs/port_open_spec.json&root=verify_ws",
+        "/api/verify?spec=specs/process_probe_spec.json&root=verify_ws",
+        "/api/verify?spec=a/b/root_escape3_spec.json",
         "/api/verify?claim=" + urllib.parse.quote("I created ../outside_secret.jsonl"),
         "/api/decisions?path=../outside_model.json",
         "/api/profiler?path=..",
@@ -363,6 +457,20 @@ def test_ui_verify_decisions_and_profiler_endpoints(ui_server: tuple[IronToolsHT
     assert len(v2["checks"]) == 2
     assert all(c["status"] == "pass" for c in v2["checks"])
 
+    # 2b. /api/verify: spec with internal root="../verify_ws" (no &root= param) respects spec root
+    st_v2b, _, v2b = _http_get_json(f"{base}/api/verify?spec=specs/subdir_root_spec.json")
+    assert st_v2b == 200
+    assert v2b["verdict"] == "ACHIEVED"
+    assert v2b["passed"] is True
+    assert v2b["root"] == "verify_ws"
+
+    # 2c. /api/verify: nested spec at a/b with root="." cannot escape via ../../ to ws.parent
+    st_v2c, _, v2c = _http_get_json(f"{base}/api/verify?spec=a/b/root_bypass_spec.json")
+    assert st_v2c == 200
+    assert v2c["verdict"] != "ACHIEVED"
+    assert v2c["passed"] is False
+    assert v2c["root"] == "a/b"
+
     # 3. /api/decisions: load decision-distiller JSON model
     st_d, _, dec = _http_get_json(f"{base}/api/decisions?path=" + urllib.parse.quote("models/expense_model.json"))
     assert st_d == 200
@@ -374,12 +482,13 @@ def test_ui_verify_decisions_and_profiler_endpoints(ui_server: tuple[IronToolsHT
     assert dec["confidence_summary"]["total_rules"] == len(dec["rules"])
     assert dec["confidence_summary"]["cv_accuracy"] >= 0.8
 
-    # Invalid decision model JSON returns 400
-    st_bad_d, _, err_bad_d = _http_get_json(
-        f"{base}/api/decisions?path=" + urllib.parse.quote("specs/ok_spec.json")
-    )
-    assert st_bad_d == 400
-    assert "error" in err_bad_d
+    # Invalid/corrupt decision model JSON returns 400 (never 500)
+    for bad_model_path in ("specs/ok_spec.json", "models/corrupt_model.json"):
+        st_bad_d, _, err_bad_d = _http_get_json(
+            f"{base}/api/decisions?path=" + urllib.parse.quote(bad_model_path)
+        )
+        assert st_bad_d == 400, f"expected 400 for {bad_model_path}, got {st_bad_d}: {err_bad_d}"
+        assert "error" in err_bad_d
 
     # 4. /api/profiler: real model-profiler run directory
     st_p1, _, prof1 = _http_get_json(f"{base}/api/profiler?path=profiler_run")
@@ -388,6 +497,11 @@ def test_ui_verify_decisions_and_profiler_endpoints(ui_server: tuple[IronToolsHT
     assert len(prof1["models"]) == 3
     assert len(prof1["pareto_frontier"]) >= 1
     assert prof1["routing"] is not None
+
+    # Non-dict run.json in profiler directory returns 400 (never 500)
+    st_pbad, _, err_pbad = _http_get_json(f"{base}/api/profiler?path=bad_meta_profiler_run")
+    assert st_pbad == 400
+    assert "run.json" in err_pbad["error"]
 
     # 5. /api/profiler: JSON report with cost metrics + exact Pareto frontier check
     st_p2, _, prof2 = _http_get_json(f"{base}/api/profiler?path=profiler_cost_report.json")
@@ -441,6 +555,7 @@ def test_ui_dashboard_html_escapes_script_breakout() -> None:
     assert "escapeHtml(tip)" in html
     assert "escapeHtml(d.verdict)" in html
     assert "escapeHtml(r.decision)" in html
+    assert "m[paretoFlag]" in html
 
 
 def test_ui_symlink_escape_confined(

@@ -72,7 +72,10 @@ def _safe_json_for_script(value: Any) -> str:
     )
 
 
-_BLOCKED_UI_CHECK_TYPES = frozenset({"command", "python", "http_get"})
+_BLOCKED_UI_CHECK_TYPES = frozenset(
+    {"command", "python", "http_get", "port_listening", "process_running"}
+)
+_BLOCKED_UI_PARAM_KEYS = frozenset({"argv", "cmd", "url"})
 _PATH_CHECK_KEYS = ("path", "db", "trace", "baseline", "target", "cwd", "file", "dir")
 
 
@@ -81,14 +84,21 @@ def _validate_objective_confinement(obj: Any, ws_root: Path) -> None:
     resolved_root = Path(obj.root).resolve()
     if not resolved_root.is_relative_to(ws_root):
         raise PermissionError(f"objective root escapes workspace boundary: {obj.root!r}")
+    ov_checks_mod = importlib.import_module("objective_verifier.checks")
     for chk in obj.leaves():
-        ctype = str(chk.type).strip().lower()
+        raw_ctype = str(chk.type).strip().lower()
+        ctype = str(ov_checks_mod.resolve_type(raw_ctype)).strip().lower()
         if ctype in _BLOCKED_UI_CHECK_TYPES:
             raise PermissionError(f"check type {chk.type!r} is disabled in the read-only Web UI")
+        for blocked_key in _BLOCKED_UI_PARAM_KEYS:
+            if blocked_key in chk.params:
+                raise PermissionError(
+                    f"check {chk.id!r} parameter {blocked_key!r} is disabled in the read-only Web UI"
+                )
         for key in _PATH_CHECK_KEYS:
             raw_val = chk.params.get(key)
-            if isinstance(raw_val, str) and raw_val.strip():
-                resolved_target = obj.resolve_path(raw_val).resolve()
+            if raw_val is not None and str(raw_val).strip():
+                resolved_target = obj.resolve_path(str(raw_val)).resolve()
                 if not resolved_target.is_relative_to(ws_root):
                     raise PermissionError(f"check {chk.id!r} path escapes workspace boundary: {raw_val!r}")
 
@@ -168,8 +178,16 @@ def _load_profiler_data(target: Path, ws_root: Path) -> dict[str, Any]:
                 if not cand.resolve().is_relative_to(ws_root):
                     raise PermissionError(f"profiler file escapes workspace boundary: {fname!r}")
         results = mp.load_results(target)
-        meta = mp_store.load_meta(target)
-        seed = int((meta.get("config") or {}).get("seed", 0) or 0)
+        try:
+            raw_meta = mp_store.load_meta(target)
+        except ValueError as exc:
+            raise ValueError(f"invalid profiler run.json: {exc}") from exc
+        if not isinstance(raw_meta, dict):
+            raise ValueError("profiler run.json must be a JSON object")
+        meta = raw_meta
+        cfg = meta.get("config")
+        raw_seed = cfg.get("seed", 0) if isinstance(cfg, dict) else 0
+        seed = raw_seed if isinstance(raw_seed, int) and not isinstance(raw_seed, bool) else 0
         agg = mp.aggregate(results, seed=seed, n_resamples=200)
         routing_dict = mp.build_routing_table(agg, results=results, seed=seed).to_dict()
         categories = mp_metrics.categories_of(agg)
@@ -1219,9 +1237,11 @@ function renderParetoSvg(data, axisChoice) {{
 function renderProfilerView(d) {{
   const out = document.getElementById("prof-output");
   const axisChoice = document.getElementById("prof-axis").value || "auto";
+  const xKey = axisChoice === "auto" ? (d.x_metric || "latency_p50_ms") : axisChoice;
+  const paretoFlag = xKey === "cost_per_item" ? "pareto_cost" : "pareto_latency";
   const models = d.models || [];
   const topAcc = models.length ? Math.max(...models.map((m) => Number(m.accuracy || 0))) : 0;
-  const frontCount = (d.pareto_frontier || []).length;
+  const frontCount = models.filter((m) => Boolean(m[paretoFlag])).length;
   out.innerHTML = `
     <div class="kpi-row">
       <div class="kpi"><div class="label">Models</div><div class="val">${{escapeHtml(models.length)}}</div></div>
@@ -1241,7 +1261,7 @@ function renderProfilerView(d) {{
             <td>${{escapeHtml(Number(m.latency_p95_ms || 0).toFixed(1))}} ms</td>
             <td>$${{escapeHtml(Number(m.cost_per_item || 0).toFixed(6))}}</td>
             <td>${{escapeHtml((Number(m.failure_rate || 0) * 100).toFixed(1))}}%</td>
-            <td><span class="pill ${{m.pareto ? "ok" : ""}}">${{m.pareto ? "PARETO" : "dominated"}}</span></td>
+            <td><span class="pill ${{m[paretoFlag] ? "ok" : ""}}">${{m[paretoFlag] ? "PARETO" : "dominated"}}</span></td>
           </tr>
         `).join("")}}
       </tbody>
@@ -1662,8 +1682,8 @@ class IronToolsUIHandler(BaseHTTPRequestHandler):
             _validate_objective_confinement(obj_arg, ws_root)
 
         rel_trace = trace_path.relative_to(ws_root).as_posix() if trace_path is not None else None
-        effective_root_resolved = Path(obj_arg.root).resolve() if obj_arg is not None else root_path
-        rel_root = effective_root_resolved.relative_to(ws_root).as_posix() or "."
+        run_root = Path(obj_arg.root).resolve() if obj_arg is not None else root_path
+        rel_root = run_root.relative_to(ws_root).as_posix() or "."
         rel_spec = spec_path.relative_to(ws_root).as_posix() if spec_path is not None else None
 
         if trace_path is not None or raw_claim:
@@ -1676,7 +1696,7 @@ class IronToolsUIHandler(BaseHTTPRequestHandler):
                 pre_compiled = ov.compile_objective(
                     ov_cc_mod.claim_to_clauses(claim_preview_text),
                     trace=str(trace_path) if trace_path is not None else None,
-                    root=root_path,
+                    root=run_root,
                 )
                 if pre_compiled.clauses:
                     _validate_objective_confinement(pre_compiled.objective, ws_root)
@@ -1685,7 +1705,7 @@ class IronToolsUIHandler(BaseHTTPRequestHandler):
                 claim_text=raw_claim or None,
                 trace=trace_path,
                 objective=obj_arg,
-                root=root_path,
+                root=run_root,
                 allow_python=False,
             )
             cc_dict = cc.to_dict()
@@ -1725,7 +1745,7 @@ class IronToolsUIHandler(BaseHTTPRequestHandler):
             )
             return
 
-        vr = ov.verify(obj_arg, root=root_path, allow_python=False)
+        vr = ov.verify(obj_arg, root=run_root, allow_python=False)
         vr_dict = vr.to_dict()
         checks, evidence = _flatten_verify_checks(vr_dict, None, None)
         self._send_json(
@@ -1758,7 +1778,10 @@ class IronToolsUIHandler(BaseHTTPRequestHandler):
         if not fpath.is_file():
             raise FileNotFoundError(f"decision model file not found: {raw_path}")
         dd = import_tool("decision-distiller")
-        model = dd.DecisionModel.load(fpath)
+        try:
+            model = dd.DecisionModel.load(fpath)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"invalid decision-distiller model {raw_path}: {exc}") from exc
         rules = dd.extract_rules(model)
         metrics = model.metrics or {}
         cv = metrics.get("cv") or {}
