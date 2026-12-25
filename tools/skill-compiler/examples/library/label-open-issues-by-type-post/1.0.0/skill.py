@@ -7,6 +7,7 @@ Recompile from traces instead of editing by hand.
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Callable, Mapping
 
 NAME = 'label-open-issues-by-type-post'
@@ -27,7 +28,12 @@ def _s(value: Any) -> str:
 
 
 def _num(value: Any, kind: str) -> Any:
-    number = float(str(value).strip().replace(",", ""))
+    try:
+        number = float(str(value).strip().replace(",", ""))
+    except ValueError:
+        raise SkillError(f"not a number: {value!r}") from None
+    if not math.isfinite(number):
+        raise SkillError(f"not a finite number: {value!r}")
     return int(number) if kind == "int" else number
 
 
@@ -37,7 +43,10 @@ def _basename(value: Any) -> str:
 
 def _dirname(value: Any) -> str:
     text = str(value).replace("\\", "/").rstrip("/")
-    return text.rsplit("/", 1)[0] if "/" in text else ""
+    if "/" not in text:
+        return ""
+    head = text.rsplit("/", 1)[0]
+    return head or "/"
 
 
 def _truthy(value: Any) -> bool:

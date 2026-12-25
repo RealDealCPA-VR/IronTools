@@ -29,7 +29,17 @@ SKILL = _load_skill()
 
 
 def _norm(value):
-    return json.loads(json.dumps(value, sort_keys=True))
+    return json.loads(json.dumps(value, sort_keys=True, default=str))
+
+
+def _same(a, b):
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    return a == b
 
 
 class MockTools:
@@ -46,7 +56,7 @@ class MockTools:
         assert self.pos < len(self.expected), f"unexpected extra call {name}({kwargs})"
         exp = self.expected[self.pos]
         assert exp["tool"] == name, f"call #{self.pos}: expected tool {exp['tool']}, got {name}"
-        assert _norm(kwargs) == _norm(exp["args"]), f"call #{self.pos} {name}: args differ"
+        assert _same(_norm(kwargs), _norm(exp["args"])), f"call #{self.pos} {name}: args differ"
         self.pos += 1
         return copy.deepcopy(exp["output"])
 
@@ -62,7 +72,7 @@ def test_replays_source_trace(fixture):
     outcome = SKILL.run(case["params"], tools)
     assert tools.pos == len(case["calls"]), "skill stopped before making every recorded call"
     if case["check_outcome"]:
-        assert _norm(outcome) == _norm(case["outcome"])
+        assert _same(_norm(outcome), _norm(case["outcome"]))
 
 
 def test_has_fixtures():
@@ -86,6 +96,8 @@ def test_missing_required_parameters_rejected():
 
 
 def test_missing_tool_reported():
+    if not FIXTURES:
+        pytest.skip("no fixtures")
     case = _case(FIXTURES[0])
     if not case["calls"]:
         pytest.skip("first fixture makes no calls")

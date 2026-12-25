@@ -11,7 +11,7 @@ from .executor import CheckResult, check_fixture, make_fixture
 from .extract import TraceSteps, extract_steps, rejection_reasons
 from .generalize import Generalizer
 from .loops import detect_loops, learn_bodies
-from .program import Program
+from .program import Program, validate_skill_name
 from .quality import score_program
 from .trace import Run, TraceError, expand_paths, load_run
 
@@ -61,6 +61,7 @@ class CompileResult:
 
         if self.program is None:
             raise ValueError("nothing to write: compilation produced no program")
+        validate_skill_name(self.program.name)
         if version:
             self.program.version = version
         return write_package(self.program, self.fixtures, Path(out_dir) / self.program.name)
@@ -89,20 +90,30 @@ def _load_all(sources: Sequence[str | Path | Run]) -> tuple[list[Run], dict[str,
 def compile_traces(sources: Sequence[str | Path | Run], options: CompileOptions | None = None) -> CompileResult:
     """Compile one or more IronTrace runs of the same task into a skill program."""
     opts = options or CompileOptions()
-    runs, rejected = _load_all(sources)
+    if opts.name is not None:
+        validate_skill_name(opts.name)
+    runs, load_errors = _load_all(sources)
+    rejected = dict(load_errors)
+    given = len(runs) + len(load_errors)
     usable: list[TraceSteps] = []
+
+    def _reject(run: Run, reasons: list[str]) -> None:
+        key = run.label
+        if key in rejected:
+            key = run.path or f"{run.label}#{len(rejected)}"
+        rejected[key] = reasons
+
     for run in runs:
         reasons = rejection_reasons(run, include_llm=opts.include_llm)
         if reasons:
-            rejected[run.label] = reasons
+            _reject(run, reasons)
             continue
         ts = extract_steps(run, include_llm=opts.include_llm)
         if not ts.steps:
-            rejected[run.label] = ["no successful tool calls left after removing failed ones"]
+            _reject(run, ["no successful tool calls left after removing failed ones"])
             continue
         usable.append(ts)
     result = CompileResult(program=None, accepted=[t.label for t in usable], rejected=rejected)
-    given = len(runs) + sum(1 for k in rejected if k not in {r.label for r in runs})
     if len(usable) < max(1, opts.min_traces):
         result.reasons.append(
             f"need at least {max(1, opts.min_traces)} successful trace(s), got {len(usable)}"
@@ -121,7 +132,6 @@ def compile_traces(sources: Sequence[str | Path | Run], options: CompileOptions 
     slots: list[Slot] = align(nodes)
     cons = consistency(slots, len(usable))
     result.alignment = describe_alignment(slots, len(usable))
-    loop_sigs = {s.sig for s in slots if s.is_loop}
     for s in slots:
         if s.is_loop and len(s.present()) < len(usable):
             result.reasons.append(f"loop {s.sig} is missing from some traces (optional loops are not supported)")
@@ -130,7 +140,6 @@ def compile_traces(sources: Sequence[str | Path | Run], options: CompileOptions 
             f"inconsistent step sequences: only {cons:.0%} of aligned steps occur in every trace "
             f"(minimum {opts.min_consistency:.0%}); these traces may not be the same task"
         )
-    del loop_sigs
 
     gen = Generalizer(usable, slots, name=opts.name, description=opts.description)
     program = gen.run()

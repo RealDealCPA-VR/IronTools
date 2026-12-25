@@ -17,7 +17,7 @@ from typing import Any, Callable
 from .align import Slot
 from .extract import TraceSteps
 from .loops import LoopNode, StepNode
-from .program import LoopSpec, Parameter, Program, Spec, StepSpec
+from .program import LoopSpec, Parameter, Program, Spec, StepSpec, validate_skill_name
 from .values import (
     Context,
     EvalError,
@@ -211,7 +211,13 @@ class Generalizer:
             pattern = [truthy(t.inputs.get(key)) for t in self.traces]
             if all(pattern[t] == (t in present) for t in range(self.n)):
                 return {"ref": f"params.{key}"}
-        name = f"include_{label}"
+        base = f"include_{label}"
+        name = base
+        k = 2
+        while (name in self.condition_params or name in self.promoted
+               or any(name in c.params for c in self.ctx)):
+            name = f"{base}_{k}"
+            k += 1
         self.condition_params[name] = {t: (t in present) for t in range(self.n)}
         for t in range(self.n):
             self.ctx[t].params[name] = t in present
@@ -249,7 +255,7 @@ class Generalizer:
         returns, complete = self._returns()
         params = self._parameters(specs, returns)
         goal = self.traces[0].run.goal
-        name = self.name or slugify(goal or self.traces[0].run.agent or "skill")
+        name = validate_skill_name(self.name) if self.name is not None else slugify(goal or self.traces[0].run.agent or "skill")
         desc = self.description or (goal or f"Skill compiled from {self.traces[0].run.agent} runs")
         return Program(
             name=name,

@@ -198,3 +198,69 @@ def test_py_expr_round_trip() -> None:
         "def _basename(v): return str(v).replace('\\\\', '/').rstrip('/').rsplit('/', 1)[-1]\n", helpers)
     value = eval(code, {**helpers, "params": ctx.params, "s1": ["u", 2], "s2": "41"})  # noqa: S307
     assert value == evaluate(expr, ctx)
+    assert py_expr({"template": []}) == "''"
+
+
+def test_codegen_escapes_windows_paths_and_triple_quotes(trace_factory, tmp_path: Path) -> None:
+    import ast
+    from skill_compiler.gate import run_tests
+
+    goal = 'Clean C:\\Users\\alice\\temp and handle """triple""" & trailing"'
+    t = trace_factory(
+        "win",
+        {"path": r"C:\Users\alice\file.txt"},
+        [("tool", "clean", {"p": r"C:\Users\alice\file.txt"}, "ok")],
+        outcome="ok",
+        goal=goal,
+    )
+    res = compile_traces([t], CompileOptions(name="clean-win-paths"))
+    assert res.ok, res.reasons
+    pkg = res.write(tmp_path)
+    code = (pkg / "skill.py").read_text(encoding="utf-8")
+    ast.parse(code)
+    gate = run_tests(pkg, timeout=120)
+    assert gate.ok, gate.output
+
+
+def test_path_traversal_name_rejected(trace_factory) -> None:
+    t = trace_factory("ok", {"x": "a"}, [("tool", "run", {"x": "a"}, "done")], outcome="done")
+    for bad in ("../../evil", "a/b", "a\\b", ".hidden", "has space", "foo..bar"):
+        with pytest.raises(ValueError):
+            compile_traces([t], CompileOptions(name=bad))
+
+
+def test_condition_param_avoids_input_name_collision(trace_factory) -> None:
+    t1 = trace_factory("a", {"include_s2": "always", "target": "app"},
+                       [("tool", "build", {"target": "app", "tag": "always"}, "ok"),
+                        ("tool", "deploy", {"env": "prod"}, "done")], outcome="ok")
+    t2 = trace_factory("b", {"include_s2": "always", "target": "app"},
+                       [("tool", "build", {"target": "app", "tag": "always"}, "ok")], outcome="ok")
+    res = compile_traces([t1, t2])
+    assert res.ok, res.reasons
+    dep = res.program.steps[1]
+    assert dep.optional and dep.condition == {"ref": "params.include_s2_2"}
+
+
+def test_mock_tools_distinguishes_bool_from_int() -> None:
+    from skill_compiler.executor import MockMismatch
+
+    mt = MockTools([{"tool": "set_flag", "args": {"enabled": True}, "output": "ok"}])
+    with pytest.raises(MockMismatch):
+        mt["set_flag"](enabled=1)
+
+
+def test_compile_empty_input_list_loop_end_to_end(trace_factory, tmp_path: Path) -> None:
+    from skill_compiler.gate import run_tests
+
+    t1 = trace_factory("two", {"pages": ["one", "two"]}, [
+        ("tool", "fetch", {"url": "https://x/one"}, "r1"),
+        ("tool", "fetch", {"url": "https://x/two"}, "r2"),
+        ("tool", "done", {}, "ok"),
+    ], outcome="ok", goal="Fetch pages")
+    t2 = trace_factory("zero", {"pages": []}, [
+        ("tool", "done", {}, "ok"),
+    ], outcome="ok", goal="Fetch pages")
+    res = compile_traces([t1, t2])
+    assert res.ok, res.reasons
+    pkg = res.write(tmp_path)
+    assert run_tests(pkg, timeout=120).ok

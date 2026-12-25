@@ -149,7 +149,7 @@ def detect_loops(steps: list[RawStep], inputs: dict[str, Any],
             elif n == 1 and known and mentions(steps[i], items[0]):
                 for body, src_tool in known.items():
                     b = len(body)
-                    if tuple(s.tool for s in steps[i:i + b]) == body and (src_tool is None or src_tool == src.tool):
+                    if tuple(s.tool for s in steps[i:i + b]) == body and src_tool == src.tool:
                         if best is None or b > best[0]:
                             best = (b, b, src)
         if best is not None:
@@ -163,14 +163,20 @@ def detect_loops(steps: list[RawStep], inputs: dict[str, Any],
             nodes.append(StepNode(steps[i]))
             i += 1
     if known:
-        nodes = _fold_empty(nodes, known)
+        nodes = _fold_empty(nodes, known, inputs)
     return nodes
 
 
-def _fold_empty(nodes: list[Node], known: dict[tuple[str, ...], str | None]) -> list[Node]:
-    """Insert zero-iteration loops after steps that produced an empty list."""
+def _fold_empty(nodes: list[Node], known: dict[tuple[str, ...], str | None],
+                inputs: dict[str, Any] | None = None) -> list[Node]:
+    """Insert zero-iteration loops after steps (or inputs) that produced an empty list."""
     present = {n.body_sig for n in nodes if isinstance(n, LoopNode)}
     out: list[Node] = []
+    if inputs and any(lst == [] for lst in _lists_in(inputs)):
+        for body, src_tool in known.items():
+            if body not in present and src_tool is None:
+                out.append(LoopNode([], [], body, None, None))
+                present.add(body)
     for node in nodes:
         out.append(node)
         if not isinstance(node, StepNode):

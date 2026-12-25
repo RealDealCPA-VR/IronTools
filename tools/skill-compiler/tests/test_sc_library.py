@@ -44,6 +44,54 @@ def test_gate_catches_broken_skill(backup_pkg: Path, tmp_path: Path) -> None:
 def test_parse_summary() -> None:
     assert parse_summary("....\n3 passed, 1 skipped in 0.1s") == {"passed": 3, "failed": 0, "errors": 0, "skipped": 1}
     assert parse_summary("1 failed, 2 passed, 1 error in 2s")["errors"] == 1
+    assert parse_summary("AssertionError: expected 1 passed\n1 failed in 0.12s") == {
+        "passed": 0, "failed": 1, "errors": 0, "skipped": 0
+    }
+
+
+def test_gate_dry_run_points_to_existing_package(backup_pkg: Path) -> None:
+    dry = run_tests(backup_pkg, dry_run=True)
+    assert dry.dry_run
+    assert Path(dry.command[-1]).exists()
+
+
+def test_diff_programs_detects_loop_over_condition_and_bool_int() -> None:
+    from skill_compiler.program import LoopSpec, Program, StepSpec
+
+    p1 = Program("x", "d", "g", [], [LoopSpec("L1", {"ref": "s1"}, [StepSpec("s2", "t", {"k": {"const": True}})])])
+    p2 = Program("x", "d", "g", [], [LoopSpec("L1", {"ref": "s9"}, [StepSpec("s2", "t", {"k": {"const": True}})])])
+    level, changes = diff_programs(p1, p2)
+    assert level == "patch" and any("loop over" in c for c in changes)
+
+    p3 = Program("x", "d", "g", [], [LoopSpec("L1", {"ref": "s1"}, [StepSpec("s2", "t", {"k": {"const": 1}})])])
+    level, changes = diff_programs(p1, p3)
+    assert level == "patch" and any("t.k" in c for c in changes)
+
+    c1 = Program("x", "d", "g", [], [StepSpec("s1", "t", {}, optional=True, condition={"ref": "params.a"})])
+    c2 = Program("x", "d", "g", [], [StepSpec("s1", "t", {}, optional=True, condition={"ref": "params.b"})])
+    level, changes = diff_programs(c1, c2)
+    assert level == "patch" and any("condition" in c for c in changes)
+
+
+def test_library_publish_rejects_unsafe_name(backup_pkg: Path, tmp_path: Path) -> None:
+    spec_path = backup_pkg / "skill.json"
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    spec["name"] = "../../escape"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    with pytest.raises(ValueError):
+        Library(tmp_path / "lib").publish(backup_pkg, run_gate=False)
+
+
+def test_gate_timeout_decodes_bytes_and_skill_md_escapes_pipes(backup_pkg: Path) -> None:
+    from skill_compiler.codegen import render_skill_md
+    from skill_compiler.gate import _decode_stream
+
+    assert _decode_stream(b"hello \xff world") == "hello \ufffd world"
+    assert _decode_stream(None) == ""
+    prog = read_program(backup_pkg)
+    prog.parameters[0].schema["description"] = "a | b\nc"
+    md = render_skill_md(prog)
+    assert r"a \| b c" in md
 
 
 def test_bump() -> None:

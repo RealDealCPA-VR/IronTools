@@ -154,7 +154,8 @@ def cmd_show(args: argparse.Namespace) -> int:
         _json(json.loads((pkg / "skill.json").read_text(encoding="utf-8")))
         return 0
     if args.markdown:
-        print((pkg / "SKILL.md").read_text(encoding="utf-8"))
+        text = (pkg / "SKILL.md").read_text(encoding="utf-8")
+        print(text, end="" if text.endswith("\n") else "\n")
         return 0
     print(f"{program.name} {program.version}  ({pkg})")
     print(program.description)
@@ -252,6 +253,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CLIError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    except (FileNotFoundError, json.JSONDecodeError) as exc:
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

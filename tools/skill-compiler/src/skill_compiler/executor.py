@@ -8,7 +8,7 @@ from typing import Any, Callable, Iterator
 
 from .extract import TraceSteps
 from .program import LoopSpec, Program, StepSpec
-from .values import Context, EvalError, evaluate, norm, truthy
+from .values import Context, EvalError, evaluate, norm, same, truthy
 
 
 class SkillRuntimeError(Exception):
@@ -47,7 +47,7 @@ class MockTools(Mapping):
         if self.pos >= len(self.expected):
             raise MockMismatch(f"unexpected extra call #{self.pos}: {name}({args})")
         exp = self.expected[self.pos]
-        if exp["tool"] != name or norm(exp["args"]) != args:
+        if exp["tool"] != name or not same(exp["args"], args):
             raise MockMismatch(
                 f"call #{self.pos}: expected {exp['tool']}({exp['args']}), got {name}({args})"
             )
@@ -89,10 +89,21 @@ def run_program(program: Program, params: Mapping[str, Any], tools: Mapping[str,
     """Execute a program against a tool registry (reference semantics for ``skill.py``)."""
     ctx = Context(params=prepare_params(program, params))
     for spec in program.steps:
-        if spec.optional and spec.condition is not None and not truthy(evaluate(spec.condition, ctx)):
-            continue
         if isinstance(spec, LoopSpec):
-            seq = evaluate(spec.over, ctx)
+            for b in spec.body:
+                ctx.collections[f"{spec.var}.{b.var}"] = []
+        if spec.optional and spec.condition is not None:
+            try:
+                should_run = truthy(evaluate(spec.condition, ctx))
+            except EvalError as exc:
+                raise SkillRuntimeError(f"{spec.var}: cannot evaluate condition: {exc}") from None
+            if not should_run:
+                continue
+        if isinstance(spec, LoopSpec):
+            try:
+                seq = evaluate(spec.over, ctx)
+            except EvalError as exc:
+                raise SkillRuntimeError(f"{spec.var}: cannot evaluate loop source: {exc}") from None
             if not isinstance(seq, list):
                 raise SkillRuntimeError(f"{spec.var}: loop source is not a list")
             collected: dict[str, list[Any]] = {b.var: [] for b in spec.body}
@@ -175,7 +186,7 @@ def check_fixture(program: Program, fixture: dict[str, Any]) -> CheckResult:
                            f"skill stopped early; next recorded call was {nxt['tool']}({nxt['args']})")
     outcome_ok: bool | None = None
     if fixture.get("check_outcome"):
-        outcome_ok = norm(outcome) == norm(fixture["outcome"])
+        outcome_ok = same(outcome, fixture["outcome"])
         if not outcome_ok:
             return CheckResult(fixture["trace"], False, len(fixture["calls"]), tools.pos, False,
                                f"outcome {outcome!r} != recorded {fixture['outcome']!r}")

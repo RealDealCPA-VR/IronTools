@@ -100,3 +100,55 @@ def test_extract_on_real_example(examples_dir: Path) -> None:
     ts = extract_steps(run)
     assert [s.tool for s in ts.steps] == ["list_files", "read_file", "llm", "read_file", "llm", "llm", "write_report"]
     assert ts.steps[0].note == "List the invoice directory before reading anything"
+
+
+def test_trace_utf8_bom_and_malformed_seq(tmp_path: Path) -> None:
+    import json
+    import pytest
+    from skill_compiler.trace import TraceError, parse_run
+
+    events = [
+        {"v": 1, "run_id": "bom1", "seq": 0, "ts": 1.0, "type": "run_start", "data": {"goal": "Test", "agent": "a", "inputs": {}}},
+        {"v": 1, "run_id": "bom1", "seq": 1, "ts": 2.0, "type": "run_end", "data": {"status": "success", "outcome": 1}},
+    ]
+    raw = "\n".join(json.dumps(e) for e in events) + "\n"
+    p = tmp_path / "bom.jsonl"
+    p.write_bytes(b"\xef\xbb\xbf" + raw.encode("utf-8"))
+    assert load_run(p).run_id == "bom1"
+    assert parse_run("\ufeff" + raw).run_id == "bom1"
+
+    bad = json.dumps({"v": 1, "run_id": "x", "seq": None, "ts": 1.0, "type": "run_start", "data": {}}) + "\n" + json.dumps(events[1])
+    with pytest.raises(TraceError):
+        parse_run(bad)
+
+
+def test_extract_reused_call_id_and_missing_tool() -> None:
+    import json
+    from skill_compiler.trace import parse_run
+
+    events = [
+        {"v": 1, "run_id": "r", "seq": 0, "ts": 1.0, "type": "run_start", "data": {"goal": "g", "agent": "a", "inputs": {}}},
+        {"v": 1, "run_id": "r", "seq": 1, "ts": 2.0, "type": "tool_call", "data": {"tool": "fetch", "args": {"k": "a"}, "call_id": "c1"}},
+        {"v": 1, "run_id": "r", "seq": 2, "ts": 3.0, "type": "tool_result", "data": {"call_id": "c1", "ok": True, "output": "first"}},
+        {"v": 1, "run_id": "r", "seq": 3, "ts": 4.0, "type": "tool_call", "data": {"tool": "fetch", "args": {"k": "b"}, "call_id": "c1"}},
+        {"v": 1, "run_id": "r", "seq": 4, "ts": 5.0, "type": "tool_result", "data": {"call_id": "c1", "ok": True, "output": "second"}},
+        {"v": 1, "run_id": "r", "seq": 5, "ts": 6.0, "type": "tool_call", "data": {"tool": "", "args": {}, "call_id": "c2"}},
+        {"v": 1, "run_id": "r", "seq": 6, "ts": 7.0, "type": "tool_result", "data": {"call_id": "c2", "ok": True, "output": "ignored"}},
+        {"v": 1, "run_id": "r", "seq": 7, "ts": 8.0, "type": "run_end", "data": {"status": "success", "outcome": "second"}},
+    ]
+    ts = extract_steps(parse_run("\n".join(json.dumps(e) for e in events)))
+    assert [(s.tool, s.output) for s in ts.steps] == [("fetch", "first"), ("fetch", "second")]
+    assert ts.dropped_failed == 1
+
+
+def test_fold_empty_input_list_loop() -> None:
+    many = [S("fetch", {"url": "https://x/one"}), S("fetch", {"url": "https://x/two"}), S("done", {})]
+    empty = [S("done", {})]
+    first = [detect_loops(many, {"pages": ["one", "two"]}), detect_loops(empty, {"pages": []})]
+    bodies = learn_bodies(first)
+    folded = [detect_loops(many, {"pages": ["one", "two"]}, bodies), detect_loops(empty, {"pages": []}, bodies)]
+    assert [n.sig for n in folded[1]] == ["loop(fetch)", "done"]
+    assert isinstance(folded[1][0], LoopNode) and folded[1][0].items == []
+    # Input-list loop must not mistakenly fold a 1-element list output from an unrelated tool
+    unrelated = [S("other", {}, ["item1"]), S("fetch", {"url": "https://x/item1"})]
+    assert [n.sig for n in detect_loops(unrelated, {}, bodies)] == ["other", "fetch"]

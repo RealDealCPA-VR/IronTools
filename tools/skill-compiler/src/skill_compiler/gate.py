@@ -62,11 +62,23 @@ _COUNT = re.compile(r"(\d+) (passed|failed|errors?|skipped)")
 
 def parse_summary(text: str) -> dict[str, int]:
     counts = {"passed": 0, "failed": 0, "errors": 0, "skipped": 0}
-    tail = "\n".join(text.strip().splitlines()[-5:])
-    for n, kind in _COUNT.findall(tail):
-        key = "errors" if kind.startswith("error") else kind
-        counts[key] = int(n)
+    lines = text.strip().splitlines()[-5:]
+    for line in reversed(lines):
+        matches = _COUNT.findall(line)
+        if matches:
+            for n, kind in matches:
+                key = "errors" if kind.startswith("error") else kind
+                counts[key] = int(n)
+            break
     return counts
+
+
+def _decode_stream(data: str | bytes | None) -> str:
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        return data.decode("utf-8", errors="replace")
+    return data
 
 
 def run_tests(pkg_dir: str | Path, *, timeout: float = 120.0, dry_run: bool = False,
@@ -80,21 +92,23 @@ def run_tests(pkg_dir: str | Path, *, timeout: float = 120.0, dry_run: bool = Fa
         res = GateResult(returncode=2, output=f"{pkg} is not a skill package (missing skill.py or {CHECKS})")
         return res
     exe = python or sys.executable
+    if dry_run:
+        cmd = [exe, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(pkg / CHECKS)]
+        return GateResult(command=cmd, dry_run=True)
     with tempfile.TemporaryDirectory(prefix="skill-gate-") as tmp:
         work = Path(tmp) / pkg.name
         shutil.copytree(pkg, work, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache"))
         cmd = [exe, "-m", "pytest", "-q", "-p", "no:cacheprovider", str(work / CHECKS)]
-        if dry_run:
-            return GateResult(command=cmd, dry_run=True)
         env = dict(os.environ)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         env.pop("PYTEST_ADDOPTS", None)
         t0 = time.perf_counter()
         try:
             proc = subprocess.run(cmd, cwd=work, env=env, capture_output=True, text=True, encoding="utf-8",
                                   errors="replace", timeout=timeout)
         except subprocess.TimeoutExpired as exc:
-            out = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+            out = _decode_stream(exc.stdout) + _decode_stream(exc.stderr)
             return GateResult(command=cmd, output=out, timed_out=True, duration_s=time.perf_counter() - t0)
         counts = parse_summary(proc.stdout)
         return GateResult(returncode=proc.returncode, duration_s=time.perf_counter() - t0, command=cmd,

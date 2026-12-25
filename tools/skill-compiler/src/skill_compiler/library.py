@@ -9,8 +9,8 @@ from typing import Any
 
 from .codegen import read_fixtures, read_program, write_package
 from .gate import GateResult, run_tests
-from .program import LoopSpec, Program, StepSpec
-from .values import describe
+from .program import LoopSpec, Program, StepSpec, validate_skill_name
+from .values import describe, same
 
 INDEX = "index.json"
 
@@ -91,18 +91,29 @@ def diff_programs(old: Program, new: Program) -> tuple[str | None, list[str]]:
         changes.append(f"return fields added: {', '.join(sorted(rn - ro))}")
         need("minor")
     if so == sn:
+        for sa, sb in zip(old.steps, new.steps):
+            if sa.optional and sb.optional and not same(sa.condition, sb.condition):
+                changes.append(f"{sb.var} condition: {describe(sa.condition)} -> {describe(sb.condition)}")
+                need("patch")
+            if isinstance(sa, LoopSpec) and isinstance(sb, LoopSpec) and not same(sa.over, sb.over):
+                changes.append(f"{sb.var} loop over: {describe(sa.over)} -> {describe(sb.over)}")
+                need("patch")
         for (a, _), (b, _) in zip(old.walk(), new.walk()):
-            if isinstance(a, StepSpec) and isinstance(b, StepSpec) and a.args != b.args:
+            if isinstance(a, StepSpec) and isinstance(b, StepSpec) and not same(a.args, b.args):
                 for k in sorted(set(a.args) | set(b.args)):
-                    if a.args.get(k) != b.args.get(k):
+                    if not same(a.args.get(k), b.args.get(k)):
                         changes.append(f"{b.var} {b.tool}.{k}: {describe(a.args.get(k))} -> {describe(b.args.get(k))}")
                 need("patch")
-    if old.returns != new.returns and not (ro ^ rn):
+    if not same(old.returns, new.returns) and not (ro ^ rn):
         changes.append(f"return value: {describe(old.returns)} -> {describe(new.returns)}")
         need("patch")
     added_traces = sorted(set(new.source_traces) - set(old.source_traces))
     if added_traces:
         changes.append(f"new source traces: {', '.join(added_traces)}")
+        need("patch")
+    removed_traces = sorted(set(old.source_traces) - set(new.source_traces))
+    if removed_traces:
+        changes.append(f"source traces removed: {', '.join(removed_traces)}")
         need("patch")
     if old.description != new.description:
         changes.append("description changed")
@@ -161,8 +172,9 @@ class Library:
         out = []
         for name in sorted(idx):
             e = idx[name]
-            latest = next((v for v in e["versions"] if v["version"] == e["latest"]), e["versions"][-1])
-            out.append({"name": name, "latest": e["latest"], "versions": [v["version"] for v in e["versions"]],
+            versions = e.get("versions") or []
+            latest = next((v for v in versions if v["version"] == e.get("latest")), versions[-1] if versions else {})
+            out.append({"name": name, "latest": e.get("latest"), "versions": [v["version"] for v in versions],
                         "description": e.get("description", ""), "quality": latest.get("quality"),
                         "path": latest.get("path")})
         return out
@@ -174,6 +186,8 @@ class Library:
         ver = version or idx[name]["latest"]
         if ver not in [v["version"] for v in idx[name]["versions"]]:
             raise KeyError(f"skill {name!r} has no version {ver}")
+        validate_skill_name(name)
+        validate_skill_name(ver)
         return self.root / name / ver
 
     def publish(self, pkg_dir: str | Path, *, force: bool = False, run_gate: bool = True,
@@ -181,6 +195,7 @@ class Library:
         """Gate the package, pick the next semantic version and copy it into the library."""
         pkg = Path(pkg_dir)
         program = read_program(pkg)
+        validate_skill_name(program.name)
         fixtures = read_fixtures(pkg)
         result = PublishResult(name=program.name, status="rejected")
         if run_gate:

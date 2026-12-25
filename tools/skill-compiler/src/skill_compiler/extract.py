@@ -1,10 +1,11 @@
 """Turn IronTrace runs into flat lists of program steps, rejecting unusable runs."""
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
-from .trace import Run
+from .trace import Event, Run
 from .values import norm
 
 LLM_TOOL = "llm"
@@ -64,7 +65,16 @@ def rejection_reasons(run: Run, *, include_llm: bool = True) -> list[str]:
 
 def extract_steps(run: Run, *, include_llm: bool = True) -> TraceSteps:
     """Ordered tool/LLM steps of a run. Failed tool calls the agent recovered from are dropped."""
-    results = {str(e.data.get("call_id")): e for e in run.events if e.type == "tool_result"}
+    by_call_id: dict[str, deque[Event]] = {}
+    by_span_id: dict[str, deque[Event]] = {}
+    for ev in run.events:
+        if ev.type != "tool_result":
+            continue
+        cid = ev.data.get("call_id")
+        if cid is not None:
+            by_call_id.setdefault(str(cid), deque()).append(ev)
+        elif ev.span_id is not None:
+            by_span_id.setdefault(str(ev.span_id), deque()).append(ev)
     steps: list[RawStep] = []
     dropped = 0
     warnings: list[str] = []
@@ -73,7 +83,14 @@ def extract_steps(run: Run, *, include_llm: bool = True) -> TraceSteps:
         if ev.type == "decision":
             last_note = str(ev.data.get("thought", "")) or None
         elif ev.type == "tool_call":
-            res = results.get(str(ev.data.get("call_id")))
+            cid = ev.data.get("call_id")
+            res: Event | None = None
+            if cid is not None:
+                q = by_call_id.get(str(cid))
+                res = q.popleft() if q else None
+            elif ev.span_id is not None:
+                q = by_span_id.get(str(ev.span_id))
+                res = q.popleft() if q else None
             if res is None:
                 warnings.append(f"seq {ev.seq}: tool_call without tool_result dropped")
                 dropped += 1
@@ -81,8 +98,13 @@ def extract_steps(run: Run, *, include_llm: bool = True) -> TraceSteps:
             if not res.data.get("ok", True):
                 dropped += 1
                 continue
+            tool_name = ev.data.get("tool")
+            if not isinstance(tool_name, str) or not tool_name:
+                warnings.append(f"seq {ev.seq}: tool_call with missing/empty tool name dropped")
+                dropped += 1
+                continue
             args = ev.data.get("args") if isinstance(ev.data.get("args"), dict) else {}
-            steps.append(RawStep(str(ev.data.get("tool")), norm(args), norm(res.data.get("output")), ev.seq,
+            steps.append(RawStep(tool_name, norm(args), norm(res.data.get("output")), ev.seq,
                                  note=last_note))
             last_note = None
         elif ev.type == "llm_call" and include_llm:

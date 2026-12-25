@@ -46,10 +46,19 @@ def norm(value: Any) -> Any:
         return repr(value)
 
 
+def _same_norm(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same_norm(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same_norm(x, y) for x, y in zip(a, b))
+    return a == b
+
+
 def same(a: Any, b: Any) -> bool:
-    """Equality that distinguishes bools from ints and is JSON-normalised."""
-    na, nb = norm(a), norm(b)
-    return type(na) is type(nb) and na == nb if isinstance(na, bool) or isinstance(nb, bool) else na == nb
+    """Equality that distinguishes bools from ints (recursively) and is JSON-normalised."""
+    return _same_norm(norm(a), norm(b))
 
 
 def to_text(value: Any) -> str:
@@ -73,7 +82,10 @@ def basename(value: Any) -> str:
 
 def dirname(value: Any) -> str:
     text = str(value).replace("\\", "/").rstrip("/")
-    return text.rsplit("/", 1)[0] if "/" in text else ""
+    if "/" not in text:
+        return ""
+    head = text.rsplit("/", 1)[0]
+    return head or "/"
 
 
 def is_trivial(value: Any) -> bool:
@@ -112,7 +124,7 @@ def _index(value: Any, path: Iterable[Any]) -> Any:
             if key not in value:
                 raise EvalError(f"missing key {key!r}")
             value = value[key]
-        elif isinstance(value, (list, tuple, str)) and isinstance(key, int):
+        elif isinstance(value, (list, tuple, str)) and isinstance(key, int) and not isinstance(key, bool):
             if not -len(value) <= key < len(value):
                 raise EvalError(f"index {key} out of range")
             value = value[key]
@@ -150,9 +162,14 @@ def evaluate(expr: Any, ctx: Context) -> Any:
     if "ref" in expr:
         return _index(resolve_ref(expr["ref"], ctx), expr.get("path", []))
     if "template" in expr:
+        parts = expr["template"]
+        if not isinstance(parts, list):
+            raise EvalError("template must be a list")
         out = []
-        for part in expr["template"]:
-            out.append(part["lit"] if "lit" in part else to_text(evaluate(part, ctx)))
+        for part in parts:
+            if not isinstance(part, dict):
+                raise EvalError(f"bad template part {part!r}")
+            out.append(str(part["lit"]) if "lit" in part else to_text(evaluate(part, ctx)))
         return "".join(out)
     if "join" in expr:
         seq = evaluate(expr["join"], ctx)
@@ -170,6 +187,8 @@ def evaluate(expr: Any, ctx: Context) -> Any:
             f = float(str(v).strip().replace(",", ""))
         except ValueError:
             raise EvalError(f"not a number: {v!r}") from None
+        if not math.isfinite(f):
+            raise EvalError(f"not a finite number: {v!r}")
         return int(f) if expr.get("as") == "int" else f
     if "basename" in expr:
         v = evaluate(expr["basename"], ctx)
@@ -300,11 +319,14 @@ def sources(ctx: Context) -> list[Source]:
                     derived.append(Source({"join": s.expr, "sep": sep}, sep.join(to_text(x) for x in v),
                                           s.rank + 3.0 + 0.01 * JOIN_SEPARATORS.index(sep), "join"))
     out.extend(derived)
-    return out[:MAX_SOURCES] if len(out) > MAX_SOURCES else out
+    if len(out) > MAX_SOURCES:
+        out.sort(key=lambda s: s.rank)
+        return out[:MAX_SOURCES]
+    return out
 
 
 # ---------------------------------------------------------------- candidates
-_NUM_RE = re.compile(r"^\s*-?\d+(?:[.,]\d+)*\s*$")
+_NUM_RE = re.compile(r"^\s*-?(?:\d+(?:,\d{3})+|\d+)(?:\.\d+)?\s*$")
 
 
 def _exact_ok(src: Source, target: Any) -> bool:

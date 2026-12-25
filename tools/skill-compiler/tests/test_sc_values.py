@@ -99,3 +99,43 @@ def test_helpers() -> None:
     assert refs_in(expr) == {"params.dir", "L1.s4"}
     assert describe(expr) == "\"{params.dir}\\n{join(L1.s4, ',')}\""
     assert describe({"num": {"ref": "s3"}, "as": "int"}) == "int(s3)"
+
+
+def test_same_distinguishes_nested_bool_and_int() -> None:
+    assert not same({"flag": True}, {"flag": 1})
+    assert not same({"flag": False}, {"flag": 0})
+    assert not same([True, 2], [1, 2])
+    assert same({"flag": True, "n": 1}, {"flag": True, "n": 1.0})
+
+
+def test_index_rejects_bool_and_num_rejects_non_finite() -> None:
+    c = ctx()
+    with pytest.raises(EvalError):
+        evaluate({"ref": "s1", "path": [True]}, c)
+    for bad in ("inf", "-inf", "nan", "NaN"):
+        with pytest.raises(EvalError):
+            evaluate({"num": {"const": bad}, "as": "int"}, c)
+        with pytest.raises(EvalError):
+            evaluate({"num": {"const": bad}, "as": "float"}, c)
+    assert evaluate({"template": []}, c) == ""
+    with pytest.raises(EvalError):
+        evaluate({"template": "not-a-list"}, c)
+
+
+def test_dirname_root_file_and_comma_non_numbers() -> None:
+    c = Context(params={"root_file": "/file.txt", "csv": "1,2,3", "amount": "1,200.50"})
+    assert evaluate({"dirname": {"ref": "params.root_file"}}, c) == "/"
+    assert {"num": {"ref": "params.csv"}, "as": "int"} not in candidates(123, c)
+    assert {"num": {"ref": "params.amount"}, "as": "float"} in candidates(1200.5, c)
+
+
+def test_sources_large_output_preserves_params_and_derived() -> None:
+    c = Context(params={"src": "/etc/app/config.yaml", "dest": "/backups"})
+    c.set_output("s1", {f"k{i}": f"val-{i}" for i in range(60)})
+    c.set_output("s2", [f"item-{i}" for i in range(60)])
+    # Huge deeply-nested output that would otherwise exceed MAX_SOURCES
+    c.set_output("s3", {f"g{i}": [f"v{i}_{j}" for j in range(60)] for i in range(60)})
+    srcs = sources(c)
+    exprs = [s.expr for s in srcs]
+    assert {"ref": "params.src"} in exprs
+    assert {"basename": {"ref": "params.src"}} in exprs

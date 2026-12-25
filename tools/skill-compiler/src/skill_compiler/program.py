@@ -2,7 +2,20 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+import re
 from typing import Any, Union
+
+_SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+)*$")
+
+
+def validate_skill_name(name: str) -> str:
+    """Ensure a skill name is safe as a single directory/module/YAML identifier."""
+    if not isinstance(name, str) or not _SAFE_NAME_RE.fullmatch(name):
+        raise ValueError(
+            f"invalid skill name {name!r}: must start with alphanumeric and contain only "
+            "letters, digits, '-', '_' or single '.' (no path separators or '..')"
+        )
+    return name
 
 
 @dataclass
@@ -19,7 +32,14 @@ class Parameter:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Parameter":
-        return cls(**d)
+        return cls(
+            name=d["name"],
+            schema=d.get("schema", {}),
+            required=d.get("required", True),
+            default=d.get("default"),
+            origin=d.get("origin", "input"),
+            examples=list(d.get("examples", [])),
+        )
 
 
 @dataclass
@@ -71,8 +91,17 @@ def spec_from_dict(d: dict[str, Any]) -> Spec:
         return LoopSpec(d["var"], d["over"], [spec_from_dict(b) for b in d["body"]],  # type: ignore[misc]
                         d.get("optional", False), d.get("condition"), d.get("presence", []),
                         d.get("iterations", []))
-    d = {k: v for k, v in d.items() if k != "type"}
-    return StepSpec(**d)
+    return StepSpec(
+        var=d["var"],
+        tool=d["tool"],
+        args=d.get("args", {}),
+        kind=d.get("kind", "tool"),
+        model=d.get("model"),
+        optional=d.get("optional", False),
+        condition=d.get("condition"),
+        presence=list(d.get("presence", [])),
+        note=d.get("note"),
+    )
 
 
 @dataclass

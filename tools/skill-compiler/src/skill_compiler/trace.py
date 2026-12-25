@@ -66,6 +66,8 @@ class Run:
 def parse_run(text: str, path: str | None = None) -> Run:
     events: list[Event] = []
     run_id = ""
+    if text.startswith("\ufeff"):
+        text = text[1:]
     lines = [ln for ln in text.splitlines() if ln.strip()]
     truncated = False
     for i, line in enumerate(lines):
@@ -80,8 +82,14 @@ def parse_run(text: str, path: str | None = None) -> Run:
             raise TraceError(f"{path or '<trace>'}: line {i + 1}: not an IronTrace event")
         run_id = run_id or str(obj.get("run_id", ""))
         data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
-        events.append(Event(int(obj.get("seq", i)), float(obj.get("ts", 0.0)), str(obj["type"]), data,
-                            obj.get("span_id"), obj.get("parent_id")))
+        raw_seq = obj.get("seq", i)
+        raw_ts = obj.get("ts", 0.0)
+        try:
+            seq = int(raw_seq)
+            ts = float(raw_ts)
+        except (TypeError, ValueError) as exc:
+            raise TraceError(f"{path or '<trace>'}: line {i + 1}: invalid seq/ts ({exc})") from exc
+        events.append(Event(seq, ts, str(obj["type"]), data, obj.get("span_id"), obj.get("parent_id")))
     if not events:
         raise TraceError(f"{path or '<trace>'}: no events")
     if events[-1].type != "run_end":
@@ -91,7 +99,7 @@ def parse_run(text: str, path: str | None = None) -> Run:
 
 def load_run(path: str | Path) -> Run:
     p = Path(path)
-    return parse_run(p.read_text(encoding="utf-8"), str(p))
+    return parse_run(p.read_text(encoding="utf-8-sig"), str(p))
 
 
 def expand_paths(paths: list[str | Path]) -> list[Path]:

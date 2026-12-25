@@ -46,9 +46,10 @@ def score_program(
     score = (0.4 * coverage + 0.1 * acceptance + 0.2 * consistency + 0.2 * generality + 0.1 * economy)
     if traces_used < 2:
         score *= 0.9  # a single example cannot confirm which values are really variable
+    rounded = round(score, 3)
     return {
-        "score": round(score, 3),
-        "grade": grade(score),
+        "score": rounded,
+        "grade": grade(rounded),
         "coverage": round(coverage, 3),
         "trace_acceptance": round(acceptance, 3),
         "consistency": round(consistency, 3),

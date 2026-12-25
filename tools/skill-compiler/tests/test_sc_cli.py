@@ -58,7 +58,10 @@ def test_compile_rejection_exit_code(examples_dir: Path, tmp_path: Path) -> None
     assert not any(tmp_path.iterdir())
 
 
-def test_errors(tmp_path: Path) -> None:
+def test_errors(examples_dir: Path, tmp_path: Path) -> None:
     assert cli("show", str(tmp_path)).returncode == 2
     assert cli("show", "nope", "--library", str(tmp_path)).returncode == 2
     assert cli("test", str(tmp_path)).returncode == 1
+    bad_name = cli("compile", str(examples_dir / "traces" / "backup" / "backup-app-notify.jsonl"),
+                   "--name", "../../escape", "-o", str(tmp_path))
+    assert bad_name.returncode == 2 and "invalid skill name" in bad_name.stderr
