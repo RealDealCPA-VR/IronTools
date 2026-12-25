@@ -1,0 +1,1639 @@
+{
+  "tool": "workflow-distiller",
+  "tool_version": "0.1.0",
+  "plan_version": 1,
+  "settings": {
+    "threshold": 1.0,
+    "min_confidence": 0.5,
+    "min_examples": 2,
+    "normalize": "strip",
+    "synthesizers": [
+      "constant",
+      "arithmetic",
+      "json",
+      "extract",
+      "transform",
+      "fill",
+      "sort",
+      "classify",
+      "lookup"
+    ]
+  },
+  "prices": {
+    "default": {
+      "input": 3.0,
+      "output": 15.0
+    },
+    "acme-large": {
+      "input": 15.0,
+      "output": 75.0
+    },
+    "acme-small": {
+      "input": 0.8,
+      "output": 4.0
+    }
+  },
+  "traces": [
+    {
+      "path": "examples\\traces\\support\\train\\t-1001.jsonl",
+      "run_id": "support-t-1001",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1002.jsonl",
+      "run_id": "support-t-1002",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1003.jsonl",
+      "run_id": "support-t-1003",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1004.jsonl",
+      "run_id": "support-t-1004",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1005.jsonl",
+      "run_id": "support-t-1005",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1006.jsonl",
+      "run_id": "support-t-1006",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1007.jsonl",
+      "run_id": "support-t-1007",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1008.jsonl",
+      "run_id": "support-t-1008",
+      "status": "success",
+      "n_llm": 12
+    },
+    {
+      "path": "examples\\traces\\support\\train\\t-1009.jsonl",
+      "run_id": "support-t-1009",
+      "status": "success",
+      "n_llm": 12
+    }
+  ],
+  "call_sites": [
+    {
+      "id": "cs1",
+      "name": "extract_order_id_customer",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Extract the order ID from this customer message. Reply with the ID only.\n\nMessage: "
+          },
+          {
+            "slot": "message"
+          },
+          {
+            "lit": "order ORD-"
+          },
+          {
+            "slot": "ord"
+          }
+        ],
+        "regex": "Extract\\ the\\ order\\ ID\\ from\\ this\\ customer\\ message\\.\\ Reply\\ with\\ the\\ ID\\ only\\.\\\n\\\nMessage:\\ (?P<message>.*?)order\\ ORD\\-(?P<ord>.*)",
+        "display": "Extract the order ID from this customer message. Reply with the ID only.\\n\\nMessage: {message}order ORD-{ord}"
+      },
+      "slots": [
+        "message",
+        "ord"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "extract: regex '([A-Z]+\\\\-\\\\d+)' on last line",
+      "best": {
+        "kind": "extract",
+        "description": "regex '([A-Z]+\\\\-\\\\d+)' on last line",
+        "spec": {
+          "kind": "extract",
+          "source": {
+            "kind": "last_line"
+          },
+          "pattern": "([A-Z]+\\-\\d+)"
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.855,
+        "loo": null,
+        "complexity": 1.0,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "extract",
+          "description": "regex '([A-Z]+\\\\-\\\\d+)' on last line",
+          "spec": {
+            "kind": "extract",
+            "source": {
+              "kind": "last_line"
+            },
+            "pattern": "([A-Z]+\\-\\d+)"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.855,
+          "loo": null,
+          "complexity": 1.0,
+          "failures": []
+        },
+        {
+          "kind": "extract",
+          "description": "regex 'order\\\\ ([A-Za-z0-9_\\\\-./@]+)' on last line",
+          "spec": {
+            "kind": "extract",
+            "source": {
+              "kind": "last_line"
+            },
+            "pattern": "order\\ ([A-Za-z0-9_\\-./@]+)"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.855,
+          "loo": null,
+          "complexity": 1.75,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 368,
+          "tokens_out": 18,
+          "latency_ms": 2755.0,
+          "cost_usd": 0.000366
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 368,
+          "tokens_out": 18,
+          "latency_ms": 2754.55,
+          "cost_usd": 0.000366
+        },
+        "saved_per_1k_calls_usd": 0.040711
+      },
+      "samples": [
+        {
+          "prompt": "Extract the order ID from this customer message. Reply with the ID only.\n\nMessage: Hi, I was charged twice for order ORD-48213 and would like a refund for the duplicate payment.",
+          "response": "ORD-48213"
+        },
+        {
+          "prompt": "Extract the order ID from this customer message. Reply with the ID only.\n\nMessage: URGENT: the camera app has been down since this morning and order ORD-50877 shows nothing.",
+          "response": "ORD-50877"
+        }
+      ]
+    },
+    {
+      "id": "cs2",
+      "name": "order_record_compact_json",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "From this order record, return compact JSON with keys order, customer and total only.\n"
+          },
+          {
+            "slot": "total"
+          }
+        ],
+        "regex": "From\\ this\\ order\\ record,\\ return\\ compact\\ JSON\\ with\\ keys\\ order,\\ customer\\ and\\ total\\ only\\.\\\n(?P<total>.*)",
+        "display": "From this order record, return compact JSON with keys order, customer and total only.\\n{total}"
+      },
+      "slots": [
+        "total"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "json: project fields order<-id, customer<-customer.name, total<-total",
+      "best": {
+        "kind": "json",
+        "description": "project fields order<-id, customer<-customer.name, total<-total",
+        "spec": {
+          "kind": "json",
+          "op": "project",
+          "source": {
+            "kind": "slot",
+            "name": "total"
+          },
+          "style": {
+            "indent": null,
+            "separators": [
+              ",",
+              ":"
+            ],
+            "sort_keys": false
+          },
+          "fields": [
+            [
+              "order",
+              [
+                "id"
+              ]
+            ],
+            [
+              "customer",
+              [
+                "customer",
+                "name"
+              ]
+            ],
+            [
+              "total",
+              [
+                "total"
+              ]
+            ]
+          ]
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": null,
+        "complexity": 1.2,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "json",
+          "description": "project fields order<-id, customer<-customer.name, total<-total",
+          "spec": {
+            "kind": "json",
+            "op": "project",
+            "source": {
+              "kind": "slot",
+              "name": "total"
+            },
+            "style": {
+              "indent": null,
+              "separators": [
+                ",",
+                ":"
+              ],
+              "sort_keys": false
+            },
+            "fields": [
+              [
+                "order",
+                [
+                  "id"
+                ]
+              ],
+              [
+                "customer",
+                [
+                  "customer",
+                  "name"
+                ]
+              ],
+              [
+                "total",
+                [
+                  "total"
+                ]
+              ]
+            ]
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": null,
+          "complexity": 1.2,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 545,
+          "tokens_out": 131,
+          "latency_ms": 3601.0,
+          "cost_usd": 0.00096
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 545,
+          "tokens_out": 131,
+          "latency_ms": 3600.55,
+          "cost_usd": 0.00096
+        },
+        "saved_per_1k_calls_usd": 0.106667
+      },
+      "samples": [
+        {
+          "prompt": "From this order record, return compact JSON with keys order, customer and total only.\n{\"id\": \"ORD-48213\", \"customer\": {\"name\": \"Dana Whitfield\", \"tier\": \"standard\"}, \"total\": 150.0, \"currency\": \"USD\", \"product\": \"router\", \"placed\": \"March 5, 2026\"}",
+          "response": "{\"order\":\"ORD-48213\",\"customer\":\"Dana Whitfield\",\"total\":150.0}"
+        },
+        {
+          "prompt": "From this order record, return compact JSON with keys order, customer and total only.\n{\"id\": \"ORD-50877\", \"customer\": {\"name\": \"Ravi Menon\", \"tier\": \"gold\"}, \"total\": 89.9, \"currency\": \"USD\", \"product\": \"camera\", \"placed\": \"March 9, 2026\"}",
+          "response": "{\"order\":\"ORD-50877\",\"customer\":\"Ravi Menon\",\"total\":89.9}"
+        }
+      ]
+    },
+    {
+      "id": "cs3",
+      "name": "classify_priority_support_ticket",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Classify the priority of this support ticket as low, medium or high.\nTicket: "
+          },
+          {
+            "slot": "ticket"
+          },
+          {
+            "lit": "order ORD-"
+          },
+          {
+            "slot": "ord"
+          },
+          {
+            "lit": "\nPriority:"
+          }
+        ],
+        "regex": "Classify\\ the\\ priority\\ of\\ this\\ support\\ ticket\\ as\\ low,\\ medium\\ or\\ high\\.\\\nTicket:\\ (?P<ticket>.*?)order\\ ORD\\-(?P<ord>.*?)\\\nPriority:",
+        "display": "Classify the priority of this support ticket as low, medium or high.\\nTicket: {ticket}order ORD-{ord}\\nPriority:"
+      },
+      "slots": [
+        "ticket",
+        "ord"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "classify: keyword rules on all slots: question->low; refund->medium; else high",
+      "best": {
+        "kind": "classify",
+        "description": "keyword rules on all slots: question->low; refund->medium; else high",
+        "spec": {
+          "kind": "classify",
+          "source": {
+            "kind": "slots",
+            "names": [
+              "ticket",
+              "ord"
+            ],
+            "sep": "\n"
+          },
+          "rules": [
+            [
+              "question",
+              "low"
+            ],
+            [
+              "refund",
+              "medium"
+            ]
+          ],
+          "default": "high"
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": 1.0,
+        "complexity": 1.7,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "classify",
+          "description": "keyword rules on all slots: question->low; refund->medium; else high",
+          "spec": {
+            "kind": "classify",
+            "source": {
+              "kind": "slots",
+              "names": [
+                "ticket",
+                "ord"
+              ],
+              "sep": "\n"
+            },
+            "rules": [
+              [
+                "question",
+                "low"
+              ],
+              [
+                "refund",
+                "medium"
+              ]
+            ],
+            "default": "high"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": 1.0,
+          "complexity": 1.7,
+          "failures": []
+        },
+        {
+          "kind": "classify",
+          "description": "keyword rules on {ticket}: question->low; down->high; else medium",
+          "spec": {
+            "kind": "classify",
+            "source": {
+              "kind": "slot",
+              "name": "ticket"
+            },
+            "rules": [
+              [
+                "question",
+                "low"
+              ],
+              [
+                "down",
+                "high"
+              ]
+            ],
+            "default": "medium"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.8,
+          "loo": 0.8889,
+          "complexity": 1.7,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 377,
+          "tokens_out": 9,
+          "latency_ms": 2710.0,
+          "cost_usd": 0.000338
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 377,
+          "tokens_out": 9,
+          "latency_ms": 2709.55,
+          "cost_usd": 0.000338
+        },
+        "saved_per_1k_calls_usd": 0.037511
+      },
+      "samples": [
+        {
+          "prompt": "Classify the priority of this support ticket as low, medium or high.\nTicket: Hi, I was charged twice for order ORD-48213 and would like a refund for the duplicate payment.\nPriority:",
+          "response": "medium"
+        },
+        {
+          "prompt": "Classify the priority of this support ticket as low, medium or high.\nTicket: URGENT: the camera app has been down since this morning and order ORD-50877 shows nothing.\nPriority:",
+          "response": "high"
+        }
+      ]
+    },
+    {
+      "id": "cs4",
+      "name": "which_team_owns_product",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Which team owns the product line '"
+          },
+          {
+            "slot": "line"
+          },
+          {
+            "lit": "'? Answer with the team name only."
+          }
+        ],
+        "regex": "Which\\ team\\ owns\\ the\\ product\\ line\\ '(?P<line>.*?)'\\?\\ Answer\\ with\\ the\\ team\\ name\\ only\\.",
+        "display": "Which team owns the product line '{line}'? Answer with the team name only."
+      },
+      "slots": [
+        "line"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "lookup: lookup table on {line} (3 keys)",
+      "best": {
+        "kind": "lookup",
+        "description": "lookup table on {line} (3 keys)",
+        "spec": {
+          "kind": "lookup",
+          "source": {
+            "kind": "slot",
+            "name": "line"
+          },
+          "table": {
+            "camera": "Imaging",
+            "router": "Networking",
+            "speaker": "Audio"
+          }
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": 1.0,
+        "complexity": 1.56,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "lookup",
+          "description": "lookup table on {line} (3 keys)",
+          "spec": {
+            "kind": "lookup",
+            "source": {
+              "kind": "slot",
+              "name": "line"
+            },
+            "table": {
+              "camera": "Imaging",
+              "router": "Networking",
+              "speaker": "Audio"
+            }
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": 1.0,
+          "complexity": 1.56,
+          "failures": []
+        },
+        {
+          "kind": "lookup",
+          "description": "lookup table on prompt (3 keys)",
+          "spec": {
+            "kind": "lookup",
+            "source": {
+              "kind": "prompt"
+            },
+            "table": {
+              "Which team owns the product line 'camera'? Answer with the team name only.": "Imaging",
+              "Which team owns the product line 'router'? Answer with the team name only.": "Networking",
+              "Which team owns the product line 'speaker'? Answer with the team name only.": "Audio"
+            }
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": 1.0,
+          "complexity": 1.56,
+          "failures": []
+        },
+        {
+          "kind": "classify",
+          "description": "keyword rules on {line}: speaker->Audio; camera->Imaging; else Networking",
+          "spec": {
+            "kind": "classify",
+            "source": {
+              "kind": "slot",
+              "name": "line"
+            },
+            "rules": [
+              [
+                "speaker",
+                "Audio"
+              ],
+              [
+                "camera",
+                "Imaging"
+              ]
+            ],
+            "default": "Networking"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": 1.0,
+          "complexity": 1.7,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 162,
+          "tokens_out": 12,
+          "latency_ms": 2757.0,
+          "cost_usd": 0.000178
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 162,
+          "tokens_out": 12,
+          "latency_ms": 2756.55,
+          "cost_usd": 0.000178
+        },
+        "saved_per_1k_calls_usd": 0.019733
+      },
+      "samples": [
+        {
+          "prompt": "Which team owns the product line 'router'? Answer with the team name only.",
+          "response": "Networking"
+        },
+        {
+          "prompt": "Which team owns the product line 'camera'? Answer with the team name only.",
+          "response": "Imaging"
+        }
+      ]
+    },
+    {
+      "id": "cs5",
+      "name": "select_language_ticket_all",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Select the reply language for this ticket. All customers in this workspace are served in English. Reply with the ISO 639-1 code."
+          }
+        ],
+        "regex": "Select\\ the\\ reply\\ language\\ for\\ this\\ ticket\\.\\ All\\ customers\\ in\\ this\\ workspace\\ are\\ served\\ in\\ English\\.\\ Reply\\ with\\ the\\ ISO\\ 639\\-1\\ code\\.",
+        "display": "Select the reply language for this ticket. All customers in this workspace are served in English. Reply with the ISO 639-1 code."
+      },
+      "slots": [],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "constant: always returns 'en'",
+      "best": {
+        "kind": "constant",
+        "description": "always returns 'en'",
+        "spec": {
+          "kind": "constant",
+          "value": "en"
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.81,
+        "loo": null,
+        "complexity": 0.5,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "constant",
+          "description": "always returns 'en'",
+          "spec": {
+            "kind": "constant",
+            "value": "en"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.81,
+          "loo": null,
+          "complexity": 0.5,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 288,
+          "tokens_out": 9,
+          "latency_ms": 2340.0,
+          "cost_usd": 0.000266
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 288,
+          "tokens_out": 9,
+          "latency_ms": 2339.55,
+          "cost_usd": 0.000266
+        },
+        "saved_per_1k_calls_usd": 0.0296
+      },
+      "samples": [
+        {
+          "prompt": "Select the reply language for this ticket. All customers in this workspace are served in English. Reply with the ISO 639-1 code.",
+          "response": "en"
+        },
+        {
+          "prompt": "Select the reply language for this ticket. All customers in this workspace are served in English. Reply with the ISO 639-1 code.",
+          "response": "en"
+        }
+      ]
+    },
+    {
+      "id": "cs6",
+      "name": "normalise_sku_upper_case",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Normalise this SKU to upper case: "
+          },
+          {
+            "slot": "case"
+          }
+        ],
+        "regex": "Normalise\\ this\\ SKU\\ to\\ upper\\ case:\\ (?P<case>.*)",
+        "display": "Normalise this SKU to upper case: {case}"
+      },
+      "slots": [
+        "case"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "transform: upper of {case}",
+      "best": {
+        "kind": "transform",
+        "description": "upper of {case}",
+        "spec": {
+          "kind": "transform",
+          "source": {
+            "kind": "slot",
+            "name": "case"
+          },
+          "op": "upper"
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": null,
+        "complexity": 0.8,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "transform",
+          "description": "upper of {case}",
+          "spec": {
+            "kind": "transform",
+            "source": {
+              "kind": "slot",
+              "name": "case"
+            },
+            "op": "upper"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": null,
+          "complexity": 0.8,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 96,
+          "tokens_out": 18,
+          "latency_ms": 2536.0,
+          "cost_usd": 0.000149
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 96,
+          "tokens_out": 18,
+          "latency_ms": 2535.55,
+          "cost_usd": 0.000149
+        },
+        "saved_per_1k_calls_usd": 0.016533
+      },
+      "samples": [
+        {
+          "prompt": "Normalise this SKU to upper case: rt-200-blk",
+          "response": "RT-200-BLK"
+        },
+        {
+          "prompt": "Normalise this SKU to upper case: cm-x1-wht",
+          "response": "CM-X1-WHT"
+        }
+      ]
+    },
+    {
+      "id": "cs7",
+      "name": "convert_date_iso_format",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Convert the date "
+          },
+          {
+            "slot": "date"
+          },
+          {
+            "lit": " to ISO format (YYYY-MM-DD). Reply with the date only."
+          }
+        ],
+        "regex": "Convert\\ the\\ date\\ (?P<date>.*?)\\ to\\ ISO\\ format\\ \\(YYYY\\-MM\\-DD\\)\\.\\ Reply\\ with\\ the\\ date\\ only\\.",
+        "display": "Convert the date {date} to ISO format (YYYY-MM-DD). Reply with the date only."
+      },
+      "slots": [
+        "date"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "date: date '%B %d, %Y' -> '%Y-%m-%d' from {date}",
+      "best": {
+        "kind": "date",
+        "description": "date '%B %d, %Y' -> '%Y-%m-%d' from {date}",
+        "spec": {
+          "kind": "date",
+          "source": {
+            "kind": "slot",
+            "name": "date"
+          },
+          "in_format": "%B %d, %Y",
+          "out_format": "%Y-%m-%d"
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": null,
+        "complexity": 1.0,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "date",
+          "description": "date '%B %d, %Y' -> '%Y-%m-%d' from {date}",
+          "spec": {
+            "kind": "date",
+            "source": {
+              "kind": "slot",
+              "name": "date"
+            },
+            "in_format": "%B %d, %Y",
+            "out_format": "%Y-%m-%d"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": null,
+          "complexity": 1.0,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 186,
+          "tokens_out": 18,
+          "latency_ms": 2896.0,
+          "cost_usd": 0.000221
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 186,
+          "tokens_out": 18,
+          "latency_ms": 2895.55,
+          "cost_usd": 0.000221
+        },
+        "saved_per_1k_calls_usd": 0.024533
+      },
+      "samples": [
+        {
+          "prompt": "Convert the date March 5, 2026 to ISO format (YYYY-MM-DD). Reply with the date only.",
+          "response": "2026-03-05"
+        },
+        {
+          "prompt": "Convert the date March 9, 2026 to ISO format (YYYY-MM-DD). Reply with the date only.",
+          "response": "2026-03-09"
+        }
+      ]
+    },
+    {
+      "id": "cs8",
+      "name": "order_total_usd_refund",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Order total: "
+          },
+          {
+            "slot": "total"
+          },
+          {
+            "lit": " USD. Refund policy for this case: "
+          },
+          {
+            "slot": "case"
+          },
+          {
+            "lit": "% of the order total. How much should be refunded? Answer with the amount only, two decimals."
+          }
+        ],
+        "regex": "Order\\ total:\\ (?P<total>.*?)\\ USD\\.\\ Refund\\ policy\\ for\\ this\\ case:\\ (?P<case>.*?)%\\ of\\ the\\ order\\ total\\.\\ How\\ much\\ should\\ be\\ refunded\\?\\ Answer\\ with\\ the\\ amount\\ only,\\ two\\ decimals\\.",
+        "display": "Order total: {total} USD. Refund policy for this case: {case}% of the order total. How much should be refunded? Answer with the amount only, two decimals."
+      },
+      "slots": [
+        "total",
+        "case"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "arithmetic: percent_of of numbers in all slots",
+      "best": {
+        "kind": "arithmetic",
+        "description": "percent_of of numbers in all slots",
+        "spec": {
+          "kind": "arithmetic",
+          "op": "percent_of",
+          "source": {
+            "kind": "slots",
+            "names": [
+              "total",
+              "case"
+            ],
+            "sep": "\n"
+          },
+          "fmt": {
+            "decimals": 2,
+            "grouping": false,
+            "prefix": "",
+            "suffix": ""
+          }
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": null,
+        "complexity": 1.5,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "arithmetic",
+          "description": "percent_of of numbers in all slots",
+          "spec": {
+            "kind": "arithmetic",
+            "op": "percent_of",
+            "source": {
+              "kind": "slots",
+              "names": [
+                "total",
+                "case"
+              ],
+              "sep": "\n"
+            },
+            "fmt": {
+              "decimals": 2,
+              "grouping": false,
+              "prefix": "",
+              "suffix": ""
+            }
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": null,
+          "complexity": 1.5,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 333,
+          "tokens_out": 9,
+          "latency_ms": 2530.0,
+          "cost_usd": 0.000302
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 333,
+          "tokens_out": 9,
+          "latency_ms": 2529.55,
+          "cost_usd": 0.000302
+        },
+        "saved_per_1k_calls_usd": 0.0336
+      },
+      "samples": [
+        {
+          "prompt": "Order total: 150.00 USD. Refund policy for this case: 25% of the order total. How much should be refunded? Answer with the amount only, two decimals.",
+          "response": "37.50"
+        },
+        {
+          "prompt": "Order total: 89.90 USD. Refund policy for this case: 10% of the order total. How much should be refunded? Answer with the amount only, two decimals.",
+          "response": "8.99"
+        }
+      ]
+    },
+    {
+      "id": "cs9",
+      "name": "clean_up_ticket_tags",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Clean up these ticket tags: remove duplicates (case-insensitive) and sort alphabetically. Return them comma-separated.\nTags: "
+          },
+          {
+            "slot": "tags"
+          }
+        ],
+        "regex": "Clean\\ up\\ these\\ ticket\\ tags:\\ remove\\ duplicates\\ \\(case\\-insensitive\\)\\ and\\ sort\\ alphabetically\\.\\ Return\\ them\\ comma\\-separated\\.\\\nTags:\\ (?P<tags>.*)",
+        "display": "Clean up these ticket tags: remove duplicates (case-insensitive) and sort alphabetically. Return them comma-separated.\\nTags: {tags}"
+      },
+      "slots": [
+        "tags"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "sort: dedupe + sort asc + by casefold of list in {tags}",
+      "best": {
+        "kind": "sort",
+        "description": "dedupe + sort asc + by casefold of list in {tags}",
+        "spec": {
+          "kind": "sort",
+          "source": {
+            "kind": "slot",
+            "name": "tags"
+          },
+          "in_format": {
+            "type": "split",
+            "sep": ", "
+          },
+          "out_format": {
+            "type": "join",
+            "sep": ", "
+          },
+          "dedupe": true,
+          "order": "asc",
+          "key": "casefold"
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.9,
+        "loo": null,
+        "complexity": 1.2,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "sort",
+          "description": "dedupe + sort asc + by casefold of list in {tags}",
+          "spec": {
+            "kind": "sort",
+            "source": {
+              "kind": "slot",
+              "name": "tags"
+            },
+            "in_format": {
+              "type": "split",
+              "sep": ", "
+            },
+            "out_format": {
+              "type": "join",
+              "sep": ", "
+            },
+            "dedupe": true,
+            "order": "asc",
+            "key": "casefold"
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.9,
+          "loo": null,
+          "complexity": 1.2,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 339,
+          "tokens_out": 43,
+          "latency_ms": 2864.0,
+          "cost_usd": 0.000443
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 339,
+          "tokens_out": 43,
+          "latency_ms": 2863.55,
+          "cost_usd": 0.000443
+        },
+        "saved_per_1k_calls_usd": 0.049244
+      },
+      "samples": [
+        {
+          "prompt": "Clean up these ticket tags: remove duplicates (case-insensitive) and sort alphabetically. Return them comma-separated.\nTags: billing, refund, Billing, router",
+          "response": "billing, refund, router"
+        },
+        {
+          "prompt": "Clean up these ticket tags: remove duplicates (case-insensitive) and sort alphabetically. Return them comma-separated.\nTags: outage, camera, urgent",
+          "response": "camera, outage, urgent"
+        }
+      ]
+    },
+    {
+      "id": "cs10",
+      "name": "write_email_subject_line",
+      "model": "acme-small",
+      "template": {
+        "parts": [
+          {
+            "lit": "Write the email subject line for ticket T-"
+          },
+          {
+            "slot": "ticket"
+          },
+          {
+            "lit": " from "
+          },
+          {
+            "slot": "slot2"
+          },
+          {
+            "lit": "."
+          }
+        ],
+        "regex": "Write\\ the\\ email\\ subject\\ line\\ for\\ ticket\\ T\\-(?P<ticket>.*?)\\ from\\ (?P<slot2>.*?)\\.",
+        "display": "Write the email subject line for ticket T-{ticket} from {slot2}."
+      },
+      "slots": [
+        "ticket",
+        "slot2"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "replace",
+      "reason": "fill: template 'Re: [T-{ticket}] Support request from {slot2}'",
+      "best": {
+        "kind": "fill",
+        "description": "template 'Re: [T-{ticket}] Support request from {slot2}'",
+        "spec": {
+          "kind": "fill",
+          "parts": [
+            {
+              "lit": "Re: [T-"
+            },
+            {
+              "slot": "ticket"
+            },
+            {
+              "lit": "] Support request from "
+            },
+            {
+              "slot": "slot2"
+            }
+          ]
+        },
+        "accuracy": 1.0,
+        "correct": 9,
+        "abstained": 0,
+        "confidence": 0.81,
+        "loo": null,
+        "complexity": 1.2,
+        "failures": []
+      },
+      "candidates": [
+        {
+          "kind": "fill",
+          "description": "template 'Re: [T-{ticket}] Support request from {slot2}'",
+          "spec": {
+            "kind": "fill",
+            "parts": [
+              {
+                "lit": "Re: [T-"
+              },
+              {
+                "slot": "ticket"
+              },
+              {
+                "lit": "] Support request from "
+              },
+              {
+                "slot": "slot2"
+              }
+            ]
+          },
+          "accuracy": 1.0,
+          "correct": 9,
+          "abstained": 0,
+          "confidence": 0.81,
+          "loo": null,
+          "complexity": 1.2,
+          "failures": []
+        }
+      ],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 141,
+          "tokens_out": 100,
+          "latency_ms": 3457.0,
+          "cost_usd": 0.000513
+        },
+        "after": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.45,
+          "cost_usd": 0.0
+        },
+        "saved": {
+          "calls": 9,
+          "tokens_in": 141,
+          "tokens_out": 100,
+          "latency_ms": 3456.55,
+          "cost_usd": 0.000513
+        },
+        "saved_per_1k_calls_usd": 0.056978
+      },
+      "samples": [
+        {
+          "prompt": "Write the email subject line for ticket T-1001 from Dana Whitfield.",
+          "response": "Re: [T-1001] Support request from Dana Whitfield"
+        },
+        {
+          "prompt": "Write the email subject line for ticket T-1002 from Ravi Menon.",
+          "response": "Re: [T-1002] Support request from Ravi Menon"
+        }
+      ]
+    },
+    {
+      "id": "cs11",
+      "name": "summarise_customer_s_issue",
+      "model": "acme-large",
+      "template": {
+        "parts": [
+          {
+            "lit": "Summarise the customer's issue in one sentence.\n\n"
+          },
+          {
+            "slot": "sentence"
+          },
+          {
+            "lit": "order ORD-"
+          },
+          {
+            "slot": "ord"
+          }
+        ],
+        "regex": "Summarise\\ the\\ customer's\\ issue\\ in\\ one\\ sentence\\.\\\n\\\n(?P<sentence>.*?)order\\ ORD\\-(?P<ord>.*)",
+        "display": "Summarise the customer's issue in one sentence.\\n\\n{sentence}order ORD-{ord}"
+      },
+      "slots": [
+        "sentence",
+        "ord"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "keep",
+      "reason": "free-form generation: every response is unique prose and no rule reproduces it",
+      "best": null,
+      "candidates": [],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 291,
+          "tokens_out": 148,
+          "latency_ms": 9019.0,
+          "cost_usd": 0.015465
+        },
+        "after": {
+          "calls": 9,
+          "tokens_in": 291,
+          "tokens_out": 148,
+          "latency_ms": 9019.0,
+          "cost_usd": 0.015465
+        },
+        "saved": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.0,
+          "cost_usd": 0.0
+        },
+        "saved_per_1k_calls_usd": 0.0
+      },
+      "samples": [
+        {
+          "prompt": "Summarise the customer's issue in one sentence.\n\nHi, I was charged twice for order ORD-48213 and would like a refund for the duplicate payment.",
+          "response": "Customer was double-charged for one order and wants the duplicate payment refunded."
+        },
+        {
+          "prompt": "Summarise the customer's issue in one sentence.\n\nURGENT: the camera app has been down since this morning and order ORD-50877 shows nothing.",
+          "response": "The camera app is down and the customer cannot see their order."
+        }
+      ]
+    },
+    {
+      "id": "cs12",
+      "name": "write_short_empathetic_about",
+      "model": "acme-large",
+      "template": {
+        "parts": [
+          {
+            "lit": "Write a short, empathetic reply to "
+          },
+          {
+            "slot": "empathetic"
+          },
+          {
+            "lit": " about this message. Mention any concrete next step.\n\nMessage: "
+          },
+          {
+            "slot": "message"
+          },
+          {
+            "lit": "order ORD-"
+          },
+          {
+            "slot": "ord"
+          }
+        ],
+        "regex": "Write\\ a\\ short,\\ empathetic\\ reply\\ to\\ (?P<empathetic>.*?)\\ about\\ this\\ message\\.\\ Mention\\ any\\ concrete\\ next\\ step\\.\\\n\\\nMessage:\\ (?P<message>.*?)order\\ ORD\\-(?P<ord>.*)",
+        "display": "Write a short, empathetic reply to {empathetic} about this message. Mention any concrete next step.\\n\\nMessage: {message}order ORD-{ord}"
+      },
+      "slots": [
+        "empathetic",
+        "message",
+        "ord"
+      ],
+      "n_examples": 9,
+      "runs": [
+        "support-t-1001",
+        "support-t-1002",
+        "support-t-1003",
+        "support-t-1004",
+        "support-t-1005",
+        "support-t-1006",
+        "support-t-1007",
+        "support-t-1008",
+        "support-t-1009"
+      ],
+      "decision": "keep",
+      "reason": "free-form generation: every response is unique prose and no rule reproduces it",
+      "best": null,
+      "candidates": [],
+      "savings": {
+        "before": {
+          "calls": 9,
+          "tokens_in": 427,
+          "tokens_out": 290,
+          "latency_ms": 10450.0,
+          "cost_usd": 0.028155
+        },
+        "after": {
+          "calls": 9,
+          "tokens_in": 427,
+          "tokens_out": 290,
+          "latency_ms": 10450.0,
+          "cost_usd": 0.028155
+        },
+        "saved": {
+          "calls": 0,
+          "tokens_in": 0,
+          "tokens_out": 0,
+          "latency_ms": 0.0,
+          "cost_usd": 0.0
+        },
+        "saved_per_1k_calls_usd": 0.0
+      },
+      "samples": [
+        {
+          "prompt": "Write a short, empathetic reply to Dana Whitfield about this message. Mention any concrete next step.\n\nMessage: Hi, I was charged twice for order ORD-48213 and would like a refund for the duplicate payment.",
+          "response": "Hi Dana, thanks for flagging the duplicate charge - that is frustrating. I've started the refund for the extra payment and you'll see it within 3-5 business days."
+        },
+        {
+          "prompt": "Write a short, empathetic reply to Ravi Menon about this message. Mention any concrete next step.\n\nMessage: URGENT: the camera app has been down since this morning and order ORD-50877 shows nothing.",
+          "response": "Ravi, I'm sorry the camera app is down right now. Our engineers are on it and I'll message you the moment service is restored."
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "before": {
+      "calls": 108,
+      "tokens_in": 3553,
+      "tokens_out": 805,
+      "latency_ms": 47915.0,
+      "cost_usd": 0.047356
+    },
+    "after": {
+      "calls": 18,
+      "tokens_in": 718,
+      "tokens_out": 438,
+      "latency_ms": 19473.5,
+      "cost_usd": 0.04362
+    },
+    "saved": {
+      "calls": 90,
+      "tokens_in": 2835,
+      "tokens_out": 367,
+      "latency_ms": 28441.5,
+      "cost_usd": 0.003736
+    },
+    "saved_per_1k_calls_usd": 0.034593
+  }
+}
