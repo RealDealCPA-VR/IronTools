@@ -446,6 +446,7 @@ class WebSocketClient:
         sock = self._sock or fallback_sock
         self._sock = None
         self._closed = True
+        self._buf.clear()
         if sock is not None:
             try:
                 sock.close()
@@ -565,6 +566,11 @@ class WebSocketClient:
                             self._send_frame(_OP_CLOSE, payload[:2] if len(payload) >= 2 else struct.pack("!H", 1000))
                         except CaptureError:
                             pass
+                    if self._sock is not None:
+                        try:
+                            self._sock.shutdown(socket.SHUT_WR)
+                        except OSError:
+                            pass
                     self._force_close()
                     code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1000
                     raise CaptureError(f"WebSocket closed by peer (code {code})")
@@ -610,26 +616,56 @@ class WebSocketClient:
         if self._closed:
             return
         sock = self._sock
+        close_sent_now = False
         try:
             if sock is not None and not self._close_sent:
                 self._close_sent = True
                 body = struct.pack("!H", code) + _truncate_utf8(reason, 123)
+                if self.timeout > 0.0:
+                    try:
+                        sock.settimeout(min(self.timeout, 1.0))
+                    except OSError:
+                        pass
                 try:
                     self._send_frame(_OP_CLOSE, body, fin=True)
+                    close_sent_now = True
                 except CaptureError:
                     pass
         finally:
             self._closed = True
             self._sock = None
+            self._buf.clear()
             if sock is not None:
                 try:
-                    sock.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    pass
-                try:
-                    sock.close()
-                except OSError:
-                    pass
+                    try:
+                        # Clean TCP half-close (FIN) so the RFC 6455 Close frame flushes
+                        # cleanly to the peer without triggering an immediate POSIX RST.
+                        sock.shutdown(socket.SHUT_WR)
+                    except OSError:
+                        pass
+                    if close_sent_now and self.timeout > 0.0:
+                        # Briefly drain peer Close echo / EOF under a strict deadline and
+                        # byte cap so unread kernel recv-buffer bytes cannot cause RST on
+                        # sock.close(), while never hanging on silent or slow-drip peers.
+                        deadline = time.monotonic() + min(self.timeout, 0.2)
+                        drained = 0
+                        while drained < 65536:
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0.0:
+                                break
+                            try:
+                                sock.settimeout(remaining)
+                                chunk = sock.recv(4096)
+                            except OSError:
+                                break
+                            if not chunk:
+                                break
+                            drained += len(chunk)
+                finally:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
 
 
 # ========================================================================================

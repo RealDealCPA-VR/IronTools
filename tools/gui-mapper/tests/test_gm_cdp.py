@@ -202,13 +202,42 @@ class MockCDPServer:
         self._sock.listen(16)
         self._sock.settimeout(0.2)
 
+        self._lock = threading.Lock()
         self._stop = threading.Event()
+        self._close_event = threading.Event()
+        self._pong_event = threading.Event()
         self._threads: list[threading.Thread] = []
-        self.received_frames: list[tuple[int, bool, bytes]] = []
-        self.pongs_received: list[bytes] = []
-        self.close_frames_received: int = 0
-        self.selected_ws_paths: list[str] = []
+        self._received_frames: list[tuple[int, bool, bytes]] = []
+        self._pongs_received: list[bytes] = []
+        self._close_frames_received: int = 0
+        self._selected_ws_paths: list[str] = []
         self._accept_thread = threading.Thread(target=self._serve, daemon=True)
+
+    @property
+    def received_frames(self) -> list[tuple[int, bool, bytes]]:
+        with self._lock:
+            return list(self._received_frames)
+
+    @property
+    def pongs_received(self) -> list[bytes]:
+        with self._lock:
+            return list(self._pongs_received)
+
+    @property
+    def close_frames_received(self) -> int:
+        with self._lock:
+            return self._close_frames_received
+
+    @property
+    def selected_ws_paths(self) -> list[str]:
+        with self._lock:
+            return list(self._selected_ws_paths)
+
+    def wait_for_close(self, timeout: float = 2.0) -> bool:
+        return self._close_event.wait(timeout=timeout)
+
+    def wait_for_pong(self, timeout: float = 2.0) -> bool:
+        return self._pong_event.wait(timeout=timeout)
 
     @property
     def cdp_url(self) -> str:
@@ -225,7 +254,9 @@ class MockCDPServer:
         except OSError:
             pass
         self._accept_thread.join(timeout=3.0)
-        for t in list(self._threads):
+        with self._lock:
+            threads = list(self._threads)
+        for t in threads:
             t.join(timeout=3.0)
 
     def __enter__(self) -> "MockCDPServer":
@@ -243,7 +274,8 @@ class MockCDPServer:
             except OSError:
                 break
             t = threading.Thread(target=self._handle_conn, args=(conn,), daemon=True)
-            self._threads.append(t)
+            with self._lock:
+                self._threads.append(t)
             t.start()
 
     def _read_exact(self, conn: socket.socket, buf: bytearray, n: int) -> bytes:
@@ -370,7 +402,8 @@ class MockCDPServer:
         conn.sendall(resp)
 
     def _handle_ws(self, conn: socket.socket, path: str, headers: dict[str, str], buf: bytearray) -> None:
-        self.selected_ws_paths.append(path)
+        with self._lock:
+            self._selected_ws_paths.append(path)
         key = headers.get("sec-websocket-key", "")
         accept = "INVALID_ACCEPT==" if self.bad_accept else _compute_accept_key(key)
         handshake = (
@@ -399,18 +432,26 @@ class MockCDPServer:
                 pass
             return
         if self.hang_ws:
-            time.sleep(2.5)
+            self._stop.wait(2.5)
             return
 
         while not self._stop.is_set():
             opcode, masked, payload = self._read_client_frame(conn, buf)
-            self.received_frames.append((opcode, masked, payload))
+            with self._lock:
+                self._received_frames.append((opcode, masked, payload))
             if opcode == 0x8:  # Close
-                self.close_frames_received += 1
-                conn.sendall(_ws_pack_server_frame(0x8, struct.pack("!H", 1000), fin=True))
+                with self._lock:
+                    self._close_frames_received += 1
+                self._close_event.set()
+                try:
+                    conn.sendall(_ws_pack_server_frame(0x8, struct.pack("!H", 1000), fin=True))
+                except OSError:
+                    pass
                 return
             if opcode == 0xA:  # Pong
-                self.pongs_received.append(payload)
+                with self._lock:
+                    self._pongs_received.append(payload)
+                self._pong_event.set()
                 continue
             if opcode == 0x9:  # Ping
                 conn.sendall(_ws_pack_server_frame(0xA, payload, fin=True))
@@ -506,9 +547,11 @@ def test_cdp_capture_axtree_discovery_target_masking_and_mcp():
         tree = adapter.capture()
         assert tree.platform == "cdp"
         assert tree.title == "Acme Sign In"
+        assert srv.wait_for_close(timeout=2.0)
         assert srv.selected_ws_paths[-1] == "/devtools/page/page-login"
         # Every client-to-server frame MUST be masked per RFC 6455 §5.1
-        assert srv.received_frames and all(masked for _, masked, _ in srv.received_frames)
+        frames = srv.received_frames
+        assert frames and all(masked for _, masked, _ in frames)
         assert srv.close_frames_received >= 1
 
         # Verify normalized elements, lifted ignored container, pruned hidden node, states, bounds
@@ -554,6 +597,8 @@ def test_cdp_ws_extended_payloads_126_and_127_fragmentation_ping_pong_and_trickl
         tree = capture_cdp(srv.cdp_url, target="login", timeout=10.0)
         assert tree.root.find("textbox", "Email address") is not None
         # Client replied to interleaved server Ping with masked Pong containing the exact ping payload
+        assert srv.wait_for_pong(timeout=2.0)
+        assert srv.wait_for_close(timeout=2.0)
         assert b"ping-mid-frag" in srv.pongs_received
 
         # Also test client sending >125 bytes (126) and >65535 bytes (127) masked payloads!
@@ -836,5 +881,162 @@ def test_cdp_ws_adversarial_slow_drip_masked_server_bad_port_crlf_frag_limit_utf
         with WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=2.0) as ws:
             with pytest.raises(CaptureError, match="too large"):
                 ws.recv_text()
+    finally:
+        t.join(timeout=3.0)
+
+
+def test_cdp_ws_close_cooperative_silent_and_dropped_peers():
+    def _read_exact(conn: socket.socket, buf: bytearray, n: int) -> bytes:
+        while len(buf) < n:
+            chunk = conn.recv(4096)
+            if not chunk:
+                raise EOFError("eof")
+            buf.extend(chunk)
+        out = bytes(buf[:n])
+        del buf[:n]
+        return out
+
+    def _read_frame(conn: socket.socket, buf: bytearray) -> tuple[int, bool, bytes]:
+        b0, b1 = _read_exact(conn, buf, 2)
+        opcode = b0 & 0x0F
+        masked = bool(b1 & 0x80)
+        length = b1 & 0x7F
+        if length == 126:
+            (length,) = struct.unpack("!H", _read_exact(conn, buf, 2))
+        elif length == 127:
+            (length,) = struct.unpack("!Q", _read_exact(conn, buf, 8))
+        mask = _read_exact(conn, buf, 4) if masked else b""
+        payload = _read_exact(conn, buf, length)
+        if masked:
+            payload = _mask_bytes(payload, mask)
+        return opcode, masked, payload
+
+    def _start_ws_peer(handler):
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        srv.bind(("127.0.0.1", 0))
+        port = srv.getsockname()[1]
+        srv.listen(4)
+        srv.settimeout(3.0)
+
+        def run():
+            try:
+                conn, _ = srv.accept()
+                conn.settimeout(3.0)
+                try:
+                    buf = bytearray()
+                    while b"\r\n\r\n" not in buf:
+                        c = conn.recv(4096)
+                        if not c:
+                            return
+                        buf.extend(c)
+                    sep = buf.index(b"\r\n\r\n")
+                    head = bytes(buf[:sep]).decode("iso-8859-1")
+                    del buf[: sep + 4]
+                    hdrs = {}
+                    for ln in head.split("\r\n")[1:]:
+                        if ":" in ln:
+                            k, v = ln.split(":", 1)
+                            hdrs[k.strip().lower()] = v.strip()
+                    accept = _compute_accept_key(hdrs.get("sec-websocket-key", ""))
+                    conn.sendall(
+                        ("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                         f"Connection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n").encode("ascii")
+                    )
+                    handler(conn, buf)
+                finally:
+                    conn.close()
+            except (OSError, EOFError):
+                pass
+            finally:
+                srv.close()
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return port, t
+
+    # 1. Cooperative peer with unread async server frame sitting in client recv buffer:
+    #    SHUT_WR + bounded drain avoids TCP RST so peer reliably receives the Close frame.
+    coop_res: dict[str, Any] = {}
+    coop_done = threading.Event()
+    client_connected = threading.Event()
+    coop_pushed = threading.Event()
+
+    def coop_handler(conn: socket.socket, buf: bytearray):
+        client_connected.wait(timeout=2.0)
+        conn.sendall(_ws_pack_server_frame(0x1, b'{"method":"Log.entryAdded"}', fin=True))
+        coop_pushed.set()
+        opcode, masked, payload = _read_frame(conn, buf)
+        coop_res["opcode"] = opcode
+        coop_res["masked"] = masked
+        coop_res["code"] = struct.unpack("!H", payload[:2])[0]
+        coop_res["reason"] = payload[2:].decode("utf-8")
+        coop_done.set()
+        try:
+            conn.sendall(_ws_pack_server_frame(0x8, struct.pack("!H", 1000), fin=True))
+        except OSError:
+            pass
+
+    port, t = _start_ws_peer(coop_handler)
+    try:
+        ws = WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=5.0)
+        ws.connect()
+        client_connected.set()
+        assert coop_pushed.wait(timeout=2.0)
+        t0 = time.monotonic()
+        ws.close(code=1000, reason="clean")
+        elapsed = time.monotonic() - t0
+        assert elapsed < 1.0
+        assert ws._sock is None and ws._closed is True
+        assert coop_done.wait(timeout=2.0)
+        assert coop_res == {"opcode": 0x8, "masked": True, "code": 1000, "reason": "clean"}
+    finally:
+        client_connected.set()
+        t.join(timeout=3.0)
+
+    # 2. Silent peer (never echoes Close): close() must respect bounded ~0.2s drain
+    #    instead of hanging for timeout=5.0, must close socket, and still deliver Close frame.
+    silent_res: dict[str, Any] = {}
+    release_silent = threading.Event()
+
+    def silent_handler(conn: socket.socket, buf: bytearray):
+        release_silent.wait(timeout=2.0)
+        opcode, masked, payload = _read_frame(conn, buf)
+        silent_res["opcode"] = opcode
+        silent_res["masked"] = masked
+        silent_res["code"] = struct.unpack("!H", payload[:2])[0]
+
+    port, t = _start_ws_peer(silent_handler)
+    try:
+        ws = WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=5.0)
+        ws.connect()
+        t0 = time.monotonic()
+        ws.close(code=1000)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 1.0
+        assert ws._sock is None and ws._closed is True
+    finally:
+        release_silent.set()
+        t.join(timeout=3.0)
+    assert silent_res == {"opcode": 0x8, "masked": True, "code": 1000}
+
+    # 3. Dropped peer (closes TCP immediately after handshake): close() finishes cleanly and idempotently.
+    dropped_closed = threading.Event()
+
+    def dropped_handler(conn: socket.socket, _buf: bytearray):
+        conn.close()
+        dropped_closed.set()
+
+    port, t = _start_ws_peer(dropped_handler)
+    try:
+        ws = WebSocketClient(f"ws://127.0.0.1:{port}/", timeout=5.0)
+        ws.connect()
+        assert dropped_closed.wait(timeout=2.0)
+        t0 = time.monotonic()
+        ws.close(code=1000)
+        elapsed = time.monotonic() - t0
+        assert elapsed < 1.0
+        assert ws._sock is None and ws._closed is True
+        ws.close()  # idempotent second call
     finally:
         t.join(timeout=3.0)

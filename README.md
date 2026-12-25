@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-4cc9f0?style=for-the-badge&logo=python&logoColor=white&labelColor=0b0f17" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/runtime%20deps-zero-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="zero runtime dependencies"/>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/RealDealCPA-VR/IronTools/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0b0f17" alt="CI status"/></a>
-  <img src="https://img.shields.io/badge/tests-2%2C043%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="2,043 tests passing"/>
+  <img src="https://img.shields.io/badge/tests-2%2C044%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="2,044 tests passing"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b388ff?style=for-the-badge&labelColor=0b0f17" alt="MIT license"/></a>
 </p>
 
@@ -479,11 +479,11 @@ Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and
 | 10 | [model-profiler](tools/model-profiler) | 3,627 | 1,570 | **118** | `███████` |
 | 11 | [context-optimizer](tools/context-optimizer) | 3,514 | 1,053 | **78** | `████` |
 | 12 | [environment-cloner](tools/environment-cloner) | 3,638 | 1,605 | **125** | `███████` |
-| 13 | [gui-mapper](tools/gui-mapper) | 5,034 | 2,387 | **261** | `███████████████` |
+| 13 | [gui-mapper](tools/gui-mapper) | 5,070 | 2,589 | **262** | `███████████████` |
 | 14 | [experiment-engine](tools/experiment-engine) | 3,572 | 1,425 | **81** | `█████` |
 | 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
 | — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 5,279 | 2,564 | **108** | `██████` |
-| | **Total** | **73,633** | **26,794** | **2,043** | 16 / 16 suites green |
+| | **Total** | **73,669** | **26,996** | **2,044** | 16 / 16 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
