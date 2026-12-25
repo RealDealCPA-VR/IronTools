@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -108,7 +109,7 @@ class FakeRunner:
 
     @staticmethod
     def key(argv: Sequence[str]) -> str:
-        head = os.path.basename(str(argv[0]))
+        head = re.split(r"[\\/]", str(argv[0]))[-1]
         head = os.path.splitext(head)[0] if head.lower().endswith(".exe") else head
         return " ".join([head, *[str(a) for a in argv[1:]]])
 

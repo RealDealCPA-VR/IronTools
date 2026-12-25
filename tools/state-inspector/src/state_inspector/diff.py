@@ -43,7 +43,7 @@ LABELS = {
 
 def _label(key: Any) -> Any:
     if isinstance(key, tuple):
-        return [k for k in key]
+        return "/".join("" if k is None else str(k) for k in key)
     return key
 
 

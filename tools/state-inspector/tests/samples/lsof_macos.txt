@@ -1,0 +1,8 @@
+COMMAND     PID  USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+launchd       1  root   34u  IPv6 0x1234567890abcdef      0t0  TCP *:22 (LISTEN)
+rapportd    512 alice    4u  IPv4 0x1234567890abcde0      0t0  TCP *:49152 (LISTEN)
+rapportd    512 alice    5u  IPv6 0x1234567890abcde1      0t0  TCP *:49152 (LISTEN)
+mDNSRespo   300 _mdnsresponder 8u IPv4 0x1234567890abcde2 0t0 UDP *:5353
+Python     4242 alice    3u  IPv4 0x1234567890abcde3      0t0  TCP 127.0.0.1:8000 (LISTEN)
+Google\x20  900 alice   20u  IPv4 0x1234567890abcde4      0t0  TCP 192.168.1.5:50000->142.250.1.1:443 (ESTABLISHED)
+redis-ser  1600 alice    6u  IPv4 0x1234567890abcde5      0t0  TCP 127.0.0.1:6379 (LISTEN)

@@ -1,0 +1,7 @@
+    PID    PPID USER     %CPU %MEM   RSS STAT COMMAND
+      1       0 root      0.0  0.1 12345 Ss   /sbin/init splash
+      2       0 root      0.0  0.0     0 S    [kthreadd]
+    812       1 root      0.0  0.1  7000 Ss   sshd: /usr/sbin/sshd -D [listener] 0 of 10-100 startups
+   1500       1 postgres  0.1  0.5 30000 Ss   /usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main
+   4242    1400 alice     2.5  1.2 65536 Sl   /usr/bin/python3 -m http.server 8000
+   9999    4242 alice     0.0  0.0     0 Z    [defunct-child] <defunct>

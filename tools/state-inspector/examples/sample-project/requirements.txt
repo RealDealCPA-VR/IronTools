@@ -1,0 +1,5 @@
+# runtime dependencies of the sample "shop" service
+-r requirements-base.txt
+pytest>=7.0
+zz-shop-payments-sdk>=2.1   # private package that is not installed -> "missing"
+pywin32>=306 ; sys_platform == "never"

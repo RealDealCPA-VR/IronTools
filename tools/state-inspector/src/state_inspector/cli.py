@@ -29,6 +29,14 @@ QUESTIONS = {
 }
 
 
+def split_command(command: str) -> list[str]:
+    """Split a command line into argv (POSIX rules; on Windows backslashes are kept literally)."""
+    if sys.platform != "win32":
+        return shlex.split(command)
+    parts = shlex.split(command, posix=False)
+    return [p[1:-1] if len(p) >= 2 and p[0] == p[-1] and p[0] in "\"'" else p for p in parts]
+
+
 def _dump(obj: Any) -> str:
     return json.dumps(obj, indent=2, default=str)
 
@@ -254,7 +262,7 @@ def cmd_health(args: argparse.Namespace) -> int:
     for s in args.service or []:
         checks.append({"type": "service", "name": s})
     for c in args.cmd or []:
-        checks.append({"type": "command", "argv": shlex.split(c, posix=sys.platform != "win32")})
+        checks.append({"type": "command", "argv": split_command(c)})
     if not checks:
         print("error: no checks given (use --port/--http/--file/--process/--service/--cmd/--checks)", file=sys.stderr)
         return 2

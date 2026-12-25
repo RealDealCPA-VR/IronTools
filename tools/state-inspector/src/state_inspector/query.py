@@ -147,8 +147,11 @@ def query_path(doc: Any, expr: str) -> Any:
     ):
         tokens = [("field", "collectors"), tokens[0], ("field", "data"), *tokens[1:]]
     nodes: list[Any] = [doc]
+    collection = False  # True when `nodes` itself is the logical list (after a filter or [*])
     for kind, text in tokens:
         nxt: list[Any] = []
+        was_collection = collection
+        collection = kind == "bracket" and not re.fullmatch(r"-?\d+", text.strip())
         if kind == "field":
             for n in nodes:
                 if isinstance(n, dict):
@@ -168,9 +171,14 @@ def query_path(doc: Any, expr: str) -> Any:
                         nxt.extend(n.values())
             elif re.fullmatch(r"-?\d+", body):
                 idx = int(body)
-                for n in nodes:
-                    if isinstance(n, list) and -len(n) <= idx < len(n):
-                        nxt.append(n[idx])
+                if was_collection:
+                    # index into the current selection (result of a filter / wildcard)
+                    if -len(nodes) <= idx < len(nodes):
+                        nxt.append(nodes[idx])
+                else:
+                    for n in nodes:
+                        if isinstance(n, list) and -len(n) <= idx < len(n):
+                            nxt.append(n[idx])
             else:
                 fm = _FILTER.match(body)
                 for n in nodes:

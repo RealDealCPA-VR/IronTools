@@ -1,0 +1,4 @@
+  PID  PPID USER               %CPU %MEM      RSS STAT ARGS
+    1     0 root                0.0  0.1    20000 Ss   /sbin/launchd
+  512     1 alice               0.3  0.4    50000 S    /usr/libexec/rapportd
+ 4242   600 alice               1.0  0.6    70000 S+   /opt/homebrew/bin/python3 manage.py runserver

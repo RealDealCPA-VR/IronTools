@@ -1,0 +1,5 @@
+PID	Status	Label
+312	0	com.apple.Finder
+-	0	com.apple.SafariHistoryServiceAgent
+-	78	homebrew.mxcl.postgresql@16
+1600	0	homebrew.mxcl.redis

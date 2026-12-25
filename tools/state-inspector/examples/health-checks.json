@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {"type": "file", "path": "examples/sample-project/pyproject.toml", "contains": "[project]"},
+    {"type": "command", "argv": ["python", "--version"], "contains": "Python"},
+    {"type": "process", "name": "python", "min_count": 1},
+    {"type": "port", "port": 5432, "host": "127.0.0.1", "timeout": 0.5, "label": "postgres (expected to fail on most dev boxes)"}
+  ]
+}

@@ -1,0 +1,7 @@
+  cron.service                 loaded    active   running Regular background program processing daemon
+● nginx.service                loaded    failed   failed  A high performance web server
+  postgresql.service           loaded    active   exited  PostgreSQL RDBMS
+  postgresql@16-main.service   loaded    active   running PostgreSQL Cluster 16-main
+  ssh.service                  loaded    active   running OpenBSD Secure Shell server
+  apt-daily.service            loaded    inactive dead    Daily apt download activities
+  docker.service               loaded    activating start-pre Docker Application Container Engine

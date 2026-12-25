@@ -1,0 +1,3 @@
+[{"ProcessId":0,"ParentProcessId":0,"Name":"System Idle Process","CommandLine":null,"WorkingSetSize":8192,"CreationDate":null},
+ {"ProcessId":4242,"ParentProcessId":3100,"Name":"python.exe","CommandLine":"python.exe -m http.server 8000 --token=abc123secret","WorkingSetSize":36000000,"CreationDate":"/Date(1766600000000)/"},
+ {"ProcessId":5150,"ParentProcessId":3100,"Name":"node.exe","CommandLine":"node server.js","WorkingSetSize":"90000000","CreationDate":"20261224093000.123456+060"}]

@@ -382,10 +382,10 @@ def find_manifests(root: Path, max_depth: int = 2, exclude: tuple[str, ...] = ()
             return
         for p in entries:
             if p.is_dir():
-                if depth < max_depth and p.name not in skip and not p.name.startswith("."):
-                    walk(p, depth + 1)
-                elif p.name == "requirements" and depth <= max_depth:
+                if p.name == "requirements":
                     found.extend(sorted(p.glob("*.txt")))
+                elif depth < max_depth and p.name not in skip and not p.name.startswith("."):
+                    walk(p, depth + 1)
             elif p.name in names or (p.name.startswith("requirements") and p.suffix == ".txt"):
                 found.append(p)
 

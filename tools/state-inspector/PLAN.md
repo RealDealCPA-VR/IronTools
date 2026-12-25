@@ -140,38 +140,38 @@ irontools-state-inspector tools [--format mcp|openai]
 ## Phases
 
 ### Phase 1 — core model
-- [ ] `models.py` dataclasses for all records + CollectorResult + serialisation
-- [ ] `runner.py` safe subprocess wrapper with timeouts and `which`
-- [ ] `masking.py` secret masking for env vars
-- [ ] package skeleton, `pyproject.toml`, `__main__`, conftest
+- [x] `models.py` dataclasses for all records + CollectorResult + serialisation
+- [x] `runner.py` safe subprocess wrapper with timeouts and `which`
+- [x] `masking.py` secret masking for env vars
+- [x] package skeleton, `pyproject.toml`, `__main__`, conftest
 
 ### Phase 2 — engines
-- [ ] parsers: processes (tasklist csv, ps)
-- [ ] parsers: network (netstat Windows/POSIX, ss, lsof)
-- [ ] parsers: services (sc query, Get-Service json, systemctl, launchctl)
-- [ ] parsers: manifests (requirements, pyproject, setup.cfg, package.json, package-lock, poetry.lock, uv.lock, go.mod, Cargo.toml) + version specifier evaluation
-- [ ] parsers: git porcelain v2
-- [ ] collectors: system, processes, network, services, runtimes, environment, databases, dependencies, git — each fault tolerant, psutil optional
-- [ ] snapshot build / save / load (versioned)
-- [ ] diff engine
-- [ ] query engine (high-level functions + path language)
-- [ ] health checks (port, http, file freshness, process alive, command)
+- [x] parsers: processes (tasklist csv, ps)
+- [x] parsers: network (netstat Windows/POSIX, ss, lsof)
+- [x] parsers: services (sc query, Get-Service json, systemctl, launchctl)
+- [x] parsers: manifests (requirements, pyproject, setup.cfg, package.json, package-lock, poetry.lock, uv.lock, go.mod, Cargo.toml) + version specifier evaluation
+- [x] parsers: git porcelain v2
+- [x] collectors: system, processes, network, services, runtimes, environment, databases, dependencies, git — each fault tolerant, psutil optional
+- [x] snapshot build / save / load (versioned)
+- [x] diff engine
+- [x] query engine (high-level functions + path language)
+- [x] health checks (port, http, file freshness, process alive, command)
 
 ### Phase 3 — CLI / outputs / agent interface
-- [ ] tool catalog with JSON schemas (MCP + OpenAI formats)
-- [ ] stdio JSON-RPC 2.0 server (initialize, tools/list, tools/call, ping)
-- [ ] CLI subcommands snapshot, show, diff, query, health, deps, serve, tools
-- [ ] human-readable text renderers + `--json`
+- [x] tool catalog with JSON schemas (MCP + OpenAI formats)
+- [x] stdio JSON-RPC 2.0 server (initialize, tools/list, tools/call, ping)
+- [x] CLI subcommands snapshot, show, diff, query, health, deps, serve, tools
+- [x] human-readable text renderers + `--json`
 
 ### Phase 4 — tests / examples / docs
-- [ ] parser tests fed with captured samples for Windows, Linux and macOS
-- [ ] collector tests using temp SQLite DBs and temp project dirs
-- [ ] snapshot/diff/query/health tests
-- [ ] JSON-RPC server tests (in-process and subprocess)
-- [ ] CLI end-to-end tests via `python -m state_inspector`
-- [ ] live smoke test that only asserts structure
-- [ ] examples: sample project, two snapshots for diffing, JSON-RPC request script
-- [ ] README with quickstart, CLI reference, API, interop notes
+- [x] parser tests fed with captured samples for Windows, Linux and macOS
+- [x] collector tests using temp SQLite DBs and temp project dirs
+- [x] snapshot/diff/query/health tests
+- [x] JSON-RPC server tests (in-process and subprocess)
+- [x] CLI end-to-end tests via `python -m state_inspector`
+- [x] live smoke test that only asserts structure
+- [x] examples: sample project, two snapshots for diffing, JSON-RPC request script
+- [x] README with quickstart, CLI reference, API, interop notes
 
 ## Test strategy
 

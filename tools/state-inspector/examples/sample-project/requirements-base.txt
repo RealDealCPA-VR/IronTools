@@ -1,0 +1,1 @@
+pytest<7.0  # deliberately conflicting pin -> "version_mismatch"

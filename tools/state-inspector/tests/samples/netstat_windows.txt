@@ -1,0 +1,12 @@
+
+Active Connections
+
+  Proto  Local Address          Foreign Address        State           PID
+  TCP    0.0.0.0:135            0.0.0.0:0              LISTENING       1012
+  TCP    0.0.0.0:5432           0.0.0.0:0              LISTENING       6000
+  TCP    127.0.0.1:8000         0.0.0.0:0              LISTENING       4242
+  TCP    192.168.1.10:50123     140.82.112.3:443       ESTABLISHED     5150
+  TCP    [::]:135               [::]:0                 LISTENING       1012
+  TCP    [::1]:3000             [::]:0                 LISTENING       5150
+  UDP    0.0.0.0:5353           *:*                                    2200
+  UDP    [::]:500               *:*                                    3300

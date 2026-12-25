@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shop"
+version = "0.3.0"
+dependencies = ["pytest>=7"]
+
+[project.optional-dependencies]
+docs = ["zz-shop-docs-theme>=1.0"]
+
+[dependency-groups]
+dev = ["zz-shop-linter>=0.1"]

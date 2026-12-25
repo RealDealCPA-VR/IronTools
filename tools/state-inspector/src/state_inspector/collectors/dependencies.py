@@ -131,6 +131,12 @@ def analyze_dependencies(
         except Exception as exc:  # noqa: BLE001 - one bad manifest must not kill the report
             report.issues.append(DependencyIssue(name=rel, ecosystem="-", issue="parse_error", severity="warning", source=rel, message=str(exc)))
 
+    # the same file may be reached twice (found on disk and via `-r` include): de-duplicate
+    unique: dict[tuple, Dependency] = {}
+    for d in declared:
+        unique.setdefault((d.ecosystem, normalize_name(d.name), d.spec, d.kind, d.source, d.marker), d)
+    declared = list(unique.values())
+
     # attach locked versions
     for d in declared:
         if d.ecosystem == "python":

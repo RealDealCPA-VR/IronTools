@@ -1,0 +1,4 @@
+[{"Name":"Spooler","DisplayName":"Print Spooler","Status":4,"StartType":2},
+ {"Name":"wuauserv","DisplayName":"Windows Update","Status":1,"StartType":3},
+ {"Name":"sshd","DisplayName":"OpenSSH SSH Server","Status":"Running","StartType":"Automatic"},
+ {"Name":"Foo","DisplayName":"Foo pending","Status":"StopPending","StartType":"Disabled"}]

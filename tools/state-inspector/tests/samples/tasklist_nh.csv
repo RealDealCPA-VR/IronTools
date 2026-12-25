@@ -1,0 +1,6 @@
+"System Idle Process","0","Services","0","8 K"
+"System","4","Services","0","1,234 K"
+"svchost.exe","1012","Services","0","24,560 K"
+"python.exe","4242","Console","1","35,120 K"
+"node.exe","5150","Console","1","88,004 K"
+"postgres.exe","6000","Services","0","12,000 K"
