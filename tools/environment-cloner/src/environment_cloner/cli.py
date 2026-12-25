@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -16,9 +17,11 @@ from .containers import write_container_files
 from .diffing import PatchError, apply_patch, apply_unified, diff_clone, make_patch, render_stat
 from .gitignore import DEFAULT_EXCLUDES, IgnoreMatcher
 from .lifecycle import destroy_clone, disk_usage, gc, inspect_clone, list_clones
+from .locking import LockTimeout
 from .manifest import ManifestError, capture_manifest, drift, load_manifest, render_drift, save_manifest
 from .masking import DEFAULT_ENV_ALLOW
 from .runner import RunError, list_runs, read_run_output, run_in_clone
+from .store import BlobNotFound
 from .workspace import CloneNotFound, Workspace, write_json_atomic
 
 
@@ -38,7 +41,7 @@ def _kv(items: list[str] | None) -> dict[str, str]:
     out = {}
     for it in items or []:
         if "=" not in it:
-            raise SystemExit(f"error: expected KEY=VALUE, got {it!r}")
+            raise ValueError(f"expected KEY=VALUE, got {it!r}")
         k, v = it.split("=", 1)
         out[k] = v
     return out
@@ -171,7 +174,7 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 def cmd_patch(args: argparse.Namespace) -> int:
     p = make_patch(_ws(args), args.clone, args.against)
-    content = _dump(p) if args.format == "json" else p["unified"]
+    content = _dump(p) if (args.format == "json" or args.json) else p["unified"]
     if args.output:
         Path(args.output).write_text(content if content.endswith("\n") or not content else content + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {len(p['changes'])} change(s) to {args.output}", file=sys.stderr)
@@ -185,7 +188,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
     dry = not args.yes
     p = Path(args.patch_or_clone)
     if p.is_file():
-        text = p.read_text(encoding="utf-8")
+        text = p.read_text(encoding="utf-8-sig")
         if not args.to:
             print("error: --to DIR is required when applying a patch file", file=sys.stderr)
             return 2
@@ -199,7 +202,7 @@ def cmd_apply(args: argparse.Namespace) -> int:
         res = apply_patch(patch, args.to or meta.source, dry_run=dry, force=args.force)
     undo = res.pop("undo", None)
     if undo and not dry:
-        up = ws.root / "applied" / f"{time.strftime('%Y%m%d-%H%M%S')}-undo.json"
+        up = ws.root / "applied" / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}-undo.json"
         write_json_atomic(up, undo)
         res["undo_patch"] = str(up)
     if args.json:
@@ -424,8 +427,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(errors="replace")  # type: ignore[attr-defined]
-        except (AttributeError, ValueError):
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError, OSError):
             pass
     argv = list(sys.argv[1:] if argv is None else argv)
     # Split off everything after the first "--" ourselves: on Python 3.10 argparse binds an
@@ -443,10 +446,10 @@ def main(argv: list[str] | None = None) -> int:
         args.cmd = list(args.cmd or []) + tail
     try:
         return int(args.func(args) or 0)
-    except (CloneNotFound, CheckpointError) as exc:
+    except (CloneNotFound, CheckpointError, BlobNotFound) as exc:
         print(f"error: {exc.args[0] if exc.args else exc}", file=sys.stderr)
         return 2
-    except (CloneError, ManifestError, PatchError, RunError, ValueError, FileNotFoundError) as exc:
+    except (CloneError, ManifestError, PatchError, RunError, LockTimeout, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

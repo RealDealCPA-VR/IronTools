@@ -70,8 +70,12 @@ def build_env(ws: Workspace, clone_id: str, overrides: Mapping[str, str] | None,
         env["VIRTUAL_ENV"] = venv
         key = next((k for k in env if k.upper() == "PATH"), "PATH")
         env[key] = vb + os.pathsep + env.get(key, "")
-        env.pop("PYTHONHOME", None)
+        for k in [x for x in env if x.upper() == "PYTHONHOME"]:
+            env.pop(k, None)
     for k, v in (overrides or {}).items():
+        if os.name == "nt":
+            for existing in [x for x in env if x.upper() == k.upper() and x != k]:
+                env.pop(existing, None)
         env[k] = v
     return env
 
@@ -110,6 +114,8 @@ def run_in_clone(
     """Run *argv* with ``cwd`` = the clone tree. Never uses a shell. Every run is logged."""
     if not argv:
         raise RunError("empty command")
+    if timeout is not None and timeout <= 0:
+        raise RunError("timeout must be positive")
     meta = ws.resolve(ref)
     cdir = ws.clone_dir(meta.id)
     cwd = ws.tree_dir(meta.id)
@@ -117,6 +123,8 @@ def run_in_clone(
         cwd = (cwd / subdir).resolve()
         if ws.tree_dir(meta.id).resolve() not in (cwd, *cwd.parents):
             raise RunError("subdir escapes the clone")
+        if not cwd.is_dir():
+            raise RunError(f"subdir does not exist: {subdir}")
     child_env = build_env(ws, meta.id, env, meta.venv, inherit_env)
     with FileLock(cdir / "clone.lock"):
         run_id = _next_run_id(cdir)
@@ -144,7 +152,11 @@ def run_in_clone(
             except subprocess.TimeoutExpired:
                 rec.timed_out = True
                 _kill(proc)
-                out, err = proc.communicate()
+                try:
+                    out, err = proc.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    out, err = b"", b""
                 rec.exit_code = proc.returncode
         rec.duration_s = round(time.perf_counter() - t0, 3)
         runs = cdir / "runs"
@@ -165,7 +177,18 @@ def _kill(proc: subprocess.Popen) -> None:
         if sys.platform != "win32":
             os.killpg(proc.pid, signal.SIGKILL)
         else:
-            proc.kill()
+            try:
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    capture_output=True,
+                    stdin=subprocess.DEVNULL,
+                    timeout=10,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            if proc.poll() is None:
+                proc.kill()
     except (OSError, ProcessLookupError):
         try:
             proc.kill()

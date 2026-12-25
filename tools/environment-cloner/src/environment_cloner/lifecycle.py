@@ -127,7 +127,7 @@ def gc(ws: Workspace, dry_run: bool = False, now: float | None = None, blob_grac
         with ws.lock:
             # in a dry run the expired clones still exist: don't count their blobs as kept
             keep = referenced_blobs(ws, exclude=set(report["expired"]) | set(report["orphans"]))
-            removed, freed = ws.store.gc(keep, dry_run=dry_run, min_age=blob_grace)
+            removed, freed = ws.store.gc(keep, dry_run=dry_run, min_age=blob_grace, now=now)
         report["blobs_removed"] = removed
         report["bytes_freed"] += freed
     return report

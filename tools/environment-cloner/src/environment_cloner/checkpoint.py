@@ -33,13 +33,16 @@ def create_checkpoint(ws: Workspace, ref: str, message: str = "", cp_id: str | N
     with _clone_lock(ws, meta.id):
         entries = scan_tree(tree, clone_matcher(tree, meta.excludes))
         new_blobs = new_bytes = 0
-        for e in entries:
+        for idx, e in enumerate(entries):
             sha, new = ws.store.put_file(tree / e.path, e.sha256)
+            if sha != e.sha256:  # changed while checkpointing; record what was stored
+                sz = ws.store.path_for(sha).stat().st_size
+                entries[idx] = FileEntry(path=e.path, size=sz, sha256=sha, mode=e.mode)
+            else:
+                sz = e.size
             if new:
                 new_blobs += 1
-                new_bytes += e.size
-            if sha != e.sha256:  # changed while checkpointing; record what was stored
-                entries[entries.index(e)] = FileEntry(path=e.path, size=e.size, sha256=sha, mode=e.mode)
+                new_bytes += sz
         cdir = ws.checkpoints_dir(meta.id)
         if cp_id is None:
             nums = [int(m.group(1)) for p in cdir.glob("cp-*.json") if (m := re.match(r"cp-(\d+)$", p.stem))]

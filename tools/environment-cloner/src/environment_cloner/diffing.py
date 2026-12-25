@@ -11,9 +11,11 @@ Two patch formats are produced:
 from __future__ import annotations
 
 import base64
+import binascii
 import difflib
 import os
 import re
+import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -231,10 +233,21 @@ def make_patch(ws: Workspace, ref: str, against: str = "base") -> dict[str, Any]
 def validate_patch(doc: Any) -> None:
     if not isinstance(doc, dict) or doc.get("schema") != PATCH_SCHEMA:
         raise PatchError("not an environment-cloner JSON patch")
-    for c in doc.get("changes", []):
-        if c.get("op") not in ("add", "modify", "delete") or not isinstance(c.get("path"), str):
+    changes = doc.get("changes", [])
+    if not isinstance(changes, list):
+        raise PatchError("patch 'changes' must be a list")
+    for c in changes:
+        if not isinstance(c, dict) or c.get("op") not in ("add", "modify", "delete") or not isinstance(c.get("path"), str):
             raise PatchError(f"bad change entry: {c!r}")
         _safe_rel(c["path"])
+        if c["op"] in ("add", "modify"):
+            b64 = c.get("content_b64")
+            if not isinstance(b64, str):
+                raise PatchError(f"missing content_b64 for {c['op']} {c['path']!r}")
+            try:
+                base64.b64decode(b64, validate=True)
+            except (binascii.Error, ValueError) as exc:
+                raise PatchError(f"invalid base64 content for {c['path']!r}: {exc}") from exc
 
 
 def _safe_rel(path: str) -> str:
@@ -250,18 +263,28 @@ def _file_sha(path: Path) -> str | None:
 
 def _atomic_write(path: Path, data: bytes, mode: int | None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.apply-tmp")
-    tmp.write_bytes(data)
-    if mode is not None:
-        try:
-            os.chmod(tmp, mode)
-        except OSError:
-            pass
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(2)}.apply-tmp")
     try:
+        tmp.write_bytes(data)
+        if mode is not None:
+            try:
+                os.chmod(tmp, mode)
+            except OSError:
+                pass
+        for attempt in range(5):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                try:
+                    os.chmod(path, 0o666)
+                except OSError:
+                    pass
+                time.sleep(0.01 * (attempt + 1))
         os.replace(tmp, path)
-    except PermissionError:
-        os.chmod(path, 0o666)
-        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def apply_patch(patch: dict[str, Any], target: str | os.PathLike[str], dry_run: bool = True, force: bool = False) -> dict[str, Any]:
@@ -289,10 +312,11 @@ def apply_patch(patch: dict[str, Any], target: str | os.PathLike[str], dry_run: 
             else:
                 conflicts.append({"path": rel, "op": op, "reason": "file already exists with different content"})
         elif op == "modify":
-            if cur == c["old_sha256"]:
-                plan.append(c)
-            elif cur == c["new_sha256"]:
+            if cur == c["new_sha256"] and (c["old_sha256"] != c["new_sha256"] or c.get("mode") is None
+                                           or (f.stat().st_mode & 0o777) == c["mode"]):
                 already.append(rel)
+            elif cur == c["old_sha256"]:
+                plan.append(c)
             elif cur is None:
                 conflicts.append({"path": rel, "op": op, "reason": "file was deleted in the target"})
             else:
@@ -389,7 +413,7 @@ def parse_unified(text: str) -> list[FilePatch]:
             i += 1
             continue
         if line.startswith("Binary files "):
-            m = re.match(r"Binary files (\S+) and (\S+) differ", line)
+            m = re.match(r"Binary files (.+) and (.+) differ$", line)
             if m:
                 files.append(FilePatch(_strip_prefix(m.group(1)), _strip_prefix(m.group(2)), binary=True))
             i += 1
@@ -401,7 +425,9 @@ def parse_unified(text: str) -> list[FilePatch]:
             continue
         m = _HUNK_RE.match(line)
         if m and cur is not None:
-            h = Hunk(int(m.group(1)), int(m.group(2) or 1), int(m.group(3)), int(m.group(4) or 1), [])
+            old_len = int(m.group(2)) if m.group(2) is not None else 1
+            new_len = int(m.group(4)) if m.group(4) is not None else 1
+            h = Hunk(int(m.group(1)), old_len, int(m.group(3)), new_len, [])
             i += 1
             old_seen = new_seen = 0
             while i < len(lines):
@@ -428,7 +454,7 @@ def parse_unified(text: str) -> list[FilePatch]:
     return files
 
 
-def _apply_hunks(old_lines: list[str], hunks: list[Hunk]) -> tuple[list[str] | None, str | None, bool]:
+def _apply_hunks(old_lines: list[str], hunks: list[Hunk], old_no_newline: bool = False) -> tuple[list[str] | None, str | None, bool]:
     """Apply hunks to lines (without line endings). Returns (new_lines, error, ends_without_newline)."""
     out: list[str] = []
     pos = 0  # index into old_lines
@@ -457,6 +483,8 @@ def _apply_hunks(old_lines: list[str], hunks: list[Hunk]) -> tuple[list[str] | N
         out.extend(new_part)
         pos = found + len(old_part)
         offset = found - (h.old_start - 1 if h.old_len else h.old_start)
+    if pos < len(old_lines) and old_no_newline:
+        no_newline_end = True
     out.extend(old_lines[pos:])
     return out, None, no_newline_end
 
@@ -474,12 +502,22 @@ def apply_unified(text: str, target: str | os.PathLike[str], dry_run: bool = Tru
         if fp.binary:
             errors.append({"path": rel, "reason": "binary patches need the JSON patch format"})
             continue
-        f = root / (fp.old_path or rel)
+        f = root / _safe_rel(fp.old_path or rel)
         if fp.new_path is None:  # deletion
             if not f.is_file():
                 errors.append({"path": rel, "reason": "file to delete does not exist"})
-            else:
-                results[_safe_rel(fp.old_path or rel)] = None
+                continue
+            if fp.hunks:
+                try:
+                    old_text = f.read_bytes().decode("utf-8")
+                except UnicodeDecodeError:
+                    errors.append({"path": rel, "reason": "file is not UTF-8 text"})
+                    continue
+                new_lines, err, _ = _apply_hunks(old_text.splitlines(), fp.hunks)
+                if err or new_lines:
+                    errors.append({"path": rel, "reason": err or "file content does not match deletion patch"})
+                    continue
+            results[_safe_rel(fp.old_path or rel)] = None
             continue
         if fp.old_path is None:
             if (root / rel).exists():
@@ -496,7 +534,8 @@ def apply_unified(text: str, target: str | os.PathLike[str], dry_run: bool = Tru
                 errors.append({"path": rel, "reason": "file is not UTF-8 text"})
                 continue
         eol = "\r\n" if "\r\n" in old_text else "\n"
-        new_lines, err, no_nl = _apply_hunks(old_text.splitlines(), fp.hunks)
+        old_no_nl = bool(old_text) and not old_text.endswith(("\n", "\r"))
+        new_lines, err, no_nl = _apply_hunks(old_text.splitlines(), fp.hunks, old_no_newline=old_no_nl)
         if err:
             errors.append({"path": rel, "reason": err})
             continue
@@ -510,6 +549,10 @@ def apply_unified(text: str, target: str | os.PathLike[str], dry_run: bool = Tru
         for rel, data in results.items():
             f = root / rel
             if data is None:
+                try:
+                    f.chmod(0o666)
+                except OSError:
+                    pass
                 f.unlink(missing_ok=True)
             else:
                 _atomic_write(f, data, None)

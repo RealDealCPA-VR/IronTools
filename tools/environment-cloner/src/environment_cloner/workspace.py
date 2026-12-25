@@ -53,6 +53,8 @@ def parse_ttl(value: str | float | int | None) -> float | None:
     """Parse ``"90"``, ``"30m"``, ``"2h"``, ``"7d"``, ``"1w"`` into seconds; ``None``/"0"/"never" → no TTL."""
     if value is None:
         return None
+    if isinstance(value, bool):
+        raise ValueError(f"invalid TTL {value!r} (examples: 90, 30m, 2h, 7d)")
     if isinstance(value, (int, float)):
         return float(value) if value > 0 else None
     if str(value).strip().lower() in ("", "0", "none", "never"):
@@ -60,7 +62,8 @@ def parse_ttl(value: str | float | int | None) -> float | None:
     m = _TTL_RE.match(str(value))
     if not m:
         raise ValueError(f"invalid TTL {value!r} (examples: 90, 30m, 2h, 7d)")
-    return float(m.group(1)) * _TTL_MULT[m.group(2).lower()]
+    seconds = float(m.group(1)) * _TTL_MULT[m.group(2).lower()]
+    return seconds if seconds > 0 else None
 
 
 def slugify(text: str) -> str:
@@ -105,14 +108,18 @@ class CloneMeta:
 def write_json_atomic(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(2)}.tmp")
-    tmp.write_text(json.dumps(data, indent=2, sort_keys=False), encoding="utf-8")
-    for attempt in range(20):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:  # Windows: target briefly opened by a reader
-            time.sleep(0.01 * (attempt + 1))
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(json.dumps(data, indent=2, sort_keys=False), encoding="utf-8")
+        for attempt in range(20):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:  # Windows: target briefly opened by a reader
+                time.sleep(0.01 * (attempt + 1))
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def read_json(path: Path, default: Any = None) -> Any:

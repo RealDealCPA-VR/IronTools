@@ -132,3 +132,19 @@ def test_explain(tmp_path):
     assert m.explain("build/out.o").startswith("ignored: parent build/")
     assert m.explain("src/a.c") == "not ignored: no rule matched"
     assert m.is_ignored("") is False
+
+
+def test_anchored_double_star_bom_and_dot_slash(tmp_path):
+    # /** matches both top-level and nested paths per gitignore(5)
+    assert rule_matches("/**", "a", False)
+    assert rule_matches("/**", "a/b/c.txt", False)
+    # escaped backslash before trailing space does NOT keep the trailing space
+    assert rule_matches("foo\\\\   ", "foo\\", False)
+    assert not rule_matches("foo\\\\   ", "foo\\ ", False)
+    # UTF-8 BOM in .gitignore does not break the first rule, and ./ paths normalize
+    (tmp_path / ".gitignore").write_bytes("\ufeffbuild/\n".encode("utf-8"))
+    make_tree(tmp_path, ["build/out.o", "src/a.py"])
+    m = IgnoreMatcher(tmp_path, defaults=())
+    assert m.is_ignored("build/out.o")
+    assert m.is_ignored("./build/out.o")
+    assert m.explain("./build/out.o").startswith("ignored: parent build/")

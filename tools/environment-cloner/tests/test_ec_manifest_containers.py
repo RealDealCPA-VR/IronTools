@@ -135,3 +135,24 @@ def test_dockerignore_and_devcontainer_image():
     assert dc["postCreateCommand"] == "pip install -r requirements.txt"
     assert "ghcr.io/devcontainers/features/node:1" in dc["features"]
     assert dc["containerEnv"] == {"DJANGO_SETTINGS_MODULE": "shop.settings"}
+
+
+def test_dockerfile_never_leaks_unmasked_secrets_or_duplicate_copy():
+    m = manifest_for(
+        ["pyproject.toml"],
+        env={
+            "DJANGO_SETTINGS_MODULE": "shop.settings",
+            "APP_API_TOKEN": "raw-unmasked-secret",
+            "APP_DB_URL": "postgres://user:pass@host/db",
+            "GH": "ghp_" + "a" * 30,
+        },
+    )
+    df = generate_dockerfile(m)
+    assert "raw-unmasked-secret" not in df
+    assert "postgres://user:pass" not in df
+    assert "ghp_" not in df
+    assert df.count("COPY . .") == 1
+    dc = generate_devcontainer(m)
+    assert dc["containerEnv"] == {"DJANGO_SETTINGS_MODULE": "shop.settings"}
+    assert validate_manifest({**m, "version": True}) != []
+    assert validate_manifest({**m, "version": 0}) != []

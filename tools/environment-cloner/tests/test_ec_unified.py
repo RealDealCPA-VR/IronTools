@@ -89,3 +89,22 @@ def test_plain_diff_u_format(tmp_path):
     res = apply_unified(plain, tmp_path, dry_run=False)
     assert res["ok"], res
     assert (tmp_path / "f.txt").read_text() == "one\nTWO\nthree\n"
+
+
+def test_unified_edge_cases_spaces_no_eof_nl_and_delete_conflict(tmp_path):
+    # binary file with space in name is detected (not silently skipped)
+    bin_patch = unified_text("my dir/blob file.bin", b"\x00\x01", b"\x00\x02")
+    res = apply_unified(bin_patch, tmp_path)
+    assert not res["ok"] and res["errors"][0]["path"] == "my dir/blob file.bin"
+    # editing top of a file without trailing newline preserves absence of trailing newline
+    no_nl = OLD.rstrip("\n")
+    edited = no_nl.replace("line 2\n", "line TWO\n")
+    p = unified_text("no_nl.txt", no_nl.encode(), edited.encode())
+    write(tmp_path / "no_nl.txt", no_nl)
+    assert apply_unified(p, tmp_path, dry_run=False)["ok"]
+    assert (tmp_path / "no_nl.txt").read_bytes() == edited.encode()
+    # deletion patch refuses to delete when file content diverged
+    del_patch = unified_text("gone.txt", b"original\n", None)
+    write(tmp_path / "gone.txt", "modified upstream\n")
+    res = apply_unified(del_patch, tmp_path, dry_run=False)
+    assert not res["ok"] and (tmp_path / "gone.txt").exists()

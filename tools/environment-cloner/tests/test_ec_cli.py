@@ -182,3 +182,21 @@ def test_walkthrough_example_runs():
     assert "+    def total(self) -> int:" in proc.stdout
     assert "would_apply=['inventory/stock.py'] conflicts=[]" in proc.stdout
     assert "def total" not in (EXAMPLES / "sample-project" / "inventory" / "stock.py").read_text()
+
+
+def test_cli_patch_json_bad_kv_and_unique_undo(cli, project):
+    # malformed KEY=VALUE exits with code 2 (not 1)
+    bad = cli("clone", str(project), "--label", "noequals", check=False)
+    assert bad.returncode == 2 and "KEY=VALUE" in bad.stderr
+    _, meta = cli("clone", str(project), "--name", "pjson", json_out=True)
+    cid = meta["id"]
+    (Path(meta["tree"]) / "README.md").write_text("v2\n", encoding="utf-8")
+    # `patch --json` outputs JSON patch even without `--format json`
+    _, jpatch = cli("patch", cid, json_out=True)
+    assert jpatch["schema"] == "irontools.environment-cloner/patch"
+    # two rapid applies produce distinct undo patch paths
+    _, r1 = cli("apply", cid, "--yes", json_out=True)
+    (Path(meta["tree"]) / "README.md").write_text("v3\n", encoding="utf-8")
+    _, r2 = cli("apply", cid, "--against", "source", "--yes", json_out=True)
+    assert r1["undo_patch"] != r2["undo_patch"]
+    assert Path(r1["undo_patch"]).is_file() and Path(r2["undo_patch"]).is_file()

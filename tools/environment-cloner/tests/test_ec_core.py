@@ -499,3 +499,33 @@ def test_exact_name_beats_id_prefix(project, workspace):
     fork_clone(workspace, parent.id, n=2)
     assert workspace.resolve("demo").id == parent.id
     assert workspace.resolve("demo-fork1").name == "demo-fork1"
+
+
+def test_hardening_edge_cases(project, workspace):
+    # parse_ttl rejects bool and treats 0s as None
+    assert parse_ttl("0s") is None
+    with pytest.raises(ValueError):
+        parse_ttl(True)
+    # workspace == source is refused
+    with pytest.raises(CloneError):
+        create_clone(project, Workspace(project))
+    # named parallel forks get distinct names
+    parent = create_clone(project, workspace, name="base-p")
+    forks = fork_clone(workspace, parent.id, n=2, name="try")
+    assert [f.name for f in forks] == ["try-1", "try-2"]
+    # run validates timeout and subdir existence
+    with pytest.raises(RunError):
+        run_in_clone(workspace, parent.id, [PY, "-V"], timeout=0)
+    with pytest.raises(RunError):
+        run_in_clone(workspace, parent.id, [PY, "-V"], subdir="does-not-exist")
+    # validate_patch catches bad base64
+    bad_b64 = {"schema": "irontools.environment-cloner/patch",
+               "changes": [{"path": "x.txt", "op": "add", "content_b64": "!!!not-base64!!!"}]}
+    with pytest.raises(PatchError):
+        apply_patch(bad_b64, project)
+    # gc uses explicit `now` for blob grace period too
+    old = create_clone(project, workspace, name="exp-now", ttl="1s")
+    (workspace.tree_dir(old.id) / "only_here.txt").write_text("unique blob")
+    create_checkpoint(workspace, old.id)
+    rep = gc(workspace, now=time.time() + 1000, blob_grace=600)
+    assert old.id in rep["expired"] and rep["blobs_removed"] >= 1

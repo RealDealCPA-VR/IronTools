@@ -127,6 +127,8 @@ def create_clone(
     src = Path(source).resolve()
     if not src.is_dir():
         raise CloneError(f"source {src} is not a directory")
+    if ws.root == src:
+        raise CloneError("workspace cannot be the same directory as the source project")
     extra = list(extra_excludes)
     try:  # never copy the workspace into itself
         rel_ws = ws.root.relative_to(src)
@@ -158,6 +160,8 @@ def create_clone(
             meta.venv = str(env_dir)
             if install:
                 req = tree / (requirements or "requirements.txt")
+                if requirements is not None and not req.is_file():
+                    raise CloneError(f"requirements file not found: {requirements}")
                 if req.is_file():
                     r = install_requirements(py, req)
                     (cdir / "venv-install.log").write_text(r.stdout + "\n" + r.stderr, encoding="utf-8")
@@ -195,7 +199,10 @@ def fork_clone(
     seconds = parse_ttl(ttl) if ttl is not None else parent.ttl
 
     def make(i: int) -> CloneMeta:
-        base_name = name or f"{parent.name}-fork{i + 1}"
+        if name:
+            base_name = name if n == 1 else f"{name}-{i + 1}"
+        else:
+            base_name = f"{parent.name}-fork{i + 1}"
         cid = new_id(base_name)
         cdir = ws.clone_dir(cid)
         try:

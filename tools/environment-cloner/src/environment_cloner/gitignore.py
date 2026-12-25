@@ -62,7 +62,7 @@ def translate_glob(pattern: str) -> str:
                     out.append("(?:.*/)?")
                     i += 3
                     continue
-                if prev_slash and i + 2 == n:
+                if (at_start or prev_slash) and i + 2 == n:
                     out.append(".*")
                     i += 2
                     continue
@@ -127,10 +127,12 @@ class IgnoreRule:
 def parse_line(line: str, base: str = "", source: str = "") -> IgnoreRule | None:
     """Parse one gitignore line into a rule (``None`` for blanks/comments)."""
     line = line.rstrip("\n").rstrip("\r")
-    # strip unescaped trailing spaces
+    # strip unescaped trailing spaces (odd trailing backslash escapes the first space)
     stripped = line.rstrip(" ")
-    if stripped.endswith("\\") and len(line) > len(stripped):
-        stripped += " "
+    if len(line) > len(stripped):
+        bs = len(stripped) - len(stripped.rstrip("\\"))
+        if bs % 2 == 1:
+            stripped += " "
     line = stripped
     if not line or line.startswith("#"):
         return None
@@ -230,9 +232,16 @@ class IgnoreMatcher:
             self._cache[key] = bool(rule and not rule.negated)
         return self._cache[key]
 
+    @staticmethod
+    def _norm_rel(rel: str | os.PathLike[str]) -> str:
+        s = str(rel).replace("\\", "/").strip("/")
+        while s.startswith("./"):
+            s = s[2:]
+        return s
+
     def is_ignored(self, rel: str | os.PathLike[str], is_dir: bool | None = None) -> bool:
         """Is *rel* (relative to root) ignored, either itself or via an ignored parent dir?"""
-        rel_s = str(rel).replace("\\", "/").strip("/")
+        rel_s = self._norm_rel(rel)
         if not rel_s or rel_s == ".":
             return False
         if is_dir is None:
@@ -244,7 +253,9 @@ class IgnoreMatcher:
         return self._self_ignored(rel_s, is_dir)
 
     def explain(self, rel: str, is_dir: bool | None = None) -> str:
-        rel_s = str(rel).replace("\\", "/").strip("/")
+        rel_s = self._norm_rel(rel)
+        if not rel_s or rel_s == ".":
+            return "not ignored: root directory"
         if is_dir is None:
             is_dir = (self.root / rel_s).is_dir()
         parts = rel_s.split("/")
@@ -283,6 +294,6 @@ class IgnoreMatcher:
 
 def _read_lines(path: Path) -> list[str]:
     try:
-        return path.read_text(encoding="utf-8", errors="replace").splitlines()
+        return path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
     except OSError:
         return []

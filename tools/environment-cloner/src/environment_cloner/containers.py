@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .masking import URL_CRED_RE, is_secret
+
 # distributions that come with the base image / are tooling, never pinned in the image
 _SKIP_DISTS = {"pip", "setuptools", "wheel", "distribute", "pkg-resources", "virtualenv"}
 
@@ -23,10 +25,11 @@ def _files(manifest: dict[str, Any]) -> set[str]:
 
 
 def _safe_env(manifest: dict[str, Any]) -> dict[str, str]:
-    """Environment worth baking into an image: skip masked secrets and machine-specific paths."""
+    """Environment worth baking into an image: skip secrets, masked values and machine-specific paths."""
     out = {}
     for k, v in sorted(manifest.get("env", {}).items()):
-        if "****" in v or k.upper() in ("VIRTUAL_ENV", "PYTHONPATH", "JAVA_HOME", "GOPATH", "CARGO_HOME", "CONDA_DEFAULT_ENV"):
+        if "****" in v or is_secret(k, v) or URL_CRED_RE.search(v) \
+                or k.upper() in ("VIRTUAL_ENV", "PYTHONPATH", "JAVA_HOME", "GOPATH", "CARGO_HOME", "CONDA_DEFAULT_ENV"):
             continue
         if re.search(r"[A-Za-z]:\\|/home/|/Users/", v):
             continue
@@ -76,18 +79,25 @@ def generate_dockerfile(manifest: dict[str, Any], base_image: str | None = None,
         lines += ["", "RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*"]
     lines += ["", "WORKDIR /app", ""]
     req = _requirements_file(files)
+    copied_all = False
     if req and not pin_installed:
         lines += [f"COPY {req} ./{req}", f"RUN python -m pip install -r {req}"]
     elif "pyproject.toml" in files and not pin_installed:
         lines += ["COPY . .", "RUN python -m pip install ."]
+        copied_all = True
     else:
         pins = pinned_requirements(manifest)
         if pins:
             lines += ["COPY requirements.lock.txt ./requirements.lock.txt", "RUN python -m pip install -r requirements.lock.txt"]
     if "package.json" in files:
         lock = "package-lock.json" if "package-lock.json" in files else None
-        lines += ["COPY package.json " + (f"{lock} " if lock else "") + "./", "RUN npm " + ("ci" if lock else "install")]
-    lines += ["", "COPY . .", ""]
+        if not copied_all:
+            lines += ["COPY package.json " + (f"{lock} " if lock else "") + "./"]
+        lines += ["RUN npm " + ("ci" if lock else "install")]
+    if not copied_all:
+        lines += ["", "COPY . .", ""]
+    else:
+        lines.append("")
     command = cmd or _guess_cmd(files)
     lines.append("CMD " + json.dumps(command))
     return "\n".join(lines) + "\n"

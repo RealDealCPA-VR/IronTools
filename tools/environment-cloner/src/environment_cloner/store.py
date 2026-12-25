@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import secrets
 import shutil
 import tempfile
+import time
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
@@ -53,8 +55,12 @@ class BlobStore:
         fd, tmp_name = tempfile.mkstemp(dir=self.root, prefix=".tmp-")
         os.close(fd)
         tmp = Path(tmp_name)
-        shutil.copyfile(path, tmp)
-        actual = sha256_file(tmp)
+        try:
+            shutil.copyfile(path, tmp)
+            actual = sha256_file(tmp)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         if actual != sha:  # file changed while we were copying it
             sha = actual
         return sha, self._commit_tmp(tmp, sha)
@@ -66,9 +72,14 @@ class BlobStore:
             return sha
         self.root.mkdir(parents=True, exist_ok=True)
         fd, tmp_name = tempfile.mkstemp(dir=self.root, prefix=".tmp-")
-        with os.fdopen(fd, "wb") as fh:
-            fh.write(data)
-        self._commit_tmp(Path(tmp_name), sha)
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+        self._commit_tmp(tmp, sha)
         return sha
 
     def _touch(self, sha: str) -> None:
@@ -92,14 +103,18 @@ class BlobStore:
             raise BlobNotFound(sha)
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_name(f".{dest.name}.restore-tmp")
-        shutil.copyfile(src, tmp)
-        if mode is not None:
-            try:
-                os.chmod(tmp, mode)
-            except OSError:
-                pass
-        _replace(tmp, dest)
+        tmp = dest.with_name(f".{dest.name}.{os.getpid()}.{secrets.token_hex(2)}.restore-tmp")
+        try:
+            shutil.copyfile(src, tmp)
+            if mode is not None:
+                try:
+                    os.chmod(tmp, mode)
+                except OSError:
+                    pass
+            _replace(tmp, dest)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
 
     def iter_blobs(self) -> Iterator[str]:
         if not self.root.is_dir():
@@ -119,15 +134,13 @@ class BlobStore:
                 pass
         return total
 
-    def gc(self, keep: Iterable[str], dry_run: bool = False, min_age: float = 0.0) -> tuple[int, int]:
+    def gc(self, keep: Iterable[str], dry_run: bool = False, min_age: float = 0.0, now: float | None = None) -> tuple[int, int]:
         """Delete blobs not in *keep* and older than *min_age* seconds (a grace period that
         protects blobs written by a clone/checkpoint still in progress).
         Returns ``(removed_count, removed_bytes)``."""
-        import time
-
         keep_set = set(keep)
         removed = freed = 0
-        now = time.time()
+        now = time.time() if now is None else now
         for sha in list(self.iter_blobs()):
             if sha in keep_set:
                 continue

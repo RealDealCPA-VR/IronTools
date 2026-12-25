@@ -24,7 +24,7 @@ _DIST_SCRIPT = (
     "import json, sys, platform, importlib.metadata as m\n"
     "d = {}\n"
     "for x in m.distributions():\n"
-    "    n = x.metadata.get('Name')\n"
+    "    n = x.metadata.get('Name') if x.metadata else None\n"
     "    if n and n.lower() not in d: d[n.lower()] = [n, x.version]\n"
     "print(json.dumps({'dists': sorted(d.values()), 'version': platform.python_version(),\n"
     "  'implementation': platform.python_implementation(), 'executable': sys.executable,\n"
@@ -160,8 +160,9 @@ def validate_manifest(doc: Any) -> list[str]:
         return ["manifest must be a JSON object"]
     if doc.get("schema") != SCHEMA:
         errs.append(f"schema must be {SCHEMA!r}")
-    if not isinstance(doc.get("version"), int) or doc["version"] > VERSION:
-        errs.append(f"unsupported version {doc.get('version')!r}")
+    ver = doc.get("version")
+    if isinstance(ver, bool) or not isinstance(ver, int) or ver < 1 or ver > VERSION:
+        errs.append(f"unsupported version {ver!r}")
     for key, typ in (("files", list), ("distributions", list), ("env", dict), ("python", dict), ("os", dict)):
         if not isinstance(doc.get(key), typ):
             errs.append(f"{key} must be a {typ.__name__}")
