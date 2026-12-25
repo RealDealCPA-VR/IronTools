@@ -131,7 +131,7 @@ def ap_baseline(w: World, rng: random.Random, i: int) -> dict:
 
 
 def _norm_inv_no(s: str) -> str:
-    return re.sub(r"[^0-9A-Z]", "", str(s).upper()).lstrip("0").replace("INV", "")
+    return re.sub(r"[^0-9A-Z]", "", str(s).upper()).replace("INV", "").lstrip("0")
 
 
 def ap_detect(c: dict) -> dict[str, Any]:
@@ -518,7 +518,8 @@ def _bank_split(c: dict, w: World, rng: random.Random) -> dict:
     ids = []
     for k, p in enumerate(pieces):
         new = {**line, "id": f"{line['id']}-{k + 1}", "amount": p / 100,
-               "date": iso(_d(line["date"]) + timedelta(days=k)), "description": line["description"] + f" PART {k + 1}/{n}"}
+               "date": iso(_d(line["date"]) + timedelta(days=k)),
+               "description": line["description"] + f" PART {k + 1}/{len(pieces)}"}
         c["bank_lines"].append(new)
         ids.append(new["id"])
     return {"book": bk["id"], "bank": ids}
@@ -828,9 +829,10 @@ def _exp_receipt(c: dict, w: World, rng: random.Random) -> dict:
 def _exp_dup(c: dict, w: World, rng: random.Random) -> dict:
     rep = c["report"]
     k = next(k for k, x in enumerate(rep["items"]) if x["category"] == "ground_transport")
+    merchant = rep["items"][k]["merchant"]
     rep["items"].append(copy.deepcopy(rep["items"][k]))
     _exp_total(rep)
-    return {"duplicated": rep["items"][k]["merchant"] if k < len(rep["items"]) else None}
+    return {"duplicated": merchant}
 
 
 def _exp_category(c: dict, w: World, rng: random.Random) -> dict:
@@ -1096,7 +1098,9 @@ def generate(pack: str, n: int = 20, seed: int | str | None = 0, anomalies: list
              rate: float = 0.5, max_attempts: int = 25) -> list[Scenario]:
     """``n`` cases, ``round(n*rate)`` of them anomalous (cycling through ``anomalies``), in seeded order."""
     p = get_pack(pack)
-    chosen = list(anomalies) if anomalies else list(p.anomalies)
+    if n < 0:
+        raise ValueError("n must be >= 0")
+    chosen = list(anomalies) if anomalies is not None else list(p.anomalies)
     bad = [a for a in chosen if a not in p.anomalies]
     if bad:
         raise KeyError(f"unknown anomalies for {p.name}: {', '.join(bad)}; available: {', '.join(p.anomalies)}")

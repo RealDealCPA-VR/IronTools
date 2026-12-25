@@ -26,13 +26,19 @@ class PairwiseError(ValueError):
     pass
 
 
+def _val_eq(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    return a == b
+
+
 def _forbids(c: Mapping[str, Any], row: Mapping[str, Any], partial: bool) -> bool:
     """True if ``row`` matches every key of forbidden-combination ``c`` (partial rows: only if all keys set)."""
     for k, v in c.items():
         if k not in row:
             return False
         allowed = v if isinstance(v, list) else [v]
-        if row[k] not in allowed:
+        if not any(_val_eq(row[k], a) for a in allowed):
             return False
     return True
 
@@ -202,6 +208,7 @@ def coverage(rows: Sequence[Mapping[str, Any]], params: Mapping[str, Sequence[An
              constraints: Sequence[Constraint] | None = None) -> dict[str, Any]:
     """Exhaustive coverage check: which feasible t-tuples are covered, and which rows violate constraints."""
     constraints = list(constraints or [])
+    _validate(params, strength, constraints)
     names = list(params)
     covered: set = set()
     for r in rows:
@@ -231,7 +238,13 @@ def load_params(path: str | Path) -> tuple[dict[str, list[Any]], list[dict[str, 
     if not isinstance(data, dict):
         raise PairwiseError("parameters file must be a JSON object")
     if "parameters" in data:
-        return dict(data["parameters"]), list(data.get("constraints", [])), list(data.get("include", []))
+        if not isinstance(data["parameters"], dict):
+            raise PairwiseError("'parameters' must be a JSON object")
+        constraints = data.get("constraints", [])
+        include = data.get("include", [])
+        if not isinstance(constraints, list) or not isinstance(include, list):
+            raise PairwiseError("'constraints' and 'include' must be JSON arrays")
+        return dict(data["parameters"]), list(constraints), list(include)
     return data, [], []
 
 

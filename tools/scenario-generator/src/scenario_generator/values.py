@@ -106,7 +106,11 @@ class ValueGenerator:
             lo = 0.0 if (money or hi is None or hi > 0) else hi - 1000
         if hi is None:
             hi = lo + (5000 if money else 1000)
+        if lo > hi or (lo == hi and (lo_x or hi_x)):
+            raise SchemaError(f"empty numeric range ({lo}, {hi}) for {name or 'value'}")
         mo = s.get("multipleOf") or (0.01 if money else None)
+        span = hi - lo
+        digits = 2 if span >= 0.1 else max(2, min(10, -math.floor(math.log10(span)) + 2)) if span > 0 else 2
         for _ in range(50):
             v = rng.uniform(lo, hi)
             if mo:
@@ -114,7 +118,7 @@ class ValueGenerator:
                 if mo == 0.01:
                     v = round(v, 2)
             else:
-                v = round(v, 2)
+                v = round(v, digits)
             if (v > lo or (not lo_x and v == lo)) and (v < hi or (not hi_x and v == hi)):
                 return v
         raise SchemaError(f"cannot generate a number in ({lo}, {hi}) for {name or 'value'}")
@@ -144,9 +148,13 @@ class ValueGenerator:
         return text
 
     def _gen_array(self, s: dict, rng: random.Random, name: str | None, depth: int) -> list:
-        lo = int(s.get("minItems", 1 if depth == 0 else 1))
-        hi = s.get("maxItems", lo + 2)
-        n = rng.randint(lo, max(lo, int(hi)))
+        max_items = s.get("maxItems")
+        default_lo = 0 if max_items == 0 else 1
+        lo = int(s.get("minItems", default_lo))
+        hi = int(max_items) if max_items is not None else lo + 2
+        if lo > hi:
+            raise SchemaError(f"empty array length range [{lo}, {hi}] for {name or 'value'}")
+        n = rng.randint(lo, hi)
         items = s.get("items", {})
         out: list = []
         tries = 0
@@ -160,13 +168,28 @@ class ValueGenerator:
 
     def _gen_object(self, s: dict, rng: random.Random, name: str | None, depth: int) -> dict:
         req = set(s.get("required", []))
+        props = s.get("properties", {})
+        min_p = int(s.get("minProperties", 0))
+        max_p = s.get("maxProperties")
         out: dict[str, Any] = {}
-        for prop, sub in s.get("properties", {}).items():
-            if prop in req or rng.random() < self.optional_rate:
+        optional_skipped: list[tuple[str, Any]] = []
+        for prop, sub in props.items():
+            if prop in req:
                 out[prop] = self.value(sub, rng, prop, depth + 1)
+            elif rng.random() < self.optional_rate:
+                if max_p is None or len(out) + len(req - set(out)) < int(max_p):
+                    out[prop] = self.value(sub, rng, prop, depth + 1)
+            else:
+                optional_skipped.append((prop, sub))
         for prop in req - set(out):  # required but undeclared
             out[prop] = self.value(s.get("additionalProperties") if isinstance(s.get("additionalProperties"), dict) else {},
                                    rng, prop, depth + 1)
+        for prop, sub in optional_skipped:
+            if len(out) >= min_p:
+                break
+            if max_p is not None and len(out) >= int(max_p):
+                break
+            out[prop] = self.value(sub, rng, prop, depth + 1)
         return out
 
 

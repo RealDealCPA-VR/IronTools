@@ -15,7 +15,16 @@ from .io import FORMATS, read_records, read_scenarios, write
 from .mutate import OPERATORS, generate_mutants
 from .pairwise import PairwiseError, coverage, generate_pairwise, load_params, to_scenarios
 from .prompts import PERSONAS, TASKS, VARIANTS, generate_prompts, load_tasks
-from .runner import ORACLES, CallableTarget, CommandTarget, irontrace, render_markdown, results_jsonl, run_scenarios
+from .runner import (
+    ORACLES,
+    CallableTarget,
+    CommandTarget,
+    irontrace,
+    render_markdown,
+    results_jsonl,
+    run_scenarios,
+    split_command,
+)
 from .schema import SchemaError, load_schema, validate
 from .synth import Scenario
 
@@ -138,7 +147,7 @@ def _make_target(args: argparse.Namespace) -> CallableTarget | CommandTarget:
     if args.target:
         return CallableTarget(args.target, sys_path=args.sys_path or [], timeout=args.timeout,
                               pass_scenario=args.pass_scenario, reject_exceptions=_csv(args.reject_exceptions) or [])
-    argv = list(args.cmd or []) or shlex.split(args.command, posix=True)
+    argv = list(args.cmd or []) or split_command(args.command)
     argv = [sys.executable if a in ("{python}", "${python}") else a for a in argv]
     return CommandTarget(argv, timeout=args.timeout, cwd=args.cwd, pass_scenario=args.pass_scenario,
                          reject_codes=[int(x) for x in (_csv(args.reject_codes) or [])])
@@ -152,7 +161,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.category:
         cats = set(_csv(args.category) or [])
         scenarios = [s for s in scenarios if s.category in cats]
-    if args.limit:
+    if args.limit is not None:
+        if args.limit < 0:
+            raise ValueError("--limit must be >= 0")
         scenarios = scenarios[: args.limit]
     target = _make_target(args)
 
@@ -209,7 +220,7 @@ def cmd_packs(args: argparse.Namespace) -> int:
 
 # ------------------------------------------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="scenario-generator",
+    ap = argparse.ArgumentParser(prog="irontools-scenario-generator",
                                  description="Generate realistic, labelled edge cases and run them against a target.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="command", metavar="COMMAND")
@@ -309,7 +320,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return USAGE_ERROR
     try:
         return args.func(args)
-    except (SchemaError, PairwiseError, KeyError, ValueError, FileNotFoundError, ImportError, TypeError,
+    except (SchemaError, PairwiseError, KeyError, ValueError, OSError, ImportError, TypeError,
             json.JSONDecodeError) as exc:
         msg = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
         print(f"error: {msg}", file=sys.stderr)

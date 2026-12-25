@@ -12,7 +12,7 @@ import re
 from typing import Any, Iterable
 
 from .schema import bounds, iter_fields, load_schema, path_str, schema_types, validate
-from .synth import Scenario
+from .synth import Scenario, rng_for
 from .values import ValueGenerator, int_range, is_money_field
 
 _DELETE = object()
@@ -256,9 +256,12 @@ def _field_candidates(path: tuple, fs: dict[str, Any], required: bool, base_valu
         def fresh(n: int) -> list:
             out = list(items[:n])
             i = 0
-            while len(out) < n:
-                out.append(gen.value(fs.get("items", {}), random.Random(i + 7), name, 1))
+            while len(out) < n and i < max(n * 20, 20):
+                cand = gen.value(fs.get("items", {}), rng_for(gen.seed, "edge-array", path, i), name, 1)
                 i += 1
+                if fs.get("uniqueItems") and cand in out:
+                    continue
+                out.append(cand)
             return out
         if lo is not None:
             if lo > 0:
@@ -267,8 +270,12 @@ def _field_candidates(path: tuple, fs: dict[str, Any], required: bool, base_valu
         if hi is not None:
             yield ("boundary", fresh(hi), f"maxItems ({hi})")
             yield ("boundary", fresh(hi + 1), f"maxItems+1 ({hi + 1})")
-        if fs.get("uniqueItems") and items:
-            yield ("unique_items", items + [copy.deepcopy(items[0])], "first item duplicated")
+        if fs.get("uniqueItems"):
+            if items:
+                yield ("unique_items", items + [copy.deepcopy(items[0])], "first item duplicated")
+            else:
+                sample = gen.value(fs.get("items", {}), rng_for(gen.seed, "edge-unique", path), name, 1)
+                yield ("unique_items", [sample, copy.deepcopy(sample)], "duplicated item")
         yield ("type_confusion", {"0": items[0] if items else None}, "object instead of array")
         yield ("type_confusion", ",".join(map(str, items)) if items else "a,b", "comma-separated string instead of array")
     elif t == "object":
@@ -394,6 +401,8 @@ def from_schema(schema: dict[str, Any] | str, valid: int = 5, seed: int | str | 
     """Valid baseline records followed by edge cases."""
     from .values import generate_valid
 
+    if valid < 0:
+        raise ValueError("valid must be >= 0")
     out = generate_valid(schema, valid, seed) if valid else []
     if edge:
         out.extend(generate_edge_cases(schema, seed, categories, fields=fields))

@@ -74,7 +74,7 @@ def resolve(schema: Any, root: dict[str, Any], _depth: int = 0) -> dict[str, Any
 
 
 def merge_all_of(schema: dict[str, Any], root: dict[str, Any]) -> dict[str, Any]:
-    """Flatten ``allOf`` into one schema (properties/required are unioned; later keywords win)."""
+    """Flatten ``allOf`` into one schema (properties/required are unioned; stricter bounds win)."""
     if "allOf" not in schema:
         return schema
     out = {k: v for k, v in schema.items() if k != "allOf"}
@@ -82,9 +82,19 @@ def merge_all_of(schema: dict[str, Any], root: dict[str, Any]) -> dict[str, Any]
         sub = merge_all_of(resolve(sub, root), root)
         for k, v in sub.items():
             if k == "properties":
-                out["properties"] = {**out.get("properties", {}), **v}
+                merged_props = dict(out.get("properties", {}))
+                for pk, pv in v.items():
+                    if pk in merged_props and isinstance(merged_props[pk], dict) and isinstance(pv, dict):
+                        merged_props[pk] = merge_all_of({"allOf": [merged_props[pk], pv]}, root)
+                    else:
+                        merged_props[pk] = pv
+                out["properties"] = merged_props
             elif k == "required":
                 out["required"] = list(dict.fromkeys([*out.get("required", []), *v]))
+            elif k in ("minimum", "minLength", "minItems", "minProperties") and k in out:
+                out[k] = max(out[k], v)
+            elif k in ("maximum", "maxLength", "maxItems", "maxProperties") and k in out:
+                out[k] = min(out[k], v)
             else:
                 out.setdefault(k, v)
     return out
@@ -280,13 +290,13 @@ def validate(instance: Any, schema: dict[str, Any], root: dict[str, Any] | None 
         if s.get("uniqueItems"):
             seen: list[str] = []
             for item in instance:
-                k = json.dumps(item, sort_keys=True)
+                k = json.dumps(_canonical(item), sort_keys=True)
                 if k in seen:
                     errs.append(f"{path}: duplicate items")
                     break
                 seen.append(k)
         items = s.get("items")
-        if isinstance(items, dict):
+        if isinstance(items, (dict, bool)):
             for i, item in enumerate(instance):
                 errs.extend(validate(item, items, root, f"{path}[{i}]"))
     if isinstance(instance, dict):
@@ -312,6 +322,18 @@ def validate(instance: Any, schema: dict[str, Any], root: dict[str, Any] | None 
 
 def is_valid(instance: Any, schema: dict[str, Any], root: dict[str, Any] | None = None) -> bool:
     return not validate(instance, schema, root)
+
+
+def _canonical(v: Any) -> Any:
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, float) and math.isfinite(v) and v.is_integer():
+        return int(v)
+    if isinstance(v, list):
+        return [_canonical(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _canonical(val) for k, val in v.items()}
+    return v
 
 
 def _equal(a: Any, b: Any) -> bool:
@@ -397,7 +419,9 @@ class _RegexParser:
         if c == "(":
             if self.p.startswith("?:", self.i):
                 self.i += 2
-            elif self.p.startswith("?P<", self.i) or self.p.startswith("?<", self.i) and self.p[self.i + 2] not in "=!":
+            elif self.p.startswith("?P<", self.i) or (
+                self.p.startswith("?<", self.i) and self.i + 2 < len(self.p) and self.p[self.i + 2] not in "=!"
+            ):
                 self.i = self.p.index(">", self.i) + 1
             elif self._peek() == "?":
                 raise SchemaError(f"unsupported group construct in {self.p!r}")
@@ -448,6 +472,8 @@ class _RegexParser:
                 chars.append("".join(chr(x) for x in range(ord(c), ord(end) + 1)))
                 continue
             chars.append(c)
+        if self.i >= len(self.p) or self.p[self.i] != "]":
+            raise SchemaError(f"unclosed character class in {self.p!r}")
         self.i += 1  # closing ]
         pool = "".join(chars)
         if negate:

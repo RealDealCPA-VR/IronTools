@@ -265,6 +265,8 @@ def build_variant(variant: str, task: Task, persona_name: str, rng: random.Rando
 def generate_prompts(tasks: list[str] | None = None, personas: list[str] | None = None,
                      variants: list[str] | None = None, seed: int | str | None = 0, per_combo: int = 1,
                      custom_tasks: list[Task] | None = None) -> list[Scenario]:
+    if per_combo < 1:
+        raise ValueError("per_combo must be >= 1")
     catalog = dict(TASKS)
     for t in custom_tasks or []:
         catalog[t.name] = t
@@ -280,7 +282,9 @@ def generate_prompts(tasks: list[str] | None = None, personas: list[str] | None 
     for tname in task_names:
         task = catalog[tname]
         for variant in variant_names:
-            if variant == "ambiguous" and not task.vague:
+            if variant == "ambiguous" and not any(k != "_slots" for k in task.vague):
+                continue
+            if variant in ("contradictory", "missing_info") and not task.slots:
                 continue
             for pname in persona_names:
                 if variant == "adversarial" and pname not in ("malicious_insider", "angry_customer", "cfo"):

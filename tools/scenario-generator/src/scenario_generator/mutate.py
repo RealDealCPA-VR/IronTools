@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import random
 from typing import Any, Callable, Iterable
 
@@ -75,7 +76,10 @@ def _type_swap(rec: Any, path: Path_, v: Any, rng: random.Random):
         new = rng.choice([str(v), [v], {"value": v}, bool(v)])
     elif isinstance(v, str):
         try:
-            new = float(v.replace(",", ""))
+            cand = float(v.replace(",", ""))
+            if not math.isfinite(cand):
+                raise ValueError("non-finite")
+            new = cand
         except ValueError:
             new = rng.choice([len(v), [v], {"value": v}, v == ""])
     elif isinstance(v, list):
@@ -154,8 +158,11 @@ def _add_field(rec: Any, path: Path_, v: Any, rng: random.Random):
     if not isinstance(v, dict):
         return None
     key = rng.choice(["__proto__", "unexpected", "id", "constructor", "", "x" * 64])
-    v[key if key not in v else key + "_extra"] = rng.choice([None, "surprise", 1, [], {}])
-    return rec, f"added property {key!r}"
+    actual = key
+    while actual in v:
+        actual += "_extra"
+    v[actual] = rng.choice([None, "surprise", 1, [], {}])
+    return rec, f"added property {actual!r}"
 
 
 OPERATORS: dict[str, tuple[str, Op]] = {
@@ -195,6 +202,10 @@ def mutate_record(record: Any, rng: random.Random, operators: Iterable[str] | No
 def generate_mutants(records: list[Any] | list[Scenario], n: int = 20, seed: int | str | None = 0,
                      operators: Iterable[str] | None = None, stack: int = 1) -> list[Scenario]:
     """``n`` mutants per input record; ``stack`` > 1 applies several mutations to the same mutant."""
+    if n < 0:
+        raise ValueError("n must be >= 0")
+    if stack < 1:
+        raise ValueError("stack must be >= 1")
     ops = list(operators or OPERATORS)
     bad = [o for o in ops if o not in OPERATORS]
     if bad:

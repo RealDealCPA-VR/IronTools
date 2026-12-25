@@ -17,12 +17,15 @@ Oracles map an outcome + expectation to a status: ``ok`` | ``fail`` | ``mismatch
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib
 import importlib.util
 import json
 import math
 import os
 import re
+import shlex
+import shutil
 import subprocess
 import sys
 import threading
@@ -109,7 +112,7 @@ class CallableTarget:
             path = Path(mod_name).resolve()
             if not path.exists():
                 raise FileNotFoundError(f"target file not found: {path}")
-            name = f"_sg_target_{abs(hash(str(path)))}"
+            name = f"_sg_target_{hashlib.sha256(str(path).encode('utf-8')).hexdigest()[:16]}"
             s = importlib.util.spec_from_file_location(name, path)
             if s is None or s.loader is None:
                 raise ImportError(f"cannot import {path}")
@@ -156,12 +159,28 @@ class CallableTarget:
 _PY_EXC = re.compile(r"^([A-Za-z_][\w.]*(?:Error|Exception|Exit|Interrupt|Warning)|KeyError|StopIteration)(?::\s*(.*))?$")
 
 
+def split_command(command: str) -> list[str]:
+    """Split a command string into argv without a shell, preserving Windows backslashes while stripping quotes."""
+    if os.name == "nt":
+        out: list[str] = []
+        for tok in shlex.split(command, posix=False):
+            if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ("'", '"'):
+                inner = tok[1:-1]
+                if tok[0] == '"':
+                    inner = inner.replace('\\"', '"')
+                out.append(inner)
+            else:
+                out.append(tok)
+        return out
+    return shlex.split(command, posix=True)
+
+
 class CommandTarget:
     def __init__(self, argv: Sequence[str] | str, timeout: float = 10.0, cwd: str | Path | None = None,
                  env: dict[str, str] | None = None, pass_scenario: bool = False,
                  reject_codes: Iterable[int] = (1,)) -> None:
-        import shlex
-        self.argv = shlex.split(argv, posix=os.name != "nt") if isinstance(argv, str) else list(argv)
+        raw = split_command(argv) if isinstance(argv, str) else list(argv)
+        self.argv = [sys.executable if a in ("{python}", "${python}") else a for a in raw]
         if not self.argv:
             raise ValueError("empty command")
         self.timeout = timeout
@@ -176,8 +195,10 @@ class CommandTarget:
 
     def invoke(self, payload: Any) -> Invocation:
         t0 = time.perf_counter()
+        exe = shutil.which(self.argv[0]) if not os.path.isabs(self.argv[0]) else None
+        full = [exe or self.argv[0], *self.argv[1:]]
         try:
-            proc = subprocess.run(self.argv, input=json.dumps(payload, ensure_ascii=False), capture_output=True, text=True,
+            proc = subprocess.run(full, input=json.dumps(payload, ensure_ascii=False), capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=self.timeout, cwd=self.cwd, env=self.env,
                                   shell=False)
         except subprocess.TimeoutExpired:

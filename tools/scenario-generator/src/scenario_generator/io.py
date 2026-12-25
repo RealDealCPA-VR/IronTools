@@ -49,6 +49,8 @@ def to_json(items: Iterable[Any]) -> str:
 
 def to_csv(items: Iterable[Any]) -> str:
     rows = [flatten(_as_dict(i)) for i in items]
+    if not rows:
+        return ""
     cols: list[str] = []
     seen = set()
     for r in rows:
