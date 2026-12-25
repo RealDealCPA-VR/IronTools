@@ -26,6 +26,8 @@ class Frame:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Frame":
         lineno = d.get("lineno", d.get("line_number", d.get("lineNumber")))
+        if lineno is None and isinstance(d.get("line"), int):
+            lineno = d["line"]  # some reporters use "line" for the line number
         try:
             lineno = int(lineno) if lineno is not None else None
         except (TypeError, ValueError):

@@ -17,11 +17,11 @@ def fmt_ts(ts: float | None) -> str:
     return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
 
 
-def _cell(text: str, limit: int = 70) -> str:
+def _cell(text: str, limit: int = 70, table: bool = True) -> str:
     t = " ".join(str(text).split())
     if len(t) > limit:
         t = t[: limit - 1] + "…"
-    return t.replace("|", "\\|")
+    return t.replace("|", "\\|") if table else t
 
 
 def rule_coverage(rules: RuleSet, clusters: list[Cluster]) -> dict[str, Any]:
@@ -105,11 +105,11 @@ def render_report(store: Store, rules: RuleSet | None = None, top: int = 10, tit
     for c in clusters[: min(top, 5)]:
         ex = c.examples[0] if c.examples else None
         lines += [f"### `{c.fingerprint}` — {c.exc_type}", "",
-                  f"- Template: `{_cell(c.template, 200)}`",
+                  f"- Template: `{_cell(c.template, 200, table=False)}`",
                   f"- Count: {c.count}; sources: {', '.join(c.sources)}",
-                  f"- Stack signature: `{_cell(c.stack_signature, 200)}`"]
+                  f"- Stack signature: `{_cell(c.stack_signature, 200, table=False)}`"]
         if ex is not None:
-            lines.append(f"- Example: `{ex.location}` — {_cell(ex.message, 160)}")
+            lines.append(f"- Example: `{ex.location}` — {_cell(ex.message, 160, table=False)}")
             if ex.chain:
                 lines.append("- Caused by: " + " → ".join(f"`{x.short_type}`" for x in ex.chain))
             if ex.context.get("tool"):

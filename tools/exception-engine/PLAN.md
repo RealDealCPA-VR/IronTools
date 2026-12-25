@@ -116,37 +116,37 @@ All data-producing commands accept `--json`.
 ## Phases
 
 ### Phase 1 — core model
-- [ ] `models.py` dataclasses with `to_dict` / `from_dict`
-- [ ] Traceback parser incl. chained exceptions (`direct cause` / `during handling`) and 3.11 caret lines
-- [ ] Log-line parser (ERROR/FATAL/CRITICAL; timestamp + logger extraction; traceback attachment)
-- [ ] JSON error report parser (object / array / JSONL, flexible keys, string or list stack traces)
-- [ ] IronTrace parser (`error` events, failed `tool_result` joined to `tool_call` args)
-- [ ] Format auto-detection
-- [ ] Message templating (timestamps, UUIDs, emails, URLs, IPs, paths, hex, numbers)
-- [ ] Stack signature + stable fingerprint
+- [x] `models.py` dataclasses with `to_dict` / `from_dict`
+- [x] Traceback parser incl. chained exceptions (`direct cause` / `during handling`) and 3.11 caret lines
+- [x] Log-line parser (ERROR/FATAL/CRITICAL; timestamp + logger extraction; traceback attachment)
+- [x] JSON error report parser (object / array / JSONL, flexible keys, string or list stack traces)
+- [x] IronTrace parser (`error` events, failed `tool_result` joined to `tool_call` args)
+- [x] Format auto-detection
+- [x] Message templating (timestamps, UUIDs, emails, URLs, IPs, paths, hex, numbers)
+- [x] Stack signature + stable fingerprint
 
 ### Phase 2 — engines
-- [ ] SQLite store with idempotent ingest, clusters, artifacts, day-bucket trends
-- [ ] Related-cluster detection (same type + signature, different template)
-- [ ] Reproduction derivation: tool map, explicit `repro` block, frame + literal call args
-- [ ] pytest generator (real repro or xfail scaffold), compiled before writing
-- [ ] Rule DSL evaluation with combinators and dotted field access
-- [ ] Rule generation from clusters (type, message regex from template, top frame)
-- [ ] Rule test harness
-- [ ] Failure classifier + knowledge base (13 classes) with variable extraction
-- [ ] Runbook export (markdown, JSON) and safe executor (dry-run default, safe+automatable only)
+- [x] SQLite store with idempotent ingest, clusters, artifacts, day-bucket trends
+- [x] Related-cluster detection (same type + signature, different template)
+- [x] Reproduction derivation: tool map, explicit `repro` block, frame + literal call args
+- [x] pytest generator (real repro or xfail scaffold), compiled before writing
+- [x] Rule DSL evaluation with combinators and dotted field access
+- [x] Rule generation from clusters (type, message regex from template, top frame)
+- [x] Rule test harness
+- [x] Failure classifier + knowledge base (13 classes) with variable extraction
+- [x] Runbook export (markdown, JSON) and safe executor (dry-run default, safe+automatable only)
 
 ### Phase 3 — CLI / outputs
-- [ ] All subcommands with `--json`
-- [ ] `match --fail-on` exit codes for CI
-- [ ] Markdown incident report
+- [x] All subcommands with `--json`
+- [x] `match --fail-on` exit codes for CI
+- [x] Markdown incident report
 
 ### Phase 4 — tests / examples / docs
-- [ ] Unit tests per engine
-- [ ] End-to-end CLI tests via `sys.executable -m exception_engine`
-- [ ] Demo: generated test fails before a fix and passes after it
-- [ ] Examples: app log, chained traceback, JSON reports, IronTrace run, demo project, rules, cases
-- [ ] README with quickstart, CLI reference, Python API, architecture
+- [x] Unit tests per engine
+- [x] End-to-end CLI tests via `sys.executable -m exception_engine`
+- [x] Demo: generated test fails before a fix and passes after it
+- [x] Examples: app log, chained traceback, JSON reports, IronTrace run, demo project, rules, cases
+- [x] README with quickstart, CLI reference, Python API, architecture
 
 ## Test strategy
 
