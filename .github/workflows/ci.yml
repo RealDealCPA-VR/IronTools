@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install PEP 517 build backend
-        run: python -m pip install setuptools wheel
+        run: python -m pip install --upgrade setuptools wheel
       - name: Install all 15 tools + root irontools (--no-deps) and verify CLI entry points
         shell: bash
         run: |
@@ -154,19 +154,24 @@ jobs:
           assert schema.get("additionalProperties") is True
           assert {"v", "run_id", "seq", "ts", "type", "data"} <= set(schema.get("required", []))
 
-          # 2. YAML syntax for workflows and composite action
+          # 2. YAML syntax for workflows, composite action, and issue templates
           for ypath in (
               Path(".github/workflows/ci.yml"),
               Path(".github/workflows/release.yml"),
               Path(".github/actions/verify/action.yml"),
+              Path(".github/ISSUE_TEMPLATE/bug_report.yml"),
+              Path(".github/ISSUE_TEMPLATE/feature_request.yml"),
           ):
               doc = yaml.safe_load(ypath.read_text(encoding="utf-8"))
               assert isinstance(doc, dict), f"invalid YAML mapping in {ypath}"
 
-          # 3. Local Markdown links across root docs, recipes, and benchmarks
+          # 3. Local Markdown links across root docs, community docs, recipes, and benchmarks
           md_files = [
               Path("README.md"),
               Path("CONVENTIONS.md"),
+              Path("CHANGELOG.md"),
+              Path("SECURITY.md"),
+              Path("CONTRIBUTING.md"),
               Path("docs/IRONTRACE.md"),
               Path("docs/CLI_STANDARD.md"),
               Path("benchmarks/README.md"),
@@ -204,5 +209,143 @@ jobs:
           assert report["total_elapsed_ms"] > 0
           for key in ("code_indexer", "flight_recorder", "context_optimizer", "workflow_distiller"):
               assert key in report["benchmarks"], f"missing benchmark: {key}"
-          print("Verified schema, YAML workflows/action, docs/recipes links, and small benchmarks.")
+          print("Verified schema, YAML workflows/action/templates, docs/recipes links, and small benchmarks.")
           PY
+
+  dist-check:
+    name: Version parity, staged dists & twine check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verify cross-package version parity
+        run: python scripts/verify_versions.py
+      - name: Install build and validation tools
+        run: python -m pip install --upgrade pip build twine "setuptools>=77" wheel
+      - name: Build staged distributions and verify contents
+        run: >-
+          python scripts/build_dists.py
+          --ref main
+          --outdir dist
+          --no-isolation
+          --verify-contents
+          --require-py-typed
+          --require-license
+          --sha256
+      - name: Validate distributions with twine check --strict
+        run: python -m twine check --strict dist/*.whl dist/*.tar.gz
+
+  dogfood-action:
+    name: Dogfood ./.github/actions/verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check import cycles on src/irontools (expect pass)
+        id: cycles_clean
+        uses: ./.github/actions/verify
+        with:
+          mode: code-cycles
+          target: src/irontools
+          format: github-summary
+          sarif-file: reports/cycles-clean.sarif
+          python-version: "3.13"
+      - name: Check import cycles on inventory_py fixture (expect fail)
+        id: cycles_fixture
+        continue-on-error: true
+        uses: ./.github/actions/verify
+        with:
+          mode: code-cycles
+          target: tools/code-indexer/examples/inventory_py
+          format: github-summary
+          sarif-file: reports/cycles-fixture.sarif
+          python-version: "3.13"
+      - name: Verify objective spec on clean workspace (expect pass)
+        id: verify_spec
+        uses: ./.github/actions/verify
+        with:
+          mode: verify-spec
+          target: tools/objective-verifier/examples/specs/report_ready.json
+          root: tools/objective-verifier/examples/workspace
+          format: github-summary
+          sarif-file: reports/verify-spec.sarif
+          python-version: "3.13"
+      - name: Verify honest trace via verify-run pipeline (expect pass)
+        id: verify_run
+        uses: ./.github/actions/verify
+        with:
+          mode: verify-run
+          target: tools/objective-verifier/examples/traces/agent_honest.jsonl
+          root: tools/objective-verifier/examples/workspace
+          format: github-summary
+          python-version: "3.13"
+      - name: Cross-check overclaiming trace (expect fail)
+        id: overclaims
+        continue-on-error: true
+        uses: ./.github/actions/verify
+        with:
+          mode: check-trace
+          target: tools/objective-verifier/examples/traces/agent_overclaims.jsonl
+          root: tools/objective-verifier/examples/workspace
+          format: github-summary
+          sarif-file: reports/overclaims.sarif
+          python-version: "3.13"
+      - name: Assert dogfood action outcomes and SARIF 2.1.0 outputs
+        shell: bash
+        env:
+          CYCLES_CLEAN_STATUS: ${{ steps.cycles_clean.outputs.status }}
+          CYCLES_FIXTURE_STATUS: ${{ steps.cycles_fixture.outputs.status }}
+          CYCLES_FIXTURE_OUTCOME: ${{ steps.cycles_fixture.outcome }}
+          VERIFY_SPEC_STATUS: ${{ steps.verify_spec.outputs.status }}
+          VERIFY_RUN_STATUS: ${{ steps.verify_run.outputs.status }}
+          OVERCLAIMS_STATUS: ${{ steps.overclaims.outputs.status }}
+          OVERCLAIMS_OUTCOME: ${{ steps.overclaims.outcome }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          assert os.environ["CYCLES_CLEAN_STATUS"] == "pass"
+          assert os.environ["CYCLES_FIXTURE_STATUS"] == "fail"
+          assert os.environ["CYCLES_FIXTURE_OUTCOME"] == "failure"
+          assert os.environ["VERIFY_SPEC_STATUS"] == "pass"
+          assert os.environ["VERIFY_RUN_STATUS"] == "pass"
+          assert os.environ["OVERCLAIMS_STATUS"] == "fail"
+          assert os.environ["OVERCLAIMS_OUTCOME"] == "failure"
+
+          for sarif_path in (
+              Path("reports/cycles-clean.sarif"),
+              Path("reports/cycles-fixture.sarif"),
+              Path("reports/verify-spec.sarif"),
+              Path("reports/overclaims.sarif"),
+          ):
+              assert sarif_path.is_file(), f"missing SARIF output: {sarif_path}"
+              payload = json.loads(sarif_path.read_text(encoding="utf-8"))
+              assert payload.get("version") == "2.1.0", f"invalid SARIF version in {sarif_path}"
+              assert isinstance(payload.get("runs"), list) and payload["runs"], f"missing runs in {sarif_path}"
+
+          overclaims_sarif = json.loads(Path("reports/overclaims.sarif").read_text(encoding="utf-8"))
+          assert overclaims_sarif["runs"][0].get("results"), "expected SARIF finding for overclaims trace"
+          print("Verified ./.github/actions/verify across passing and failing modes + SARIF 2.1.0.")
+          PY
+
+  lint:
+    name: Static syntax & undefined-name lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ruff (CI-only check)
+        run: python -m pip install ruff
+      - name: Check syntax errors and undefined names
+        run: >-
+          ruff check src tools tests scripts benchmarks
+          --exclude "tools/*/examples"
+          --select E9,F63,F7,F82

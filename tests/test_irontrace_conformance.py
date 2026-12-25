@@ -4,8 +4,10 @@ Verifies:
 1. Canonical JSON Schema Draft 2020-12 (`docs/irontrace.v1.schema.json`) validity and
    rejection of malformed events using a pure-stdlib schema evaluator.
 2. Every IronTrace producer (`flight-recorder`, `knowledge-compiler`,
-   `scenario-generator`, `decision-distiller`) emits traces that pass both the JSON
-   Schema and `flight_recorder.validate.validate_file` with 0 errors and 0 warnings.
+   `scenario-generator`, `decision-distiller`) and every zero-code `flight-recorder`
+   importer (`otel`, `openai`, `anthropic`, `gemini`, `claude-code`, `langgraph`) emits
+   traces that pass both the JSON Schema and `flight_recorder.validate.validate_file`
+   with 0 errors and 0 warnings, and are consumed cleanly by all 7 downstream consumers.
 3. Every IronTrace consumer (`flight-recorder`, `skill-compiler`,
    `workflow-distiller`, `exception-engine`, `objective-verifier`,
    `context-optimizer`, `gui-mapper`) handles:
@@ -559,6 +561,155 @@ def test_producer_decision_distiller(tmp_path: Path) -> None:
     assert rep.ok, rep.render()
     assert rep.warnings == [], rep.render()
     assert _validate_trace_against_schema(trace_path, schema) == []
+
+
+# ---------------------------------------------------------------------------
+# 2b. All 6 flight-recorder zero-code trace importers -> schema + validator + 7 consumers
+# ---------------------------------------------------------------------------
+IMPORTS_DIR = ROOT / "tools" / "flight-recorder" / "examples" / "imports"
+IMPORT_FIXTURES: tuple[tuple[str, str], ...] = (
+    ("otel", "otel_sample.json"),
+    ("openai", "openai_sample.json"),
+    ("anthropic", "anthropic_sample.json"),
+    ("gemini", "gemini_sample.json"),
+    ("claude-code", "claude_code_sample.jsonl"),
+    ("langgraph", "langgraph_sample.json"),
+)
+
+
+def _exercise_consumer_on_imported_trace(consumer: str, trace_path: Path, expected_run_id: str) -> None:
+    if consumer == "flight-recorder":
+        from flight_recorder import load_run, render_timeline, run_stats, validate_file
+
+        run = load_run(trace_path)
+        assert run.run_id == expected_run_id
+        assert len(run.events) >= 4
+        assert run.truncated is False
+        stats = run_stats(run)
+        assert sum(stats["events"].values()) == len(run.events)
+        assert render_timeline(run)
+        rep = validate_file(trace_path)
+        assert rep.ok and not rep.warnings, rep.render()
+        return
+
+    if consumer == "skill-compiler":
+        from skill_compiler import load_run
+
+        run = load_run(trace_path)
+        assert run.run_id == expected_run_id
+        assert len(run.events) >= 4
+        assert run.truncated is False
+        return
+
+    if consumer == "workflow-distiller":
+        from workflow_distiller import collect
+        from workflow_distiller.trace import read_events
+
+        events = read_events(trace_path)
+        assert len(events) >= 4
+        examples, infos = collect([trace_path])
+        assert len(infos) == 1
+        assert len(examples) >= 1
+        return
+
+    if consumer == "exception-engine":
+        from exception_engine.parsers import detect_format, parse_file
+
+        raw = trace_path.read_text(encoding="utf-8", errors="replace")
+        assert detect_format(raw) == "irontrace"
+        errs = parse_file(trace_path)
+        assert isinstance(errs, list)
+        return
+
+    if consumer == "objective-verifier":
+        from objective_verifier.checks import load_trace
+        from objective_verifier.crosscheck import claim_from_trace
+        from objective_verifier.engine import verify
+
+        events = load_trace(trace_path)
+        assert len(events) >= 4
+        claim, _warnings = claim_from_trace(trace_path)
+        assert claim.status in ("success", "failure", "partial", "unknown")
+        res = verify(
+            {
+                "title": "Imported trace checks",
+                "checks": [
+                    {"id": "st", "type": "trace_status", "trace": str(trace_path), "status": "success"},
+                    {"id": "no_err", "type": "trace_no_errors", "trace": str(trace_path)},
+                ],
+            },
+            root=trace_path.parent,
+        )
+        assert res.verdict == "ACHIEVED"
+        return
+
+    if consumer == "context-optimizer":
+        from context_optimizer import ContextOptimizer
+        from context_optimizer.model import TRACE
+        from context_optimizer.sources import load_file
+
+        src = load_file(trace_path)
+        assert src is not None
+        assert src.kind == TRACE
+        assert isinstance(src.data, list) and len(src.data) >= 4
+        sel = ContextOptimizer(seed=0).optimize("summarize agent tool execution", [src], budget=500)
+        assert sel.tokens_used <= 500
+        return
+
+    if consumer == "gui-mapper":
+        from gui_mapper.graph import build_graph, load_session
+
+        steps = load_session(trace_path)
+        assert isinstance(steps, list)
+        g = build_graph(steps)
+        assert len(g.nodes) >= 0
+        return
+
+    raise AssertionError(f"unhandled consumer: {consumer}")
+
+
+@pytest.mark.parametrize(("fmt", "filename"), IMPORT_FIXTURES)
+def test_importer_schema_and_validator_conformance(tmp_path: Path, fmt: str, filename: str) -> None:
+    from flight_recorder import detect_format, import_file, validate_file
+
+    schema = _load_schema()
+    src_path = IMPORTS_DIR / filename
+    assert src_path.is_file(), f"missing import fixture: {src_path}"
+
+    assert detect_format(src_path) == fmt
+
+    out_auto = tmp_path / f"{fmt}_auto.jsonl"
+    run_auto, resolved_auto, written_auto = import_file(src_path, fmt="auto", output=out_auto)
+    assert resolved_auto == fmt
+    assert written_auto == out_auto
+
+    out_explicit = tmp_path / f"{fmt}_explicit.jsonl"
+    run_explicit, resolved_explicit, written_explicit = import_file(src_path, fmt=fmt, output=out_explicit)
+    assert resolved_explicit == fmt
+    assert written_explicit == out_explicit
+
+    for label, run_obj, trace_path in (("auto", run_auto, out_auto), ("explicit", run_explicit, out_explicit)):
+        rep = validate_file(trace_path)
+        assert rep.ok, f"{fmt} ({label}) failed flight_recorder.validate:\n{rep.render()}"
+        assert rep.warnings == [], f"{fmt} ({label}) emitted warnings:\n{rep.render()}"
+        schema_errs = _validate_trace_against_schema(trace_path, schema)
+        assert schema_errs == [], f"{fmt} ({label}) schema errors: {schema_errs}"
+        seen_types = {ev.type for ev in run_obj.events}
+        assert {"run_start", "llm_call", "tool_call", "tool_result", "run_end"} <= seen_types
+
+
+@pytest.mark.parametrize(("fmt", "filename"), IMPORT_FIXTURES)
+@pytest.mark.parametrize("consumer", CONSUMER_TOOLS)
+def test_importer_downstream_consumer_conformance(
+    tmp_path: Path, fmt: str, filename: str, consumer: str
+) -> None:
+    from flight_recorder import import_file
+
+    src_path = IMPORTS_DIR / filename
+    trace_path = tmp_path / f"{fmt}_{consumer}.jsonl"
+    run_obj, resolved, _ = import_file(src_path, fmt=fmt, output=trace_path)
+    assert resolved == fmt
+    _exercise_consumer_on_imported_trace(consumer, trace_path, run_obj.run_id)
 
 
 # ---------------------------------------------------------------------------

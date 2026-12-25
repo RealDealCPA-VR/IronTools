@@ -1,0 +1,62 @@
+name: Feature Request
+description: Propose a new capability, adapter, check type, or improvement for IronTools.
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target Component / Tool
+      description: Where does this feature belong?
+      options:
+        - irontools (unified CLI / MCP / pipelines / Web UI)
+        - flight-recorder
+        - state-inspector
+        - code-indexer
+        - gui-mapper
+        - context-optimizer
+        - knowledge-compiler
+        - environment-cloner
+        - objective-verifier
+        - scenario-generator
+        - experiment-engine
+        - model-profiler
+        - skill-compiler
+        - workflow-distiller
+        - exception-engine
+        - decision-distiller
+        - IronTrace v1 / Schema / Conformance
+        - GitHub Action / CI / Docs
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What agent workflow or operational gap does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed design (CLI / API / output format)
+      description: Describe the desired CLI flags, Python API, or schema behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Zero-dependency & determinism notes
+      description: Can this be implemented with Python 3.10+ stdlib only (or an optional lazy extra) and tested offline deterministically?
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative approaches you considered.
+    validations:
+      required: false

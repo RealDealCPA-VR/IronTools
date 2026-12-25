@@ -1,4 +1,4 @@
-name: Release to PyPI
+name: Release
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
   build:
     name: Build & verify distributions
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,51 +33,50 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Verify cross-package version parity
+        shell: bash
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$RELEASE_REF" == refs/tags/v* ]]; then
+            python scripts/verify_versions.py --tag "$RELEASE_REF_NAME"
+          else
+            python scripts/verify_versions.py
+          fi
+
       - name: Install build and validation tools
-        run: python -m pip install --upgrade pip build twine
+        run: python -m pip install --upgrade pip build twine "setuptools>=77" wheel
 
-      - name: Build wheels and sdists for root irontools and all 15 tools
+      - name: Build staged wheels and sdists for root irontools and all 15 tools
+        shell: bash
+        env:
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$RELEASE_REF" == refs/tags/* ]]; then
+            REF="$RELEASE_REF_NAME"
+          else
+            REF="${RELEASE_REF_NAME:-main}"
+          fi
+          python scripts/build_dists.py \
+            --ref "$REF" \
+            --outdir dist \
+            --clean \
+            --no-isolation \
+            --verify-contents \
+            --require-py-typed \
+            --require-license \
+            --sha256
+
+      - name: Validate distributions with twine check --strict
+        run: python -m twine check --strict dist/*.whl dist/*.tar.gz
+
+      - name: Smoke-test installing all 16 built wheels and verifying SHA256SUMS.txt
         shell: bash
         run: |
           python - <<'PY'
-          import shutil
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          dist_dir = Path("dist")
-          if dist_dir.exists():
-              shutil.rmtree(dist_dir)
-          dist_dir.mkdir(parents=True, exist_ok=True)
-
-          packages: list[Path] = []
-          tools = sorted(p for p in Path("tools").iterdir() if p.is_dir() and (p / "pyproject.toml").is_file())
-          assert len(tools) == 15, f"expected 15 tool packages, found {len(tools)}"
-          packages.extend(tools)
-          if Path("pyproject.toml").is_file():
-              packages.append(Path("."))
-
-          for pkg in packages:
-              label = "irontools (root)" if pkg == Path(".") else pkg.name
-              print(f"Building {label}...", flush=True)
-              subprocess.run(
-                  [sys.executable, "-m", "build", "--sdist", "--wheel", "--outdir", str(dist_dir), str(pkg)],
-                  check=True,
-              )
-
-          built = sorted(dist_dir.iterdir())
-          expected_artifacts = len(packages) * 2
-          assert len(built) == expected_artifacts, f"expected {expected_artifacts} artifacts, found {len(built)}"
-          print(f"Built {len(built)} distribution artifacts across {len(packages)} packages.")
-          PY
-
-      - name: Validate distributions with twine check
-        run: python -m twine check --strict dist/*
-
-      - name: Smoke-test installing built wheels in a clean venv
-        shell: bash
-        run: |
-          python - <<'PY'
+          import hashlib
           import os
           import subprocess
           import sys
@@ -87,9 +86,22 @@ jobs:
 
           dist_dir = Path("dist").resolve()
           wheels = sorted(dist_dir.glob("*.whl"))
-          assert wheels, "no built wheels found in dist/"
+          sdists = sorted(dist_dir.glob("*.tar.gz"))
+          assert len(wheels) == 16, f"expected 16 wheels, found {len(wheels)}"
+          assert len(sdists) == 16, f"expected 16 sdists, found {len(sdists)}"
 
-          with tempfile.TemporaryDirectory(prefix="irontools-release-smoke-") as tmp:
+          sums_path = dist_dir / "SHA256SUMS.txt"
+          assert sums_path.is_file(), "missing dist/SHA256SUMS.txt"
+          sum_lines = [ln.strip() for ln in sums_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+          assert len(sum_lines) == 32, f"expected 32 SHA-256 entries, found {len(sum_lines)}"
+          for ln in sum_lines:
+              digest, fname = ln.split(None, 1)
+              fpath = dist_dir / fname.strip()
+              assert fpath.is_file(), f"checksum file missing: {fname}"
+              actual = hashlib.sha256(fpath.read_bytes()).hexdigest()
+              assert actual == digest, f"SHA-256 mismatch for {fname}"
+
+          with tempfile.TemporaryDirectory(prefix="irontools-release-wheel-smoke-") as tmp:
               venv_dir = Path(tmp) / "venv"
               venv.create(venv_dir, with_pip=True)
               bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
@@ -99,16 +111,55 @@ jobs:
                   check=True,
               )
               tools = sorted(p.name for p in Path("tools").iterdir() if (p / "pyproject.toml").is_file())
+              assert len(tools) == 15
               for name in tools:
                   cli = bin_dir / (f"irontools-{name}.exe" if os.name == "nt" else f"irontools-{name}")
                   assert cli.is_file(), f"missing installed console script: {cli}"
                   subprocess.run([str(cli), "--version"], check=True)
-              if Path("pyproject.toml").is_file():
-                  root_cli = bin_dir / ("irontools.exe" if os.name == "nt" else "irontools")
-                  assert root_cli.is_file(), f"missing root irontools console script: {root_cli}"
-                  subprocess.run([str(root_cli), "--version"], check=True)
-                  subprocess.run([str(root_cli), "doctor"], check=True)
-          print("Release wheel smoke test passed.")
+              root_cli = bin_dir / ("irontools.exe" if os.name == "nt" else "irontools")
+              assert root_cli.is_file(), f"missing root irontools console script: {root_cli}"
+              subprocess.run([str(root_cli), "--version"], check=True)
+              subprocess.run([str(root_cli), "doctor", "--strict"], check=True)
+              subprocess.run([str(root_cli), "demo"], check=True, stdout=subprocess.DEVNULL)
+          print("Release wheel smoke test and SHA256SUMS verification passed.")
+          PY
+
+      - name: Smoke-test installing built sdists in a clean venv
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          import subprocess
+          import tempfile
+          import venv
+          from pathlib import Path
+
+          dist_dir = Path("dist").resolve()
+          sdists = sorted(dist_dir.glob("*.tar.gz"))
+          root_sdists = [p for p in sdists if re.match(r"^irontools-\d", p.name)]
+          fr_sdists = [p for p in sdists if "flight_recorder" in p.name or "flight-recorder" in p.name]
+          assert len(root_sdists) == 1, f"expected 1 root sdist, found {root_sdists}"
+          assert len(fr_sdists) == 1, f"expected 1 flight-recorder sdist, found {fr_sdists}"
+
+          with tempfile.TemporaryDirectory(prefix="irontools-release-sdist-smoke-") as tmp:
+              venv_dir = Path(tmp) / "venv"
+              venv.create(venv_dir, with_pip=True)
+              bin_dir = venv_dir / ("Scripts" if os.name == "nt" else "bin")
+              vpy = str(bin_dir / ("python.exe" if os.name == "nt" else "python"))
+              subprocess.run(
+                  [vpy, "-m", "pip", "install", "--upgrade", "setuptools>=77", "wheel"],
+                  check=True,
+              )
+              subprocess.run(
+                  [vpy, "-m", "pip", "install", "--no-deps", "--no-build-isolation", str(fr_sdists[0]), str(root_sdists[0])],
+                  check=True,
+              )
+              root_cli = bin_dir / ("irontools.exe" if os.name == "nt" else "irontools")
+              fr_cli = bin_dir / ("irontools-flight-recorder.exe" if os.name == "nt" else "irontools-flight-recorder")
+              subprocess.run([str(root_cli), "--version"], check=True)
+              subprocess.run([str(fr_cli), "--version"], check=True)
+          print("Release sdist smoke test passed.")
           PY
 
       - name: Upload built distributions
@@ -117,11 +168,84 @@ jobs:
           name: python-package-distributions
           path: dist/
 
-  publish:
+  github-release:
+    name: Create GitHub Release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download built distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          tag = os.environ["RELEASE_TAG"].strip()
+          version = tag[1:] if tag.startswith("v") else tag
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          header_re = re.compile(rf"^##\s+\[v?{re.escape(version)}\](?:\s|$|-)")
+          next_re = re.compile(r"^##\s+\[")
+
+          lines = changelog.splitlines()
+          capturing = False
+          captured: list[str] = []
+          for line in lines:
+              if not capturing:
+                  if header_re.match(line.strip()):
+                      capturing = True
+              else:
+                  if next_re.match(line.strip()):
+                      break
+                  captured.append(line)
+
+          body = "\n".join(captured).strip()
+          if not body:
+              body = f"Release {tag} of IronTools (all 16 Python distributions + SHA256SUMS.txt)."
+          Path("release-notes.md").write_text(body + "\n", encoding="utf-8", newline="\n")
+          print(f"Prepared release notes for {tag} ({len(body)} chars).")
+          PY
+
+      - name: Create or update GitHub Release and upload artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --title "IronTools $RELEASE_TAG" \
+              --notes-file release-notes.md
+            gh release upload "$RELEASE_TAG" \
+              dist/*.whl dist/*.tar.gz dist/SHA256SUMS.txt \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              --title "IronTools $RELEASE_TAG" \
+              --notes-file release-notes.md \
+              dist/*.whl dist/*.tar.gz dist/SHA256SUMS.txt
+          fi
+
+  publish-pypi:
     name: Publish to PyPI (OIDC)
     needs: build
     if: >-
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PYPI_PUBLISH == 'true') ||
       (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -137,8 +261,45 @@ jobs:
           name: python-package-distributions
           path: dist/
 
-      - name: Publish distributions to PyPI via OIDC Trusted Publishing
+      - name: Partition sub-packages (first) and root irontools (second)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import re
+          import shutil
+          from pathlib import Path
+
+          dist_dir = Path("dist")
+          tools_dir = Path("dist-tools")
+          root_dir = Path("dist-root")
+          tools_dir.mkdir(parents=True, exist_ok=True)
+          root_dir.mkdir(parents=True, exist_ok=True)
+
+          root_files: list[Path] = []
+          tool_files: list[Path] = []
+          for p in sorted(dist_dir.iterdir()):
+              if not (p.name.endswith(".whl") or p.name.endswith(".tar.gz")):
+                  continue
+              if re.match(r"^irontools-\d", p.name):
+                  shutil.copy2(p, root_dir / p.name)
+                  root_files.append(p)
+              else:
+                  shutil.copy2(p, tools_dir / p.name)
+                  tool_files.append(p)
+
+          assert len(tool_files) == 30, f"expected 30 tool artifacts, found {len(tool_files)}"
+          assert len(root_files) == 2, f"expected 2 root artifacts, found {len(root_files)}"
+          print(f"Partitioned {len(tool_files)} tool artifacts and {len(root_files)} root artifacts.")
+          PY
+
+      - name: Publish 15 irontools-* sub-packages to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/
+          packages-dir: dist-tools/
+          skip-existing: true
+
+      - name: Publish root irontools meta-package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist-root/
           skip-existing: true

@@ -530,13 +530,16 @@ IronTools/
 
 ## 🤝 Contributing
 
-1. Read [CONVENTIONS.md](CONVENTIONS.md).
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CONVENTIONS.md](CONVENTIONS.md).
 2. Pick a tool, read its `PLAN.md`, and look at the **Future work** section for open ideas.
 3. Keep it stdlib-only, keep it deterministic, keep the suite green: `python scripts/test_all.py -k <tool>`.
 
-## 📜 License
+## 📜 Releases, Security & License
 
-[MIT](LICENSE). Forge freely.
+- **Changelog**: [CHANGELOG.md](CHANGELOG.md)
+- **Security policy & vulnerability reporting**: [SECURITY.md](SECURITY.md)
+- **Contributing & release process**: [CONTRIBUTING.md](CONTRIBUTING.md)
+- **License**: [MIT](LICENSE). Forge freely.
 
 <p align="center">
   <img src="assets/divider.svg" width="60%" alt=""/>
