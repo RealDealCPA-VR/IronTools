@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import re
+import urllib.parse
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,6 +12,10 @@ from typing import Any, Mapping, Sequence
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_VERSION = "2.1.0"
 DEFAULT_INFO_URI = "https://github.com/RealDealCPA-VR/IronTools"
+
+# XML 1.0 illegal control characters (everything < 0x20 except \t, \n, \r, plus DEL/C1/nonchars)
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x84\x86-\x9f\ud800-\udfff\ufffe\uffff]")
+_BACKTICK_RUN_RE = re.compile(r"`+")
 
 
 @dataclass(frozen=True)
@@ -48,13 +54,19 @@ class CaseResult:
 
 
 def _normalize_uri(uri: str) -> str:
-    cleaned = uri.replace("\\", "/")
-    # Strip Windows drive letter prefix only if relative-looking isn't already clean;
-    # keep relative POSIX paths clean for SARIF artifactLocation.uri.
+    if uri.startswith(("file://", "http://", "https://")):
+        return uri
     p = Path(uri)
-    if not p.is_absolute():
-        return cleaned.lstrip("./") or cleaned
-    return cleaned
+    if p.is_absolute():
+        return p.resolve().as_uri()
+    cleaned = uri.replace("\\", "/")
+    while cleaned.startswith("./") and len(cleaned) > 2:
+        cleaned = cleaned[2:]
+    return urllib.parse.quote(cleaned, safe="/:@-._~!$&'()*+,;=")
+
+
+def _strip_xml_illegal(text: str) -> str:
+    return _XML_ILLEGAL_RE.sub("", text)
 
 
 def _coerce_finding(item: Finding | Mapping[str, Any]) -> Finding:
@@ -176,7 +188,7 @@ def to_junit_xml(
         root,
         "testsuite",
         {
-            "name": suite_name,
+            "name": _strip_xml_illegal(suite_name),
             "tests": str(len(coerced)),
             "failures": str(failures),
             "errors": str(errors),
@@ -189,23 +201,25 @@ def to_junit_xml(
             suite,
             "testcase",
             {
-                "classname": c.classname,
-                "name": c.name,
+                "classname": _strip_xml_illegal(c.classname),
+                "name": _strip_xml_illegal(c.name),
                 "time": f"{max(0.0, c.duration_s):.6f}",
             },
         )
+        clean_msg = _strip_xml_illegal(c.message)
+        clean_details = _strip_xml_illegal(c.details)
         if c.status == "skipped":
             sk = ET.SubElement(tc, "skipped")
-            if c.message:
-                sk.set("message", c.message)
+            if clean_msg:
+                sk.set("message", clean_msg)
         elif c.status == "error":
-            el = ET.SubElement(tc, "error", {"message": c.message or "error", "type": "IronToolsError"})
-            if c.details:
-                el.text = c.details
+            el = ET.SubElement(tc, "error", {"message": clean_msg or "error", "type": "IronToolsError"})
+            if clean_details:
+                el.text = clean_details
         elif c.status == "failed" or not c.passed:
-            el = ET.SubElement(tc, "failure", {"message": c.message or "check failed", "type": "VerificationFailure"})
-            if c.details:
-                el.text = c.details
+            el = ET.SubElement(tc, "failure", {"message": clean_msg or "check failed", "type": "VerificationFailure"})
+            if clean_details:
+                el.text = clean_details
 
     ET.indent(root, space="  ")
     xml_body = ET.tostring(root, encoding="unicode")
@@ -213,7 +227,24 @@ def to_junit_xml(
 
 
 def _md_escape(text: str) -> str:
-    return text.replace("|", "\\|").replace("\r", "").replace("\n", " ")
+    return (
+        text.replace("\r", "")
+        .replace("\n", " ")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("|", "\\|")
+    )
+
+
+def _md_code_span(text: str) -> str:
+    """Format ``text`` as a safe Markdown inline code span even if it contains backticks or pipes."""
+    single_line = text.replace("\r", "").replace("\n", " ").replace("|", "\\|")
+    runs = _BACKTICK_RUN_RE.findall(single_line)
+    fence = "`" * (max((len(r) for r in runs), default=0) + 1)
+    if single_line.startswith("`") or single_line.endswith("`") or (single_line.startswith(" ") and single_line.endswith(" ") and single_line.strip()):
+        return f"{fence} {single_line} {fence}"
+    return f"{fence}{single_line}{fence}"
 
 
 def to_github_summary(
@@ -225,14 +256,15 @@ def to_github_summary(
     sections: Sequence[tuple[str, str]] = (),
 ) -> str:
     """Generate clean GitHub Actions Job Summary Markdown (for ``$GITHUB_STEP_SUMMARY``)."""
+    safe_title = " ".join(title.replace("\r", " ").splitlines()).strip() or "IronTools Summary"
     badge = status.strip().upper()
-    lines: list[str] = [f"## {title}", "", f"**Status:** `{badge}`", ""]
+    lines: list[str] = [f"## {safe_title}", "", f"**Status:** {_md_code_span(badge)}", ""]
 
     if metrics:
         lines.append("| Metric | Value |")
         lines.append("| --- | --- |")
         for k, v in metrics.items():
-            lines.append(f"| {_md_escape(str(k))} | `{_md_escape(str(v))}` |")
+            lines.append(f"| {_md_escape(str(k))} | {_md_code_span(str(v))} |")
         lines.append("")
 
     coerced = [_coerce_finding(f) for f in findings]
@@ -246,15 +278,16 @@ def to_github_summary(
             if f.uri and f.line is not None:
                 loc = f"{loc}:{f.line}"
             lines.append(
-                f"| `{f.normalized_level().upper()}` | `{_md_escape(f.rule_id)}` "
-                f"| `{_md_escape(loc)}` | {_md_escape(f.message)} |"
+                f"| {_md_code_span(f.normalized_level().upper())} | {_md_code_span(f.rule_id)} "
+                f"| {_md_code_span(loc)} | {_md_escape(f.message)} |"
             )
         lines.append("")
 
     for heading, body in sections:
         if not body.strip():
             continue
-        lines.append(f"### {heading}")
+        safe_heading = " ".join(heading.replace("\r", " ").splitlines()).strip()
+        lines.append(f"### {safe_heading}")
         lines.append("")
         lines.append(body.rstrip())
         lines.append("")

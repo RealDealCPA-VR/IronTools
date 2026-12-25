@@ -254,12 +254,18 @@ class _TomlParser:
                     hex_str = self._advance(4)
                     if len(hex_str) != 4 or not all(c in "0123456789abcdefABCDEF" for c in hex_str):
                         raise self._err(f"invalid \\u escape {hex_str!r}")
-                    out.append(chr(int(hex_str, 16)))
+                    cp = int(hex_str, 16)
+                    if 0xD800 <= cp <= 0xDFFF:
+                        raise self._err(f"invalid surrogate code point U+{cp:04X}")
+                    out.append(chr(cp))
                 elif esc == "U":
                     hex_str = self._advance(8)
                     if len(hex_str) != 8 or not all(c in "0123456789abcdefABCDEF" for c in hex_str):
                         raise self._err(f"invalid \\U escape {hex_str!r}")
-                    out.append(chr(int(hex_str, 16)))
+                    cp = int(hex_str, 16)
+                    if cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
+                        raise self._err(f"invalid Unicode scalar value U+{cp:08X}")
+                    out.append(chr(cp))
                 else:
                     raise self._err(f"unknown escape sequence '\\{esc}'")
             else:
@@ -443,7 +449,24 @@ def load_config(
 
 
 def _escape_toml_string(value: str) -> str:
-    return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    out: list[str] = []
+    escapes = {
+        "\\": "\\\\",
+        '"': '\\"',
+        "\b": "\\b",
+        "\f": "\\f",
+        "\n": "\\n",
+        "\r": "\\r",
+        "\t": "\\t",
+    }
+    for ch in value:
+        if ch in escapes:
+            out.append(escapes[ch])
+        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
 def render_starter_config(workspace_name: str = "workspace") -> str:

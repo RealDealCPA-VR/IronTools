@@ -58,21 +58,44 @@ def _resolve_workspace_path(workspace: Path, raw: str) -> Path:
     return resolved
 
 
+def _safe_json_for_script(value: Any) -> str:
+    """Serialize ``value`` to JSON safely embeddable inside an HTML ``<script>`` tag."""
+    raw = json.dumps(value, ensure_ascii=False)
+    return (
+        raw.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 def _discover_runs(workspace: Path, max_files: int = 200) -> list[dict[str, Any]]:
-    """Scan workspace for IronTrace .jsonl runs and return lightweight metadata."""
+    """Scan workspace for IronTrace .jsonl runs strictly confined to ``workspace``."""
     fr = import_tool("flight-recorder")
     ws_root = workspace.resolve()
     runs: list[dict[str, Any]] = []
 
-    for dirpath, dirnames, filenames in os.walk(ws_root):
-        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
+    for dirpath, dirnames, filenames in os.walk(ws_root, followlinks=False):
+        cur_dir = Path(dirpath)
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in _SKIP_DIRS and not (cur_dir / d).is_symlink()
+        )
         for fname in sorted(filenames):
             if not fname.endswith(".jsonl"):
                 continue
-            fpath = Path(dirpath) / fname
+            fpath = cur_dir / fname
+            try:
+                resolved = fpath.resolve()
+                if not resolved.is_relative_to(ws_root) or not resolved.is_file():
+                    continue
+            except OSError:
+                continue
             # Peek first non-empty line to filter out non-IronTrace JSONL files
             try:
-                with fpath.open("r", encoding="utf-8", errors="replace") as fh:
+                with resolved.open("r", encoding="utf-8", errors="replace") as fh:
                     first_line = ""
                     for line in fh:
                         if line.strip():
@@ -86,10 +109,10 @@ def _discover_runs(workspace: Path, max_files: int = 200) -> list[dict[str, Any]
             except (OSError, ValueError):
                 continue
 
-            rel = fpath.relative_to(ws_root).as_posix()
+            rel = resolved.relative_to(ws_root).as_posix()
             try:
-                val = fr.validate_file(fpath)
-                run = fr.load_run(fpath, tolerant=True)
+                val = fr.validate_file(resolved)
+                run = fr.load_run(resolved, tolerant=True)
                 stats = fr.run_stats(run)
                 runs.append(
                     {
@@ -134,8 +157,8 @@ def _discover_runs(workspace: Path, max_files: int = 200) -> list[dict[str, Any]
 
 def _build_dashboard_html(workspace: Path) -> str:
     """Return a single self-contained dark forge/iron HTML/CSS/JS dashboard (zero CDNs)."""
-    ws_label = json.dumps(str(workspace.resolve()))
-    ver_label = json.dumps(__version__)
+    ws_label = _safe_json_for_script(str(workspace.resolve()))
+    ver_label = _safe_json_for_script(__version__)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -889,32 +912,76 @@ class IronToolsUIHandler(BaseHTTPRequestHandler):
 
     def _handle_workflows(self, qs: dict[str, list[str]]) -> None:
         raw_dir = self._param(qs, "dir", required=False) or "."
-        target = _resolve_workspace_path(self.server.workspace, raw_dir)
+        ws_root = self.server.workspace.resolve()
+        target = _resolve_workspace_path(ws_root, raw_dir)
         if not target.exists():
             raise FileNotFoundError(f"path not found: {raw_dir}")
+
+        # Collect only workspace-confined .jsonl files (never follow symlinks escaping ws_root)
+        confined_files: list[Path] = []
+        if target.is_file():
+            confined_files.append(target)
+        else:
+            for dirpath, dirnames, filenames in os.walk(target, followlinks=False):
+                cur_dir = Path(dirpath)
+                dirnames[:] = sorted(
+                    d
+                    for d in dirnames
+                    if d not in _SKIP_DIRS and not (cur_dir / d).is_symlink()
+                )
+                for fname in sorted(filenames):
+                    if not fname.endswith(".jsonl"):
+                        continue
+                    cand = cur_dir / fname
+                    try:
+                        resolved = cand.resolve()
+                    except OSError:
+                        continue
+                    if resolved.is_relative_to(ws_root) and resolved.is_file():
+                        confined_files.append(resolved)
+
         wd = import_tool("workflow-distiller")
-        plan = wd.analyze([target])
-        totals = plan.totals().to_dict()
+        if confined_files:
+            plan = wd.analyze(confined_files)
+            totals = plan.totals().to_dict()
+            sites_out = [
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "model": s.model,
+                    "n_examples": s.n_examples,
+                    "decision": s.decision,
+                    "reason": s.reason,
+                }
+                for s in plan.sites
+            ]
+            traces_out = plan.traces
+            site_count = len(plan.sites)
+            replaced_count = len(plan.replaced)
+            kept_count = len(plan.kept)
+        else:
+            totals = {
+                "before": {"calls": 0, "tokens_in": 0, "tokens_out": 0, "latency_ms": 0.0, "cost_usd": 0.0},
+                "after": {"calls": 0, "tokens_in": 0, "tokens_out": 0, "latency_ms": 0.0, "cost_usd": 0.0},
+                "saved": {"calls": 0, "tokens_in": 0, "tokens_out": 0, "latency_ms": 0.0, "cost_usd": 0.0},
+                "saved_per_1k_calls_usd": 0.0,
+            }
+            sites_out = []
+            traces_out = []
+            site_count = 0
+            replaced_count = 0
+            kept_count = 0
+
         self._send_json(
             HTTPStatus.OK,
             {
-                "dir": target.relative_to(self.server.workspace).as_posix() or ".",
-                "traces": plan.traces,
-                "site_count": len(plan.sites),
-                "replaced_count": len(plan.replaced),
-                "kept_count": len(plan.kept),
+                "dir": target.relative_to(ws_root).as_posix() or ".",
+                "traces": traces_out,
+                "site_count": site_count,
+                "replaced_count": replaced_count,
+                "kept_count": kept_count,
                 "totals": totals,
-                "sites": [
-                    {
-                        "id": s.id,
-                        "name": s.name,
-                        "model": s.model,
-                        "n_examples": s.n_examples,
-                        "decision": s.decision,
-                        "reason": s.reason,
-                    }
-                    for s in plan.sites
-                ],
+                "sites": sites_out,
             },
         )
 

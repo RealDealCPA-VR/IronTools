@@ -31,7 +31,8 @@ from irontools.registry import import_tool
 # CI formatters tests
 # ---------------------------------------------------------------------------
 
-def test_sarif_formatter_schema_and_rule_dedup() -> None:
+def test_sarif_formatter_schema_and_rule_dedup(tmp_path: Path) -> None:
+    abs_trace = tmp_path / "abs trace.jsonl"
     findings = [
         Finding(
             rule_id="IRON001",
@@ -39,14 +40,26 @@ def test_sarif_formatter_schema_and_rule_dedup() -> None:
             rule_description="Expected file missing",
             level="error",
             message="out/report.pdf missing",
-            uri="traces\\run.jsonl",
+            uri=".irontools\\traces\\run.jsonl",
             line=5,
         ),
         Finding(
             rule_id="IRON001",
             level="warning",
-            message="second occurrence",
-            uri="traces/run.jsonl",
+            message="parent-relative path",
+            uri="../traces/run.jsonl",
+        ),
+        Finding(
+            rule_id="IRON002",
+            level="note",
+            message="leading dot-slash and absolute path",
+            uri="./traces/run.jsonl",
+        ),
+        Finding(
+            rule_id="IRON003",
+            level="note",
+            message="absolute path",
+            uri=str(abs_trace),
         ),
     ]
     doc = to_sarif(findings, tool_name="IronToolsTest", tool_version="0.1.0")
@@ -54,11 +67,14 @@ def test_sarif_formatter_schema_and_rule_dedup() -> None:
     assert doc["version"] == SARIF_VERSION
     run = doc["runs"][0]
     assert run["tool"]["driver"]["name"] == "IronToolsTest"
-    assert len(run["tool"]["driver"]["rules"]) == 1  # deduplicated
-    assert len(run["results"]) == 2
-    loc = run["results"][0]["locations"][0]["physicalLocation"]
-    assert loc["artifactLocation"]["uri"] == "traces/run.jsonl"
-    assert loc["region"]["startLine"] == 5
+    assert len(run["tool"]["driver"]["rules"]) == 3  # IRON001 deduplicated
+    assert len(run["results"]) == 4
+    loc0 = run["results"][0]["locations"][0]["physicalLocation"]
+    assert loc0["artifactLocation"]["uri"] == ".irontools/traces/run.jsonl"
+    assert loc0["region"]["startLine"] == 5
+    assert run["results"][1]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "../traces/run.jsonl"
+    assert run["results"][2]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "traces/run.jsonl"
+    assert run["results"][3]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].startswith("file:///")
 
     rendered = render_sarif(findings)
     assert json.loads(rendered)["version"] == "2.1.0"
@@ -72,13 +88,13 @@ def test_junit_xml_formatter_valid_xml_and_escaping() -> None:
             classname="irontools.test",
             passed=False,
             status="failed",
-            message="expected <ok> & got 'bad'",
-            details="detail line",
+            message="expected <ok> & got \x1b[31m'bad'\x1b[0m\x00\x07",
+            details="detail \x1b[1mline\x1b[0m",
         ),
         CaseResult(name="check_err", classname="irontools.test", passed=False, status="error", message="boom"),
         CaseResult(name="check_skip", classname="irontools.test", passed=True, status="skipped", message="n/a"),
     ]
-    xml_text = to_junit_xml("irontools-suite", cases)
+    xml_text = to_junit_xml("irontools-suite\x00", cases)
     assert xml_text.startswith('<?xml version="1.0" encoding="UTF-8"?>')
     root = ET.fromstring(xml_text)
     suite = root.find("testsuite")
@@ -91,15 +107,17 @@ def test_junit_xml_formatter_valid_xml_and_escaping() -> None:
 
 def test_github_summary_formatter() -> None:
     md = to_github_summary(
-        "Verification Summary",
+        "Verification\nSummary",
         status="FAIL",
-        metrics={"Trace": "run.jsonl", "Pipe|Char": "ok"},
-        findings=[Finding(rule_id="R1", level="error", message="bad | msg", uri="run.jsonl", line=2)],
+        metrics={"Trace": "run`1.jsonl", "Pipe|Char": "<tag>"},
+        findings=[Finding(rule_id="R1", level="error", message="bad | <script> msg", uri="run.jsonl", line=2)],
         sections=[("Notes", "- checked workspace")],
     )
-    assert "## Verification Summary" in md
+    assert "## Verification Summary\n" in md
     assert "**Status:** `FAIL`" in md
-    assert "bad \\| msg" in md
+    assert "``run`1.jsonl``" in md
+    assert "&lt;script&gt;" in md
+    assert "bad \\| &lt;script&gt; msg" in md
     assert "### Notes" in md
 
 
@@ -124,12 +142,19 @@ def test_verify_run_detects_overclaim_and_all_formats(
     assert (out_dir / "timeline.html").is_file()
     assert (out_dir / "verify-report.json").is_file()
     assert (out_dir / "verify-summary.md").is_file()
+    written_json = json.loads((out_dir / "verify-report.json").read_text(encoding="utf-8"))
+    assert "report_json" in written_json["artifacts"]
+    assert "summary_md" in written_json["artifacts"]
 
-    # SARIF format
+    # SARIF format preserves rule_name & rule_description
     assert cli_main(["verify-run", str(trace), "--root", str(ws), "--format", "sarif"]) == 1
     sarif_doc = json.loads(capsys.readouterr().out)
     assert sarif_doc["version"] == "2.1.0"
     assert len(sarif_doc["runs"][0]["results"]) >= 1
+    rules = {r["id"]: r for r in sarif_doc["runs"][0]["tool"]["driver"]["rules"]}
+    assert "VERIFY_CLAIM_DISCREPANCY" in rules
+    assert rules["VERIFY_CLAIM_DISCREPANCY"]["name"] == "Agent claim discrepancy"
+    assert "contradicts" in rules["VERIFY_CLAIM_DISCREPANCY"]["shortDescription"]["text"]
 
     # JUnit XML format
     assert cli_main(["verify-run", str(trace), "--root", str(ws), "--format", "junit"]) == 1
@@ -174,6 +199,30 @@ def test_verify_run_passes_clean_trace(tmp_path: Path, capsys: pytest.CaptureFix
     assert rep["validation"]["ok"] is True
     assert rep["crosscheck"]["discrepancy"] is False
     assert rep["exceptions"]["total_events"] == 0
+
+    # Trace with a validation warning (unknown extension event type): passes normally, fails when fail_on_warnings=true
+    warn_trace = tmp_path / "warn.jsonl"
+    warn_trace.write_text(
+        "\n".join(
+            [
+                json.dumps({"v": 1, "run_id": "w1", "seq": 0, "ts": 100.0, "type": "run_start", "data": {"goal": "g", "agent": "a", "inputs": {}}}),
+                json.dumps({"v": 1, "run_id": "w1", "seq": 1, "ts": 100.1, "type": "custom_ext", "data": {"k": 1}}),
+                json.dumps({"v": 1, "run_id": "w1", "seq": 2, "ts": 100.2, "type": "run_end", "data": {"status": "success", "outcome": {"ok": True}, "summary": "Done! I created out/done.txt."}}),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert cli_main(["verify-run", str(warn_trace), "--root", str(ws)]) == 0
+    capsys.readouterr()
+
+    cfg_warn = tmp_path / "warn.toml"
+    cfg_warn.write_text("[verify]\nfail_on_warnings = true\n", encoding="utf-8", newline="\n")
+    assert cli_main(["--config", str(cfg_warn), "verify-run", str(warn_trace), "--root", str(ws), "--format", "json"]) == 1
+    warn_rep = json.loads(capsys.readouterr().out)
+    assert warn_rep["verdict"] == "FAIL"
+    assert warn_rep["fail_on_warnings"] is True
 
 
 def test_verify_run_bad_input_exits_2(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -231,6 +280,9 @@ def test_optimize_traces_with_prices_decisions_and_out_dir(
     assert (out_dir / "decision_policy.py").is_file()
     assert (out_dir / "roi-report.json").is_file()
     assert (out_dir / "roi-report.md").is_file()
+    written_roi = json.loads((out_dir / "roi-report.json").read_text(encoding="utf-8"))
+    assert "roi_json" in written_roi["artifacts"]
+    assert "roi_md" in written_roi["artifacts"]
 
     # Markdown and text outputs
     assert cli_main(["optimize-traces", str(traces_dir), "--format", "md"]) == 0
@@ -302,12 +354,13 @@ def test_context_pack_bad_inputs_and_config_budget(
     with pytest.raises(PipelineInputError):
         context_pack(tmp_path, query="test", budget=0)
 
-    # Verify --config budget override is respected by context-pack
+    # Verify --config budget and strategy overrides are respected by context-pack
     cfg = tmp_path / "irontools.toml"
-    cfg.write_text("[context]\ndefault_budget = 450\n", encoding="utf-8", newline="\n")
+    cfg.write_text('[context]\ndefault_budget = 450\nstrategy = "bm25"\n', encoding="utf-8", newline="\n")
     repo = irontools_repo_root / "tools" / "code-indexer" / "examples" / "inventory_py"
     rc = cli_main(["--config", str(cfg), "context-pack", str(repo), "--query", "price", "--format", "json"])
     assert rc == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["budget"] == 450
+    assert rep["strategy"] == "bm25"
     assert rep["context"]["tokens_used"] <= 450

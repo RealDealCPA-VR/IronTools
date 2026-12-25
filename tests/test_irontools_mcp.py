@@ -184,6 +184,85 @@ def test_mcp_dual_framing_newline_and_content_length(irontools_repo_root: Path) 
     assert resp["result"]["serverInfo"]["name"] == "irontools"
 
 
+def test_mcp_framing_resilience_stdout_isolation_and_bool_rejection(irontools_repo_root: Path) -> None:
+    # 1. Malformed newline line containing ':' must NOT swallow subsequent valid request
+    srv = IronToolsMcpServer(workspace=irontools_repo_root)
+    raw = b'bad: json\n{"jsonrpc":"2.0","id":1,"method":"ping"}\n'
+    lines = _in_memory_roundtrip(srv, raw).decode("utf-8").splitlines()
+    assert len(lines) == 2
+    assert json.loads(lines[0])["error"]["code"] == PARSE_ERROR
+    assert json.loads(lines[1]) == {"jsonrpc": "2.0", "id": 1, "result": {}}
+
+    # 2. Negative Content-Length must NOT drain stdin; subsequent ping still processed
+    srv2 = IronToolsMcpServer(workspace=irontools_repo_root)
+    ping_body = json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}).encode("utf-8")
+    raw_neg = (
+        b"Content-Length: -5\r\n\r\n"
+        + f"Content-Length: {len(ping_body)}\r\n\r\n".encode("ascii")
+        + ping_body
+    )
+    out_neg = _in_memory_roundtrip(srv2, raw_neg)
+    # Parse both framed responses cleanly
+    import io
+
+    out_stream = io.BytesIO(out_neg)
+    f1 = IronToolsMcpServer._read_next_frame(out_stream)
+    f2 = IronToolsMcpServer._read_next_frame(out_stream)
+    assert f1 is not None and f1[1] is True
+    assert json.loads(f1[0])["error"]["code"] == PARSE_ERROR
+    assert f2 is not None and f2[1] is True
+    assert json.loads(f2[0]) == {"jsonrpc": "2.0", "id": 2, "result": {}}
+
+    # 3. Partial-read stream (1 byte per read()) works with Content-Length framing
+    class _OneByteReader(io.BytesIO):
+        def read(self, size: int | None = -1) -> bytes:
+            if size is not None and size > 1:
+                return super().read(1)
+            return super().read(size)
+
+    req_body = json.dumps({"jsonrpc": "2.0", "id": 3, "method": "ping"}).encode("utf-8")
+    framed = f"Content-Length: {len(req_body)}\r\n\r\n".encode("ascii") + req_body
+    out_partial = io.BytesIO()
+    IronToolsMcpServer(workspace=irontools_repo_root).serve(stdin=_OneByteReader(framed), stdout=out_partial)
+    f_partial = IronToolsMcpServer._read_next_frame(io.BytesIO(out_partial.getvalue()))
+    assert f_partial is not None and json.loads(f_partial[0]) == {"jsonrpc": "2.0", "id": 3, "result": {}}
+
+    # 4. Stray print() inside a tool handler is redirected away from JSON-RPC stdout
+    srv3 = IronToolsMcpServer(workspace=irontools_repo_root)
+    orig_doctor = srv3._handlers["irontools_doctor"]
+
+    def _noisy_doctor(args: dict[str, Any]) -> dict[str, Any]:
+        print("STRAY STDOUT NOISE")
+        return orig_doctor(args)
+
+    srv3._handlers["irontools_doctor"] = _noisy_doctor
+    call_req = (
+        json.dumps(
+            {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "irontools_doctor", "arguments": {}}}
+        )
+        + "\n"
+    ).encode("utf-8")
+    out_noisy = _in_memory_roundtrip(srv3, call_req).decode("utf-8")
+    assert "STRAY STDOUT NOISE" not in out_noisy
+    parsed_noisy = json.loads(out_noisy.strip())
+    assert parsed_noisy["id"] == 4 and parsed_noisy["result"]["isError"] is False
+
+    # 5. Bool values rejected for integer/numeric params across tools
+    srv4 = IronToolsMcpServer(workspace=irontools_repo_root)
+    trace_fail = "tools/flight-recorder/examples/runs/demo-invoice-failure.jsonl"
+    py_repo = "tools/code-indexer/examples/inventory_py"
+    for tool_name, bad_args in (
+        ("flight_recorder_timeline", {"path": trace_fail, "max_depth": True}),
+        ("code_indexer_search", {"repo": py_repo, "query": "price", "limit": True}),
+        ("code_indexer_impact", {"repo": py_repo, "symbol": "apply_discount", "depth": False}),
+        ("context_optimizer_pack", {"task": "price", "texts": [{"text": "abc"}], "budget": True}),
+        ("workflow_distiller_analyze", {"paths": [trace_fail], "min_examples": True}),
+        ("workflow_distiller_analyze", {"paths": [trace_fail], "threshold": True}),
+    ):
+        res = _call_tool(srv4, tool_name, bad_args)
+        assert res["isError"] is True, f"expected bool rejection for {tool_name}({bad_args})"
+
+
 # ---------------------------------------------------------------------------
 # All 16 MCP tools end-to-end tests
 # ---------------------------------------------------------------------------

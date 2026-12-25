@@ -155,13 +155,17 @@ def run_doctor(*, config_path: str | Path | None = None) -> dict[str, Any]:
     cfg_found = discover_config() if config_path is None else Path(config_path).expanduser().resolve()
     cfg_status = "not_found"
     cfg_error: str | None = None
-    if cfg_found is not None and cfg_found.is_file():
-        try:
-            load_config(cfg_found)
-            cfg_status = "ok"
-        except ConfigError as exc:
+    if cfg_found is not None:
+        if cfg_found.is_file():
+            try:
+                load_config(cfg_found)
+                cfg_status = "ok"
+            except ConfigError as exc:
+                cfg_status = "error"
+                cfg_error = str(exc)
+        elif config_path is not None:
             cfg_status = "error"
-            cfg_error = str(exc)
+            cfg_error = f"config file not found: {cfg_found}"
 
     self_check = _run_irontrace_self_check()
     repo_root = find_repo_root()
@@ -386,7 +390,11 @@ def cmd_mcp(args: argparse.Namespace, cfg: dict[str, Any]) -> int:
 
 
 def cmd_verify_run(args: argparse.Namespace, cfg: dict[str, Any]) -> int:
-    fmt = args.format if args.format is not None else str(cfg.get("verify", {}).get("format", "text"))
+    ver_cfg = cfg.get("verify", {})
+    fmt = args.format if args.format is not None else str(ver_cfg.get("format", "text"))
+    fail_on_warnings = (
+        True if args.fail_on_warnings else bool(ver_cfg.get("fail_on_warnings", False))
+    )
     report = verify_run(
         args.trace,
         root=args.root,
@@ -394,6 +402,7 @@ def cmd_verify_run(args: argparse.Namespace, cfg: dict[str, Any]) -> int:
         objective=args.objective,
         claim=args.claim,
         out_dir=args.out_dir,
+        fail_on_warnings=fail_on_warnings,
     )
     print(format_verify_run(report, fmt), end="")
     return int(report["exit_code"])
@@ -417,12 +426,15 @@ def cmd_optimize_traces(args: argparse.Namespace, cfg: dict[str, Any]) -> int:
 
 
 def cmd_context_pack(args: argparse.Namespace, cfg: dict[str, Any]) -> int:
-    budget = args.budget if args.budget is not None else int(cfg.get("context", {}).get("default_budget", 4000))
+    ctx_cfg = cfg.get("context", {})
+    budget = args.budget if args.budget is not None else int(ctx_cfg.get("default_budget", 4000))
+    strategy = args.strategy if args.strategy is not None else str(ctx_cfg.get("strategy", "optimizer"))
     report = context_pack(
         args.repo_dir,
         query=args.query,
         symbol=args.symbol,
         budget=budget,
+        strategy=strategy,
     )
     print(format_context_pack(report, args.format), end="")
     return 0
@@ -541,6 +553,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Output format (default from irontools.toml or 'text').",
     )
+    p_vr.add_argument(
+        "--fail-on-warnings",
+        action="store_true",
+        help="Treat validation or trace warnings as verification failures (also configurable in irontools.toml).",
+    )
 
     # optimize-traces
     p_opt = sub.add_parser("optimize-traces", help="Distill LLM calls, compile skills, and compute ROI.")
@@ -557,6 +574,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cp.add_argument("--query", required=True, help="Search query or task description.")
     p_cp.add_argument("--symbol", default=None, help="Optional focal symbol name/qualname.")
     p_cp.add_argument("--budget", type=int, default=None, help="Token budget (default from irontools.toml or 4000).")
+    p_cp.add_argument("--strategy", default=None, help="Selection strategy (default from irontools.toml or 'optimizer').")
     p_cp.add_argument("--format", choices=("text", "json", "md"), default="text", help="Output format.")
 
     # ui
@@ -592,11 +610,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         return int(exc.code) if isinstance(exc.code, int) else 2
 
-    try:
-        cfg, _ = load_config(ns.config)
-    except ConfigError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
+    config_commands = {"mcp", "verify-run", "optimize-traces", "context-pack", "ui"}
+    cfg: dict[str, Any] = {}
+    if ns.command in config_commands:
+        try:
+            cfg, _ = load_config(ns.config)
+        except ConfigError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
 
     try:
         if ns.command == "list":
@@ -619,7 +640,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return cmd_context_pack(ns, cfg)
         if ns.command == "ui":
             return cmd_ui(ns, cfg)
-    except (PipelineInputError, ConfigError, ToolUnavailableError, ValueError) as exc:
+    except (PipelineInputError, ConfigError, ToolUnavailableError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 

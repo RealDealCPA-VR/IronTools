@@ -158,11 +158,54 @@ def test_toml_fallback_starter_config_parity() -> None:
         "[a]\nx = 1\n[a]\ny = 2\n",
         "bad = not_a_value\n",
         "no_equals_sign\n",
+        's = "\\U99999999"\n',
+        's = "\\uD800"\n',
     ],
 )
 def test_toml_fallback_rejects_malformed_input(bad_toml: str) -> None:
     with pytest.raises(ConfigError):
         parse_toml_fallback(bad_toml)
+
+
+def test_starter_config_escapes_control_chars() -> None:
+    weird_name = 'ws\r\t\b\f\x07"name\\'
+    starter = render_starter_config(weird_name)
+    fb = loads_toml(starter, force_fallback=True)
+    native = loads_toml(starter, force_fallback=False)
+    assert fb == native
+    assert fb["workspace"]["name"] == weird_name
+
+
+def test_cli_handles_broken_config_and_oserror(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broken_cfg = tmp_path / CONFIG_FILENAME
+    broken_cfg.write_text("not = [valid toml\n", encoding="utf-8", newline="\n")
+    monkeypatch.chdir(tmp_path)
+
+    # doctor reports config error cleanly instead of crashing before doctor runs
+    assert cli_main(["doctor", "--json"]) == 1
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["config"]["status"] == "error"
+    assert doc["config"]["error"]
+
+    # list and completions still work even with broken irontools.toml in CWD
+    assert cli_main(["list", "--stage", "observe", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["count"] == 4
+    assert cli_main(["completions", "bash"]) == 0
+    assert "_irontools_completions" in capsys.readouterr().out
+
+    # init --force repairs the broken irontools.toml
+    assert cli_main(["init", "--dir", str(tmp_path), "--force", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["config_status"] == "overwritten"
+    assert cli_main(["doctor", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["config"]["status"] == "ok"
+
+    # init --dir <existing_file> returns exit 2 cleanly without traceback
+    existing_file = tmp_path / "already_a_file.txt"
+    existing_file.write_text("hello\n", encoding="utf-8")
+    assert cli_main(["init", "--dir", str(existing_file)]) == 2
+    assert "error:" in capsys.readouterr().err.lower()
 
 
 def test_config_discover_merge_and_init_workspace(tmp_path: Path) -> None:

@@ -182,3 +182,66 @@ def test_ui_security_path_traversal_and_error_codes(ui_server: tuple[IronToolsHT
     st_uk, _, err_uk = _http_get_json(f"{base}/api/unknown")
     assert st_uk == 404
     assert "error" in err_uk
+
+
+def test_ui_dashboard_html_escapes_script_breakout() -> None:
+    from irontools.ui import _build_dashboard_html, _safe_json_for_script
+
+    payload = "</script><script>alert(1)</script>&\u2028\u2029"
+    escaped = _safe_json_for_script(payload)
+    assert "</script>" not in escaped
+    assert "\\u003c/script\\u003e" in escaped
+    assert "\\u0026" in escaped
+    assert "\\u2028" in escaped
+    assert "\\u2029" in escaped
+
+    # Even if workspace path contains </script> on POSIX, rendered HTML never breaks out of <script>
+    html = _build_dashboard_html(Path("ws_dir_safe"))
+    assert html.count("</script>") == 1
+
+
+def test_ui_symlink_escape_confined(
+    ui_workspace: Path, ui_server: tuple[IronToolsHTTPServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, base = ui_server
+    outside = ui_workspace.parent / "outside_secret.jsonl"
+    escape_link = ui_workspace / "runs" / "escaped_link.jsonl"
+
+    # Try real symlink first; if OS forbids unprivileged symlinks (e.g. Windows without Dev Mode),
+    # create a regular file and simulate symlink escape via Path.resolve monkeypatch so the guard
+    # is always tested on every platform.
+    real_symlink = False
+    try:
+        escape_link.symlink_to(outside)
+        real_symlink = True
+    except OSError:
+        escape_link.write_text(outside.read_text(encoding="utf-8"), encoding="utf-8")
+        orig_resolve = Path.resolve
+
+        def _fake_resolve(self: Path, strict: bool = False) -> Path:
+            if self.name == "escaped_link.jsonl":
+                return orig_resolve(outside, strict=strict)
+            return orig_resolve(self, strict=strict)
+
+        monkeypatch.setattr(Path, "resolve", _fake_resolve)
+
+    try:
+        # /api/runs must NOT expose escaped_link.jsonl
+        st, _, runs_res = _http_get_json(f"{base}/api/runs")
+        assert st == 200
+        discovered_paths = [r["path"] for r in runs_res["runs"]]
+        assert "runs/escaped_link.jsonl" not in discovered_paths
+        assert all("outside_secret" not in p for p in discovered_paths)
+
+        # /api/run on escaped_link.jsonl must return 403 Forbidden
+        st_r, _, err_r = _http_get_json(f"{base}/api/run?path=runs/escaped_link.jsonl")
+        assert st_r == 403
+        assert "error" in err_r
+
+        # /api/workflows on runs dir must exclude escaped_link.jsonl
+        st_w, _, wf_res = _http_get_json(f"{base}/api/workflows?dir=runs")
+        assert st_w == 200
+        assert all("outside_secret" not in str(t) for t in wf_res.get("traces", []))
+    finally:
+        if real_symlink and escape_link.is_symlink():
+            escape_link.unlink()

@@ -6,6 +6,7 @@ Supports BOTH newline-delimited JSON-RPC (MCP 2024-11-05+ stdio transport) and
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
 import json
 import platform
@@ -371,6 +372,44 @@ class IronToolsMcpServer:
         return val
 
     @staticmethod
+    def _opt_int(
+        args: dict[str, Any],
+        key: str,
+        default: int | None,
+        *,
+        min_value: int | None = None,
+    ) -> int | None:
+        if key not in args or args[key] is None:
+            return default
+        val = args[key]
+        if isinstance(val, bool) or not isinstance(val, int):
+            raise McpParamError(f"{key!r} must be an integer")
+        if min_value is not None and val < min_value:
+            raise McpParamError(f"{key!r} must be >= {min_value}")
+        return val
+
+    @staticmethod
+    def _opt_float(
+        args: dict[str, Any],
+        key: str,
+        default: float,
+        *,
+        min_value: float | None = None,
+        max_value: float | None = None,
+    ) -> float:
+        if key not in args or args[key] is None:
+            return default
+        val = args[key]
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise McpParamError(f"{key!r} must be a number")
+        fval = float(val)
+        if min_value is not None and fval < min_value:
+            raise McpParamError(f"{key!r} must be >= {min_value}")
+        if max_value is not None and fval > max_value:
+            raise McpParamError(f"{key!r} must be <= {max_value}")
+        return fval
+
+    @staticmethod
     def _error(id_: Any, code: int, message: str, data: Any = None) -> dict[str, Any]:
         err: dict[str, Any] = {"code": code, "message": message}
         if data is not None:
@@ -558,9 +597,7 @@ class IronToolsMcpServer:
         path = self._resolve_path(self._req_str(args, "path"))
         if not path.is_file():
             raise FileNotFoundError(f"trace file not found: {path}")
-        max_depth = args.get("max_depth")
-        if max_depth is not None and not isinstance(max_depth, int):
-            raise McpParamError("'max_depth' must be an integer")
+        max_depth = self._opt_int(args, "max_depth", None, min_value=0)
         charset = str(args.get("charset", "ascii"))
         if charset not in ("ascii", "unicode"):
             raise McpParamError("'charset' must be 'ascii' or 'unicode'")
@@ -641,7 +678,8 @@ class IronToolsMcpServer:
         query = self._req_str(args, "query")
         if not repo.is_dir():
             raise FileNotFoundError(f"repository directory not found: {repo}")
-        limit = int(args.get("limit", 10))
+        limit = self._opt_int(args, "limit", 10, min_value=1)
+        assert limit is not None
         lang = str(args["lang"]) if args.get("lang") else None
         kinds = [str(args["kind"])] if args.get("kind") else None
         idx = ci.CodeIndex(":memory:")
@@ -679,7 +717,8 @@ class IronToolsMcpServer:
         ci = import_tool("code-indexer")
         repo = self._resolve_path(self._req_str(args, "repo"))
         symbol = self._req_str(args, "symbol")
-        depth = int(args.get("depth", 5))
+        depth = self._opt_int(args, "depth", 5, min_value=0)
+        assert depth is not None
         if not repo.is_dir():
             raise FileNotFoundError(f"repository directory not found: {repo}")
         idx = ci.CodeIndex(":memory:")
@@ -726,7 +765,8 @@ class IronToolsMcpServer:
     def _tool_co_pack(self, args: dict[str, Any]) -> dict[str, Any]:
         co = import_tool("context-optimizer")
         task = self._req_str(args, "task")
-        budget = int(args.get("budget", 2000))
+        budget = self._opt_int(args, "budget", 2000, min_value=1)
+        assert budget is not None
         strategy = str(args.get("strategy", "optimizer"))
         mode = str(args.get("mode", "budget"))
         sources: list[Any] = []
@@ -804,9 +844,12 @@ class IronToolsMcpServer:
             raise McpParamError("'paths' must be a non-empty array of trace paths")
         resolved = [self._resolve_path(str(p)) for p in raw_paths]
         prices = self._resolve_path(str(args["prices"])) if args.get("prices") else None
+        threshold = self._opt_float(args, "threshold", 1.0, min_value=0.0, max_value=1.0)
+        min_examples = self._opt_int(args, "min_examples", 2, min_value=1)
+        assert min_examples is not None
         settings = wd.Settings(
-            threshold=float(args.get("threshold", 1.0)),
-            min_examples=int(args.get("min_examples", 2)),
+            threshold=threshold,
+            min_examples=min_examples,
         )
         plan = wd.analyze(resolved, settings=settings, prices_path=prices)
         return plan.to_dict()
@@ -840,7 +883,20 @@ class IronToolsMcpServer:
     # --- Dual-framing stdio transport --------------------------------------
 
     @staticmethod
-    def _read_next_frame(stream: BinaryIO) -> tuple[str, bool] | None:
+    def _read_exact(stream: BinaryIO, n: int) -> bytes | None:
+        """Read exactly ``n`` bytes from ``stream`` across partial reads, or return None on EOF."""
+        chunks: list[bytes] = []
+        remaining = n
+        while remaining > 0:
+            chunk = stream.read(remaining)
+            if not chunk:
+                return None
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+
+    @classmethod
+    def _read_next_frame(cls, stream: BinaryIO) -> tuple[str, bool] | None:
         """Read one JSON-RPC message from ``stream``.
 
         Returns ``(payload_text, is_content_length_framed)`` or ``None`` on EOF.
@@ -853,8 +909,9 @@ class IronToolsMcpServer:
             if not stripped:
                 continue
 
-            # Detect HTTP-style header framing (`Content-Length: N\r\n\r\n`)
-            if not stripped.startswith((b"{", b"[")) and b":" in stripped:
+            # Only trigger HTTP-style header framing for actual Content-Length / Content-Type headers
+            lower_stripped = stripped.lower()
+            if lower_stripped.startswith((b"content-length:", b"content-type:")):
                 headers: dict[str, str] = {}
                 line = raw_line
                 while True:
@@ -869,13 +926,15 @@ class IronToolsMcpServer:
                         return None
                 length_str = headers.get("content-length")
                 if length_str is None:
-                    return (raw_line.decode("utf-8", errors="replace"), False)
+                    return ("", True)
                 try:
                     length = int(length_str)
                 except ValueError:
                     return ("", True)
-                body = stream.read(length)
-                if len(body) < length:
+                if length < 0:
+                    return ("", True)
+                body = cls._read_exact(stream, length)
+                if body is None:
                     return None
                 return (body.decode("utf-8", errors="replace"), True)
 
@@ -910,7 +969,8 @@ class IronToolsMcpServer:
                     framed=framed,
                 )
                 continue
-            resp = self.handle_message(msg)
+            with contextlib.redirect_stdout(sys.stderr):
+                resp = self.handle_message(msg)
             if resp is not None:
                 self._write_frame(out_stream, resp, framed=framed)
             if self.shutdown_requested:

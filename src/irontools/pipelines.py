@@ -27,6 +27,7 @@ def verify_run(
     objective: str | None = None,
     claim: str | None = None,
     out_dir: str | Path | None = None,
+    fail_on_warnings: bool = False,
 ) -> dict[str, Any]:
     """Run flight-recorder validation, objective-verifier cross-check, and exception-engine analysis."""
     t0 = time.perf_counter()
@@ -132,7 +133,13 @@ def verify_run(
         )
 
     # 4. Collect normalized findings & JUnit cases
-    trace_uri = trace_path.as_posix()
+    trace_resolved = trace_path.resolve()
+    if root_path is not None and trace_resolved.is_relative_to(root_path.resolve()):
+        trace_uri = trace_resolved.relative_to(root_path.resolve()).as_posix()
+    elif trace_path.is_absolute():
+        trace_uri = trace_resolved.as_uri()
+    else:
+        trace_uri = trace_path.as_posix()
     findings: list[Finding] = []
     cases: list[CaseResult] = []
 
@@ -307,6 +314,11 @@ def verify_run(
 
     # 5. Compute unified verdict & exit code
     discrepancy = bool(crosscheck_dict.get("discrepancy"))
+    has_warnings = (
+        len(validation.warnings) > 0
+        or bool(crosscheck_dict.get("trace_warnings"))
+        or any(f.normalized_level() == "warning" for f in findings)
+    )
     passed = (
         validation.ok
         and load_error is None
@@ -315,17 +327,19 @@ def verify_run(
         and not objective_failed
         and not run_failed
         and not (clusters_out and unrecovered_error)
+        and not (fail_on_warnings and has_warnings)
     )
     verdict = "PASS" if passed else "FAIL"
     exit_code = 0 if passed else 1
     duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
-    artifacts: dict[str, str] = {}
+    artifacts: dict[str, Any] = {}
     report: dict[str, Any] = {
         "pipeline": "verify-run",
         "version": __version__,
         "trace": str(trace_path),
         "root": str(root_path) if root_path is not None else None,
+        "fail_on_warnings": fail_on_warnings,
         "verdict": verdict,
         "passed": passed,
         "exit_code": exit_code,
@@ -348,6 +362,8 @@ def verify_run(
         "findings": [
             {
                 "rule_id": f.rule_id,
+                "rule_name": f.rule_name,
+                "rule_description": f.rule_description,
                 "level": f.normalized_level(),
                 "message": f.message,
                 "uri": f.uri,
@@ -379,15 +395,15 @@ def verify_run(
             html_file.write_text(fr.render_html(run_obj), encoding="utf-8", newline="\n")
             artifacts["timeline_html"] = str(html_file)
         json_file = out_path / "verify-report.json"
+        md_file = out_path / "verify-summary.md"
+        artifacts["report_json"] = str(json_file)
+        artifacts["summary_md"] = str(md_file)
         json_file.write_text(
             json.dumps(report, indent=2, default=str, ensure_ascii=False) + "\n",
             encoding="utf-8",
             newline="\n",
         )
-        artifacts["report_json"] = str(json_file)
-        md_file = out_path / "verify-summary.md"
         md_file.write_text(format_verify_run(report, "md"), encoding="utf-8", newline="\n")
-        artifacts["summary_md"] = str(md_file)
 
     return report
 
@@ -398,7 +414,19 @@ def format_verify_run(report: dict[str, Any], fmt: str = "text") -> str:
     if fmt_norm == "json":
         return json.dumps(report, indent=2, default=str, ensure_ascii=False) + "\n"
 
-    findings = [Finding(**{k: f.get(k) for k in ("rule_id", "message", "level", "uri", "line", "properties")}) for f in report.get("findings", [])]
+    findings = [
+        Finding(
+            rule_id=str(f["rule_id"]),
+            message=str(f["message"]),
+            level=str(f.get("level", "error")),
+            uri=f.get("uri"),
+            line=f.get("line"),
+            rule_name=f.get("rule_name"),
+            rule_description=f.get("rule_description"),
+            properties=dict(f.get("properties") or {}),
+        )
+        for f in report.get("findings", [])
+    ]
     cases = [CaseResult(**c) for c in report.get("cases", [])]
 
     if fmt_norm == "sarif":
@@ -521,7 +549,7 @@ def optimize_traces(
     sc = import_tool("skill-compiler")
 
     out_path: Path | None = None
-    artifacts: dict[str, str] = {}
+    artifacts: dict[str, Any] = {}
     if out_dir is not None:
         out_path = Path(out_dir).expanduser().resolve()
         out_path.mkdir(parents=True, exist_ok=True)
@@ -535,7 +563,7 @@ def optimize_traces(
             settings=wd_settings,
             prices_path=prices_path,
         )
-        artifacts["distilled_files"] = [str(p) for p in written]  # type: ignore[assignment]
+        artifacts["distilled_files"] = [str(p) for p in written]
     else:
         plan = wd.analyze(trace_files, settings=wd_settings, prices_path=prices_path)
 
@@ -657,15 +685,15 @@ def optimize_traces(
 
     if out_path is not None:
         roi_json = out_path / "roi-report.json"
+        roi_md = out_path / "roi-report.md"
+        artifacts["roi_json"] = str(roi_json)
+        artifacts["roi_md"] = str(roi_md)
         roi_json.write_text(
             json.dumps(report, indent=2, default=str, ensure_ascii=False) + "\n",
             encoding="utf-8",
             newline="\n",
         )
-        artifacts["roi_json"] = str(roi_json)
-        roi_md = out_path / "roi-report.md"
         roi_md.write_text(format_optimize_traces(report, "md"), encoding="utf-8", newline="\n")
-        artifacts["roi_md"] = str(roi_md)
 
     return report
 
@@ -794,6 +822,7 @@ def context_pack(
     symbol: str | None = None,
     budget: int = 4000,
     limit: int = 12,
+    strategy: str = "optimizer",
 ) -> dict[str, Any]:
     """Index a repo with code-indexer, expand symbol graph neighborhood, and pack via context-optimizer."""
     t0 = time.perf_counter()
@@ -889,7 +918,7 @@ def context_pack(
 
     optimizer = co.ContextOptimizer()
     if sources:
-        selection = optimizer.optimize(opt_task, sources, budget=budget, mode="budget", strategy="optimizer")
+        selection = optimizer.optimize(opt_task, sources, budget=budget, mode="budget", strategy=strategy)
         packed_md = optimizer.pack(selection, header=True)
         tokens_used = selection.tokens_used
         total_tokens = selection.total_tokens
@@ -904,11 +933,13 @@ def context_pack(
             }
             for ch in selection.chunks
         ]
+        used_strategy = selection.strategy
     else:
         packed_md = ""
         tokens_used = 0
         total_tokens = 0
         selected_chunks = []
+        used_strategy = strategy
 
     savings_pct = round((1.0 - (tokens_used / total_tokens)) * 100.0, 1) if total_tokens > 0 else 0.0
     duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
@@ -920,6 +951,7 @@ def context_pack(
         "query": query,
         "symbol": symbol,
         "budget": budget,
+        "strategy": used_strategy,
         "duration_ms": duration_ms,
         "index": {
             "files_indexed": stats.added + stats.updated + stats.unchanged,
