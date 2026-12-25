@@ -74,9 +74,12 @@ def _lit(value: object, indent: int) -> str:
 
 
 def _doc(text: str) -> str:
-    s = str(text).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    s = str(text).replace("\\", "\\\\")
+    s = re.sub(r'"{2,}', lambda m: '\\"' * len(m.group(0)), s)
     if s.endswith('"'):
-        s = s[:-1] + '\\"'
+        bs = len(s) - 1 - len(s[:-1].rstrip("\\"))
+        if bs % 2 == 0:
+            s = s[:-1] + '\\"'
     return s
 
 

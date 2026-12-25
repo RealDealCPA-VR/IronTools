@@ -224,8 +224,8 @@ def _lit(value: Any, _depth: int = 0) -> str:
 
 def _safe_oneline(text: Any, limit: int = 200) -> str:
     """Single-line sanitized text safe inside Python comments and triple-quoted docstrings."""
-    s = " ".join(str(text).replace("\r", " ").replace("\n", " ").split())
-    return s.replace("\\", "\\\\").replace('"""', "'''")[:limit]
+    s = " ".join(str(text).replace("\r", " ").replace("\n", " ").split())[:limit]
+    return s.replace("\\", "\\\\").replace('"""', "'''")
 
 
 def _safe_fp(fingerprint: str) -> str:

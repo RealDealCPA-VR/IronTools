@@ -213,6 +213,12 @@ def test_codegen_injection_resistance_and_spec_validation(tmp_path):
     exec(compile(src, "safe_gen.py", "exec"), ns)
     assert ns["route"]("Prompt text: delta").response == "OK"
 
+    # Trailing triple-quotes and backslashes in description/model must also remain valid Python
+    from workflow_distiller.codegen import _doc
+    import ast
+    for tricky in ('ends with """', 'ends with """"', 'ends with \\"', 'C:\\Users\\alice\\temp"'):
+        assert ast.literal_eval('"""' + _doc(tricky) + '"""') == tricky
+
     # Tampered spec key, unknown kind, and non-finite float must be rejected
     bad_plan = plan.to_dict()
     bad_plan["call_sites"][0]["best"]["spec"]["x=1); raise AssertionError('PWN'); (#"] = 1

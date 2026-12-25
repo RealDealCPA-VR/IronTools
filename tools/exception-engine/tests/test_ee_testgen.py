@@ -208,3 +208,8 @@ def test_literal_call_args_elif_and_target_validation(tmp_path: Path) -> None:
 
     ev_bad = annotate(ErrorEvent(ExceptionInfo("ValueError", "x"), context={"repro": {"callable": "mod:bad()"}}))
     assert derive_reproduction(ev_bad, tmp_path) is None
+
+    # Truncation must not slice an escaped backslash in half
+    from exception_engine.testgen import _safe_oneline
+    escaped = _safe_oneline("a" * 159 + "\\U0001", 160)
+    assert escaped.endswith("\\\\") and not escaped.endswith("\\\\\\")
