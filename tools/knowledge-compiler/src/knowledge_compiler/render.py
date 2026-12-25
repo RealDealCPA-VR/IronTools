@@ -21,8 +21,11 @@ def bind_parameters(params: list[Parameter], raw: dict[str, Any], strict: bool =
             alias[canonical_name(ph)] = p.name
     values: dict[str, Any] = {}
     for k, v in raw.items():
-        name = canonical_name(k)
-        name = name if name in by_name else alias.get(name, name)
+        if k in by_name:
+            name = k
+        else:
+            name = canonical_name(k)
+            name = name if name in by_name else alias.get(name, name)
         if name not in by_name:
             if strict:
                 raise BindingError(f"unknown parameter {k!r}; expected one of: {', '.join(sorted(by_name)) or '(none)'}")

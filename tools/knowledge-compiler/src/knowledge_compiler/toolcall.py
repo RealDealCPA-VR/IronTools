@@ -46,6 +46,9 @@ def build_http_request(tool: ToolSpec, args: dict[str, Any], base_url: str | Non
     base = (base_url or tool.http.get("base_url") or "").rstrip("/")
     if not base:
         raise ToolCallError("no base URL: pass base_url")
+    scheme = urllib.parse.urlparse(base).scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ToolCallError(f"unsupported URL scheme {scheme!r}; expected http or https")
     path = tool.http["path"]
     by_loc: dict[str, dict[str, Any]] = {"query": {}, "body": {}, "header": {}}
     for p in tool.parameters:
@@ -59,8 +62,9 @@ def build_http_request(tool: ToolSpec, args: dict[str, Any], base_url: str | Non
             by_loc[p.location][p.name] = v
     url = base + (path if path.startswith("/") else "/" + path)
     if by_loc["query"]:
-        url += ("&" if "?" in url else "?") + urllib.parse.urlencode(
-            {k: format_value(v) for k, v in by_loc["query"].items()}, doseq=True)
+        qparams = {k: ([format_value(x) for x in v] if isinstance(v, list) else format_value(v))
+                   for k, v in by_loc["query"].items()}
+        url += ("&" if "?" in url else "?") + urllib.parse.urlencode(qparams, doseq=True)
     headers = {"Accept": "application/json", "User-Agent": "knowledge-compiler"}
     token = by_loc["header"].pop("api_token", None)
     if token and tool.http.get("auth") == "bearer":
@@ -87,6 +91,9 @@ def call_http_tool(tool: ToolSpec, args: dict[str, Any], base_url: str | None = 
         status = e.code
         raw = e.read()
         headers = dict(e.headers or {})
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        reason = getattr(e, "reason", e)
+        raise ToolCallError(f"HTTP request failed: {reason}") from e
     text = raw.decode("utf-8", errors="replace")
     try:
         body: Any = json.loads(text) if text.strip() else None
@@ -149,11 +156,13 @@ def call_cli_tool(tool: ToolSpec, args: dict[str, Any], timeout: float = 60.0, c
     if level_value(level) >= level_value("high") and not allow_risk:
         return CliResult(argv, None, "", "", f"refused: risk {level}; pass allow_risk to run")
     prog = argv[0]
-    exe = sys.executable if prog in ("python", "python3", "py") else shutil.which(prog)
+    exe = sys.executable if prog.lower() in ("python", "python3", "py", "python.exe", "python3.exe") else shutil.which(prog)
     if not exe:
         return CliResult(argv, 127, "", "", f"command not found: {prog}")
     try:
         cp = subprocess.run([exe] + argv[1:], capture_output=True, timeout=timeout, cwd=cwd, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return CliResult(argv, None, "", "", f"timeout after {timeout}s")
+    except OSError as e:
+        return CliResult(argv, None, "", "", f"failed to start {prog}: {e}")
     return CliResult(argv, cp.returncode, cp.stdout.decode("utf-8", "replace"), cp.stderr.decode("utf-8", "replace"))

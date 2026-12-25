@@ -173,3 +173,19 @@ def test_console_and_pycon_parsing():
 def test_interactive_detection():
     assert is_interactive("vim file") and is_interactive("python") and is_interactive("ssh host")
     assert not is_interactive("python -c 'print(1)'") and not is_interactive("ssh host uptime")
+
+
+def test_coerce_object_and_reject_non_finite_number():
+    assert coerce('{"a": 1}', "object", "payload") == {"a": 1}
+    assert coerce({"x": 2}, "object", "payload") == {"x": 2}
+    with pytest.raises(BindingError):
+        coerce("[1, 2]", "object", "payload")
+    for bad in ("nan", "inf", "-inf"):
+        with pytest.raises(BindingError):
+            coerce(bad, "number", "ratio")
+
+
+def test_risk_windows_drive_and_py_launcher():
+    assert {f.rule: f.level for f in assess("rm -rf C:\\")}.get("rm-rf-root") == "critical"
+    assert {f.rule: f.level for f in assess("rm -rf C:/")}.get("rm-rf-root") == "critical"
+    assert {f.rule for f in assess("py -c \"import shutil; shutil.rmtree('x')\"") } >= {"py-rmtree"}

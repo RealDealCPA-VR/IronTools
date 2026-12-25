@@ -26,7 +26,13 @@ def _print_json(obj: Any) -> None:
 def _params(args: argparse.Namespace) -> dict[str, Any]:
     raw: dict[str, Any] = {}
     if getattr(args, "params_json", None):
-        raw.update(json.loads(Path(args.params_json).read_text(encoding="utf-8")))
+        try:
+            loaded = json.loads(Path(args.params_json).read_text(encoding="utf-8-sig"))
+        except ValueError as e:
+            raise BindingError(f"invalid --params-json file: {e}") from e
+        if not isinstance(loaded, dict):
+            raise BindingError("--params-json must contain a JSON object")
+        raw.update(loaded)
     raw.update(parse_assignments(getattr(args, "param", None) or []))
     return raw
 
@@ -231,7 +237,9 @@ def cmd_export(a: argparse.Namespace) -> int:
 def _load_side(path: str) -> tuple[Bundle | None, dict | None]:
     p = Path(path)
     if p.is_file() and p.suffix.lower() == ".json":
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict):
+            raise ValueError(f"{path} is not a knowledge-compiler bundle or lock file")
         if data.get("format") == "knowledge-compiler/lock":
             return None, data
         return Bundle.from_dict(data), None
@@ -240,8 +248,10 @@ def _load_side(path: str) -> tuple[Bundle | None, dict | None]:
 
 def cmd_diff(a: argparse.Namespace) -> int:
     old_b, old_lock = _load_side(a.old)
-    new_b, _ = _load_side(a.new)
-    assert new_b is not None
+    new_b, new_lock = _load_side(a.new)
+    if new_lock is not None or new_b is None:
+        print("error: the NEW argument to diff must be a bundle, document, or directory (not a lock file)", file=sys.stderr)
+        return 2
     d = diff_lock(old_lock, new_b) if old_lock is not None else diff_bundles(old_b, new_b)  # type: ignore[arg-type]
     revalidation = None
     if a.validate and d.affected_tools():
@@ -386,19 +396,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-        except (ValueError, OSError):
-            pass
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+            except (ValueError, OSError):
+                pass
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
         return int(args.func(args) or 0)
-    except FileNotFoundError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 2
-    except BindingError as e:
+    except (OSError, BindingError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
 

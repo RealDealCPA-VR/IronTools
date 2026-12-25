@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from typing import Iterable
 
@@ -11,6 +12,8 @@ from .model import Bundle, Parameter, Procedure, ToolSpec
 from .parsers import detect_format, parse_text
 
 DOC_SUFFIXES = (".md", ".markdown", ".mdx", ".rst", ".rest", ".txt", ".text")
+SKIP_DIRS = {".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", "env",
+             ".tox", ".nox", ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build"}
 
 
 def _procedure_tool(proc: Procedure) -> ToolSpec:
@@ -72,7 +75,15 @@ def expand_paths(paths: Iterable[str | Path]) -> list[Path]:
     for p in paths:
         p = Path(p)
         if p.is_dir():
-            out.extend(sorted(x for x in p.rglob("*") if x.is_file() and x.suffix.lower() in DOC_SUFFIXES))
+            found: list[Path] = []
+            for dirpath, dirnames, filenames in os.walk(p):
+                dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith(".")
+                                     and not d.endswith(".egg-info"))
+                for fn in sorted(filenames):
+                    fp = Path(dirpath) / fn
+                    if fp.suffix.lower() in DOC_SUFFIXES:
+                        found.append(fp)
+            out.extend(sorted(found))
         elif p.is_file():
             out.append(p)
         else:

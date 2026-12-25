@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from knowledge_compiler import compile_paths, compile_text, render_procedure, run_procedure, validate_bundle
-from knowledge_compiler.executor import RunOptions, TraceWriter, check_expectation
+from knowledge_compiler.executor import RunOptions, TraceWriter, check_expectation, find_posix_shell
 from knowledge_compiler.model import Expectation
 from knowledge_compiler.params import BindingError
 from knowledge_compiler.render import bind_parameters
@@ -283,7 +283,7 @@ def test_env_allowlist(monkeypatch):
 
 
 def test_allow_shell_runs_pipes_when_a_shell_exists():
-    if not (shutil.which("bash") or shutil.which("sh")):
+    if not find_posix_shell():
         pytest.skip("no POSIX shell")
     doc = ('# Pipe\n\n1. Pipe:\n\n   ```bash\n   python -c "print(\'a b\')" | python -c "import sys; '
            'print(len(sys.stdin.read().split()))"\n   ```\n\n   It should print `2`.\n')

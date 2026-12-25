@@ -138,3 +138,25 @@ def test_call_cli():
 def test_missing_file():
     r = kc("list", "does-not-exist.md")
     assert r.returncode == 2 and "no such file" in r.stderr
+
+
+def test_cli_edge_cases_diff_lock_new_and_params_json(tmp_path):
+    v1 = tmp_path / "v1.md"
+    v1.write_text("# Ops\n\n1. Run `echo hi`\n", encoding="utf-8")
+    lock = tmp_path / "kc.lock.json"
+    assert kc("compile", str(v1), "--lock", str(lock)).returncode == 0
+    # lock file as NEW argument returns clean exit 2 (not AssertionError)
+    r = kc("diff", str(v1), str(lock))
+    assert r.returncode == 2 and "lock file" in r.stderr
+    # non-object --params-json returns exit 2
+    bad_params = tmp_path / "bad.json"
+    bad_params.write_text("[1, 2]", encoding="utf-8")
+    r = kc("render", "ops", str(v1), "--params-json", str(bad_params))
+    assert r.returncode == 2 and "JSON object" in r.stderr
+    # directory compilation skips .venv / node_modules
+    venv_doc = tmp_path / ".venv" / "README.md"
+    venv_doc.parent.mkdir()
+    venv_doc.write_text("# Ignored\n\n1. Run `echo nope`\n", encoding="utf-8")
+    r = kc("list", str(tmp_path), "--json")
+    assert r.returncode == 0
+    assert [t["name"] for t in json.loads(r.stdout)] == ["ops"]

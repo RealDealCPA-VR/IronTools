@@ -11,6 +11,8 @@ Supported placeholder syntaxes:
 """
 from __future__ import annotations
 
+import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
@@ -262,6 +264,8 @@ def coerce(value: Any, type_: str, name: str = "value", enum: list[Any] | None =
             if isinstance(value, bool):
                 raise ValueError
             out = value if isinstance(value, (int, float)) else float(str(value).strip())
+            if not math.isfinite(out):
+                raise ValueError
         elif type_ == "boolean":
             if isinstance(value, bool):
                 out = value
@@ -278,6 +282,14 @@ def coerce(value: Any, type_: str, name: str = "value", enum: list[Any] | None =
                 out = list(value)
             else:
                 out = [v.strip() for v in str(value).split(",") if v.strip()]
+        elif type_ == "object":
+            if isinstance(value, dict):
+                out = dict(value)
+            else:
+                parsed = json.loads(str(value))
+                if not isinstance(parsed, dict):
+                    raise ValueError
+                out = parsed
         else:
             out = value if isinstance(value, str) else format_value(value)
     except (ValueError, TypeError):

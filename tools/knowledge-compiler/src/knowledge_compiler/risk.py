@@ -116,7 +116,9 @@ def _rm_findings(code: str) -> list[RiskFinding]:
         targets = [t for t in toks if not t.startswith("-")]
         recursive = "r" in flags.lower() or "--recursive" in longs
         force = "f" in flags or "--force" in longs
-        bad = [t for t in targets if t.rstrip("/") in {x.rstrip("/") for x in _DANGEROUS_RM_TARGETS} or t in _DANGEROUS_RM_TARGETS]
+        norm_targets = {x.lower().rstrip("/\\") for x in _DANGEROUS_RM_TARGETS}
+        bad = [t for t in targets if t in _DANGEROUS_RM_TARGETS or t.lower() in _DANGEROUS_RM_TARGETS
+               or t.lower().rstrip("/\\") in norm_targets]
         if recursive and bad:
             out.append(RiskFinding("rm-rf-root", "critical", f"recursive delete of {bad[0]!r}", seg[:120]))
         elif recursive and force:
@@ -134,7 +136,7 @@ def assess(code: str, lang: str = "shell") -> list[RiskFinding]:
     if lang not in ("python", "py", "pycon"):
         findings.extend(_rm_findings(code))
     for rid, lvl, rx, msg in _COMPILED:
-        if rid.startswith("py-") and lang not in ("python", "py", "pycon") and "python" not in code:
+        if rid.startswith("py-") and lang not in ("python", "py", "pycon") and not re.search(r"\b(python\d?|py)\b", code):
             continue
         m = rx.search(code)
         if m:

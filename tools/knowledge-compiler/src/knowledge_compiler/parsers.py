@@ -48,7 +48,8 @@ _COLON_ADMON_RE = re.compile(r"^\s*:::+\s*\{?(\w+)\}?\s*(.*)$")
 
 
 def _indent(line: str) -> int:
-    return len(line) - len(line.lstrip(" \t").replace("\t", "    ")) if line.strip() else 10**6
+    expanded = _expand(line)
+    return len(expanded) - len(expanded.lstrip(" ")) if expanded.strip() else 10**6
 
 
 def _expand(line: str) -> str:
@@ -565,7 +566,8 @@ class RstParser(MarkdownParser):
             ln = lines[j].strip()
             if ln.startswith("+"):
                 if current:
-                    merged = [" ".join(c[k] for c in current).strip() for k in range(len(current[0]))]
+                    ncols = max(len(c) for c in current)
+                    merged = [" ".join(c[k] if k < len(c) else "" for c in current).strip() for k in range(ncols)]
                     rows.append([_rst_inline(x) for x in merged])
                     current = []
                 if "=" in ln and header is None and rows:
@@ -642,6 +644,7 @@ class TextParser:
 
 
 def parse_text(text: str, fmt: str = "markdown", path: str = "<string>") -> Document:
+    text = text.lstrip("\ufeff")
     fmt = fmt.lower()
     if fmt in ("md", "markdown"):
         return MarkdownParser().parse(text, path)

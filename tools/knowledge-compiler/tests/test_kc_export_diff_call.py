@@ -249,3 +249,43 @@ def test_diff_lock():
 def test_diff_identical_is_empty(bundle):
     d = diff_bundles(bundle, compile_paths([EX]))
     assert not d.changed and len(d.unchanged) == len(bundle.tools)
+
+
+def test_http_query_array_and_scheme_validation():
+    from knowledge_compiler.model import Parameter, ToolSpec
+
+    tool = ToolSpec(
+        name="search",
+        description="Search items",
+        kind="http",
+        parameters=[Parameter(name="tags", type="array", required=False, location="query")],
+        http={"method": "GET", "path": "/items", "base_url": "http://localhost:8080"},
+    )
+    req = build_http_request(tool, {"tags": ["a", "b"]})
+    assert req.url == "http://localhost:8080/items?tags=a&tags=b"
+    with pytest.raises(ToolCallError):
+        build_http_request(tool, {}, base_url="file:///etc/passwd")
+
+
+def test_python_export_escapes_backslashes_and_deduplicates_params(tmp_path):
+    from knowledge_compiler.model import Bundle, Parameter, ToolSpec
+
+    t = ToolSpec(
+        name="copy_win",
+        description='Copy from C:\\data\\new\\ using regex \\d+ and """quotes"""',
+        kind="cli",
+        parameters=[
+            Parameter(name="from", type="string", description="Path like C:\\src\\"),
+            Parameter(name="from_", type="string", description="Secondary path"),
+        ],
+        cli={"program": "echo", "subcommand": [], "positionals": ["from", "from_"], "options": {}},
+    )
+    b = Bundle(sources=[{"path": r"C:\docs\guide.md"}], tools=[t])
+    src = to_python(b)
+    import warnings
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        compile(src, "gen_escape.py", "exec")
+    assert not [w for w in caught if issubclass(w.category, SyntaxWarning)]
+    mod = _import_generated(src, tmp_path / "gen_escape.py")
+    assert mod.copy_win("a", "b") == ["echo", "a", "b"]

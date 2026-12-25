@@ -194,3 +194,16 @@ def test_detect_format():
     assert detect_format("a.md") == "markdown"
     assert detect_format("a.rst") == "rst"
     assert detect_format("a.txt") == "text"
+
+
+def test_utf8_bom_and_indent_with_internal_tabs():
+    from knowledge_compiler.parsers import _indent
+
+    doc = parse_text("\ufeff# Heading\n\n1. Step\n", "markdown", "bom.md")
+    assert doc.title == "Heading"
+    assert _indent("    foo\t\tbar") == 4
+    assert _indent("\tfoo\tbar") == 4
+    # ragged RST grid table does not crash
+    ragged = "+---+---+\n| a | b |\n+===+===+\n| 1 |\n+---+---+\n"
+    rst_doc = parse_text(ragged, "rst", "t.rst")
+    assert any(isinstance(b, Table) for b in rst_doc.root.blocks)

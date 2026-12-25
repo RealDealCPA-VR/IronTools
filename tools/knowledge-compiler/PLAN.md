@@ -53,7 +53,7 @@ flowchart LR
 | `validate.py` | Validation report with severities and codes |
 | `render.py` | Binds parameters and renders exact commands (dry-run) |
 | `executor.py` | Sandboxed runner: shell-line mini-interpreter (no `shell=True`), python via `sys.executable`, file-write steps, assertions, run log, IronTrace output |
-| `httpcall.py` | Calls compiled HTTP endpoint tools with `urllib` |
+| `toolcall.py` | Calls compiled HTTP endpoint tools (`urllib`) and CLI tools |
 | `exporters.py` | MCP tools JSON, OpenAI function definitions, generated Python module |
 | `diffing.py` | Procedure/tool hashing and change detection between two compilations |
 | `cli.py` | argparse CLI |

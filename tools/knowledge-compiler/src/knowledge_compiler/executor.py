@@ -45,6 +45,46 @@ _ASSIGN_SUBST_RE = re.compile(r"^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=\"?\$\((
 BUILTINS = {"echo", "cd", "pwd", "export", "unset", "set", "true", "false", "mkdir", "cat", "touch", "sleep", "exit", ":"}
 
 
+def _is_wsl_stub(exe: str) -> bool:
+    """Detect Windows WSL bash stubs (System32/WindowsApps) which cannot execute host-sandbox pipes reliably."""
+    norm = os.path.normcase(os.path.abspath(exe))
+    return norm.endswith((
+        os.path.normcase(r"\system32\bash.exe"),
+        os.path.normcase(r"\syswow64\bash.exe"),
+        os.path.normcase(r"\windowsapps\bash.exe"),
+    ))
+
+
+def find_posix_shell(path: str | None = None) -> str | None:
+    """Locate a native POSIX shell (``bash`` or ``sh``), avoiding Windows WSL stubs."""
+    search_path = path if path is not None else os.environ.get("PATH", "")
+    if os.name != "nt":
+        return shutil.which("bash", path=search_path) or shutil.which("sh", path=search_path)
+    # On Windows, search PATH entries while skipping WSL stubs, then check Git for Windows.
+    dirs = [d for d in search_path.split(os.pathsep) if d]
+    for exe_name in ("bash", "sh"):
+        for d in dirs:
+            cand = shutil.which(exe_name, path=d)
+            if cand and not _is_wsl_stub(cand):
+                return cand
+    git_roots: list[Path] = []
+    git_exe = shutil.which("git", path=search_path)
+    if git_exe:
+        gp = Path(git_exe).resolve()
+        git_roots.extend([gp.parent.parent, gp.parent])
+    for env_key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        base = os.environ.get(env_key)
+        if base:
+            git_roots.append(Path(base) / "Git")
+            git_roots.append(Path(base) / "Programs" / "Git")
+    for root in git_roots:
+        for rel in ("bin/bash.exe", "usr/bin/bash.exe", "bin/sh.exe", "usr/bin/sh.exe"):
+            cand = root / rel
+            if cand.is_file():
+                return str(cand)
+    return None
+
+
 class SandboxError(RuntimeError):
     pass
 
@@ -225,6 +265,11 @@ class Executor:
             self._owns_root = True
         self.cwd = self.root
         env = {k: v for k, v in os.environ.items() if k.upper() in ENV_ALLOWLIST or k in self.opts.env_allow}
+        py_dir = str(Path(sys.executable).resolve().parent)
+        path_key = next((k for k in env if k.upper() == "PATH"), "PATH")
+        cur_path = env.get(path_key, "")
+        if py_dir and py_dir not in cur_path.split(os.pathsep):
+            env[path_key] = py_dir + (os.pathsep + cur_path if cur_path else "")
         env["HOME"] = str(self.root)
         env["PYTHONIOENCODING"] = "utf-8"
         env["PYTHONUTF8"] = "1"
@@ -348,7 +393,7 @@ class Executor:
         step_out: list[str] = []
         step_err: list[str] = []
         failed = False
-        expect_nonzero = any(e.kind == "exit_code" and int(e.value) != 0 for e in step.expectations)
+        expect_nonzero = any(e.kind == "exit_code" and int(e.value) != 0 for e in step.all_expectations())
         for cmd in step.commands:
             results = self._run_command(cmd, deadline)
             res.commands.extend(results)
@@ -478,7 +523,7 @@ class Executor:
         return results
 
     def _posix_shell(self, line: str, deadline: float) -> CommandResult:
-        sh = shutil.which("bash", path=self.env.get("PATH")) or shutil.which("sh", path=self.env.get("PATH"))
+        sh = find_posix_shell(self.env.get("PATH"))
         if not sh:
             return CommandResult(kind="shell", display=line[:200], error="no POSIX shell (bash/sh) available")
         import shlex
