@@ -272,3 +272,60 @@ def test_pid_exists_no_psutil():
     if sys.platform == "win32":
         # PID 4 (Windows System) returns ERROR_ACCESS_DENIED without elevation -> still alive
         assert pid_exists(4, use_psutil=False) is True
+
+
+def test_pid_exists_posix_overflow_psutil_and_bool_guards(monkeypatch):
+    import sys
+    import types
+
+    import state_inspector.query as query_mod
+    from state_inspector.query import pid_exists
+
+    kill_calls: list[tuple[int, int]] = []
+
+    def fake_kill(pid: int, sig: int) -> None:
+        kill_calls.append((pid, sig))
+        if pid > 0x7FFFFFFF:
+            raise OverflowError("signed integer is greater than maximum")
+        if pid == 999999:
+            raise ProcessLookupError()
+        if pid == 1:
+            raise PermissionError()
+
+    monkeypatch.setattr(query_mod, "os", types.SimpleNamespace(name="posix", kill=fake_kill))
+
+    # Bool and non-positive PIDs short-circuit without calling psutil or os.kill
+    psutil_calls: list[int] = []
+
+    def fake_psutil_pid_exists(pid: int) -> bool:
+        psutil_calls.append(pid)
+        if pid > 0x7FFFFFFF:
+            raise OverflowError("signed integer is greater than maximum")
+        return pid == 42
+
+    monkeypatch.setitem(sys.modules, "psutil", types.SimpleNamespace(pid_exists=fake_psutil_pid_exists))
+
+    assert pid_exists(True, use_psutil=True) is False
+    assert pid_exists(True, use_psutil=False) is False
+    assert pid_exists(False, use_psutil=False) is False
+    assert pid_exists(0, use_psutil=False) is False
+    assert pid_exists(-7, use_psutil=False) is False
+    assert psutil_calls == [] and kill_calls == []
+
+    # psutil path catches OverflowError cleanly without falling through to os.kill
+    assert pid_exists(42, use_psutil=True) is True
+    assert pid_exists(2**40, use_psutil=True) is False
+    assert psutil_calls == [42, 2**40]
+    assert kill_calls == []
+
+    # POSIX os.kill path catches OverflowError and ProcessLookupError, treats PermissionError/0 as alive
+    assert pid_exists(2**40, use_psutil=False) is False
+    assert pid_exists(999999, use_psutil=False) is False
+    assert pid_exists(1, use_psutil=False) is True
+    assert pid_exists(1234, use_psutil=False) is True
+    assert kill_calls == [(2**40, 0), (999999, 0), (1, 0), (1234, 0)]
+
+    # Missing psutil falls back cleanly to POSIX path
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    assert pid_exists(2**40, use_psutil=True) is False
+    assert kill_calls[-1] == (2**40, 0)

@@ -456,7 +456,7 @@ def _live_python_lookup(name: str) -> list[dict[str, Any]]:
 
 def pid_exists(pid: int, use_psutil: bool = True) -> bool:
     """Cross-platform check whether a PID is alive."""
-    if pid <= 0:
+    if isinstance(pid, bool) or pid <= 0:
         return False
     if use_psutil:
         try:
@@ -465,6 +465,8 @@ def pid_exists(pid: int, use_psutil: bool = True) -> bool:
             return bool(psutil.pid_exists(pid))
         except ImportError:
             pass
+        except OverflowError:
+            return False
     if os.name == "nt":
         if pid > 0xFFFFFFFF:
             return False
@@ -489,7 +491,7 @@ def pid_exists(pid: int, use_psutil: bool = True) -> bool:
         return bool(ok) and code.value == 259  # STILL_ACTIVE
     try:
         os.kill(pid, 0)
-    except ProcessLookupError:
+    except (ProcessLookupError, OverflowError):
         return False
     except PermissionError:
         return True
