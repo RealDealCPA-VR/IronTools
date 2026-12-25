@@ -169,7 +169,7 @@ def decide(site: CallSite, cands: list[Candidate], settings: Settings) -> tuple[
 
 
 def plan_site(site: CallSite, settings: Settings, prices: dict[str, dict[str, float]]) -> SitePlan:
-    data = SiteData([(e.prompt, e.slots, e.response) for e in site.examples], site.template.slots)
+    data = SiteData([(e.prompt, e.slots, e.response) for e in site.examples], site.template.slots, settings.normalize)
     cands = rank([evaluate(c, data, settings.normalize) for c in propose(data, settings.synthesizers)])
     decision, reason = decide(site, cands, settings)
     best = cands[0] if cands else None

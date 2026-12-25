@@ -25,6 +25,7 @@ class Candidate:
     complexity: float = 1.0
     prior: float = 1.0  # how well this kind of rule generalises beyond the examples
     loo: float | None = None  # leave-one-out accuracy, for learned tables
+    baseline: float | None = None  # leave-one-out accuracy of always answering the majority label
     # filled by evaluation
     accuracy: float = 0.0
     correct: int = 0
@@ -45,6 +46,7 @@ class Candidate:
             "abstained": self.abstained,
             "confidence": round(self.confidence, 4),
             "loo": None if self.loo is None else round(self.loo, 4),
+            "baseline": None if self.baseline is None else round(self.baseline, 4),
             "complexity": self.complexity,
             "failures": self.failures,
         }
@@ -54,6 +56,7 @@ class Candidate:
 class SiteData:
     examples: list[ExampleT]
     slot_names: list[str]
+    mode: str = "strip"  # response normalisation (see runtime.normalize)
 
     @property
     def n(self) -> int:
@@ -61,7 +64,7 @@ class SiteData:
 
     @property
     def responses(self) -> list[str]:
-        return [r.strip() for _, _, r in self.examples]
+        return [rt.normalize(r, self.mode) or "" for _, _, r in self.examples]
 
     def texts(self, source: dict[str, Any]) -> list[str] | None:
         out = []
@@ -195,7 +198,7 @@ def hits(site: SiteData, spec: dict[str, Any]) -> int:
     n = 0
     for (prompt, slots, _), resp in zip(site.examples, site.responses):
         out = rt.apply(spec, prompt, slots)
-        n += out is not None and out.strip() == resp
+        n += out is not None and rt.normalize(out, site.mode) == resp
     return n
 
 
@@ -227,7 +230,7 @@ def synth_constant(site: SiteData) -> list[Candidate]:
     resp = site.responses
     if len(set(resp)) != 1:
         return []
-    prior = 0.9 if site.n >= 3 else 0.7
+    prior = 1.0 if site.n >= 3 else 0.8
     return [Candidate("constant", {"kind": "constant", "value": resp[0]}, f"always returns {resp[0]!r}",
                       complexity=0.5, prior=prior)]
 
@@ -307,8 +310,13 @@ def synth_arithmetic(site: SiteData) -> list[Candidate]:
             break
         k = min(len(x) for x in nums)
         if 2 <= k <= 8:  # explicit operand positions
-            for op in TWO_ARG + ["value"]:
-                pairs = [(i,) for i in range(k)] if op == "value" else [(i, j) for i in range(k) for j in range(k) if i != j]
+            for op in TWO_ARG + ["sum", "product", "value"]:
+                if op == "value":
+                    pairs = [(i,) for i in range(k)]
+                elif op in ("sum", "product"):
+                    pairs = [(i, j) for i in range(k) for j in range(i + 1, k)]
+                else:
+                    pairs = [(i, j) for i in range(k) for j in range(k) if i != j]
                 for idx in pairs:
                     spec = {"kind": "arithmetic", "op": op, "source": src, "fmt": fmt, "indices": list(idx)}
                     if best.offer(Candidate("arithmetic", spec,
@@ -325,8 +333,8 @@ VALUE_CLASSES = [None, r"-?\d+(?:[.,]\d+)*", r"[A-Za-z0-9_\-./@]+", r"\S+", r"[^
 
 def synth_extract(site: SiteData) -> list[Candidate]:
     resp = site.responses
-    if any(not r for r in resp):
-        return []
+    if any(not r for r in resp) or len(set(resp)) == 1:
+        return []  # empty or constant responses: nothing to extract
     best = Best(site)
     for src in selectors(site):
         texts = site.texts(src)
@@ -387,8 +395,11 @@ def synth_json(site: SiteData) -> list[Candidate]:
             styles = [detect_style(p, r) for p, r in zip(parsed, site.responses)]
             style = styles[0] if styles[0] is not None and all(s == styles[0] for s in styles) else {}
             if all(p == d for p, d in zip(parsed, docs)):
-                specs.append(({"kind": "json", "op": "reformat", "source": src, "style": style, "path": []},
-                              "re-serialise the JSON", 1.0))
+                exact = next((dict(b, sort_keys=sk) for b in JSON_STYLES for sk in (False, True)
+                              if all(rt.dump_json(d, dict(b, sort_keys=sk)) == r
+                                     for d, r in zip(docs, site.responses))), style)
+                specs.append(({"kind": "json", "op": "reformat", "source": src, "style": exact, "path": []},
+                              "re-serialise the JSON" + (" with sorted keys" if exact.get("sort_keys") else ""), 1.0))
             fields = []
             for key, val in parsed[0].items():
                 path = next((list(pth) for pth, v in leaf_paths(docs[0]) if v == val and pth), None)
@@ -475,10 +486,13 @@ def synth_classify(site: SiteData) -> list[Candidate]:
             pred = rt.classify("", {"t": texts[i]}, source={"kind": "slot", "name": "t"}, rules=r_i, default=d_i)
             hits += pred == labels[i]
         spec = {"kind": "classify", "source": src, "rules": rules, "default": default}
+        counts = Counter(labels)
+        baseline = sum(1 for lb in labels if counts[lb] - 1 >= max((c for k, c in counts.items() if k != lb),
+                                                                   default=0)) / site.n
         out.append(Candidate("classify", spec,
                              f"keyword rules on {describe_source(src)}: "
                              + "; ".join(f"{w}->{lb}" for w, lb in rules[:6]) + f"; else {default}",
-                             complexity=1.5 + len(rules) / 10, loo=hits / site.n))
+                             complexity=1.5 + len(rules) / 10, loo=hits / site.n, baseline=baseline))
     out.sort(key=lambda c: (-(c.loo or 0), c.complexity))
     return out[:2]
 

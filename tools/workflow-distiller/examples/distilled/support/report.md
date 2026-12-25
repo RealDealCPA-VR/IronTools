@@ -22,7 +22,7 @@ Projected saving: **$0.0346 per 1,000 workflow LLM calls** with the same call mi
 | `order_record_compact_json` | acme-small | 9 | ✅ replace | json | 100% | 0.90 | $0.0010 |
 | `classify_priority_support_ticket` | acme-small | 9 | ✅ replace | classify | 100% | 0.90 | $0.0003 |
 | `which_team_owns_product` | acme-small | 9 | ✅ replace | lookup | 100% | 0.90 | $0.0002 |
-| `select_language_ticket_all` | acme-small | 9 | ✅ replace | constant | 100% | 0.81 | $0.0003 |
+| `select_language_ticket_all` | acme-small | 9 | ✅ replace | constant | 100% | 0.90 | $0.0003 |
 | `normalise_sku_upper_case` | acme-small | 9 | ✅ replace | transform | 100% | 0.90 | $0.0001 |
 | `convert_date_iso_format` | acme-small | 9 | ✅ replace | date | 100% | 0.90 | $0.0002 |
 | `order_total_usd_refund` | acme-small | 9 | ✅ replace | arithmetic | 100% | 0.90 | $0.0003 |

@@ -35,25 +35,25 @@
   },
   "traces": [
     {
-      "path": "examples\\traces\\expenses\\expenses-01.jsonl",
+      "path": "examples/traces/expenses/expenses-01.jsonl",
       "run_id": "expenses-01",
       "status": "success",
       "n_llm": 3
     },
     {
-      "path": "examples\\traces\\expenses\\expenses-02.jsonl",
+      "path": "examples/traces/expenses/expenses-02.jsonl",
       "run_id": "expenses-02",
       "status": "success",
       "n_llm": 3
     },
     {
-      "path": "examples\\traces\\expenses\\expenses-03.jsonl",
+      "path": "examples/traces/expenses/expenses-03.jsonl",
       "run_id": "expenses-03",
       "status": "success",
       "n_llm": 3
     },
     {
-      "path": "examples\\traces\\expenses\\expenses-04.jsonl",
+      "path": "examples/traces/expenses/expenses-04.jsonl",
       "run_id": "expenses-04",
       "status": "success",
       "n_llm": 3
@@ -110,6 +110,7 @@
         "abstained": 0,
         "confidence": 0.8,
         "loo": null,
+        "baseline": null,
         "complexity": 1.0,
         "failures": []
       },
@@ -136,6 +137,7 @@
           "abstained": 0,
           "confidence": 0.8,
           "loo": null,
+          "baseline": null,
           "complexity": 1.0,
           "failures": []
         }
@@ -231,6 +233,7 @@
         "abstained": 0,
         "confidence": 0.8,
         "loo": null,
+        "baseline": null,
         "complexity": 1.3,
         "failures": []
       },
@@ -263,6 +266,7 @@
           "abstained": 0,
           "confidence": 0.8,
           "loo": null,
+          "baseline": null,
           "complexity": 1.3,
           "failures": []
         }

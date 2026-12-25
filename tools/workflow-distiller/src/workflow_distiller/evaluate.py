@@ -1,27 +1,13 @@
 """Verification of candidates against every observed example, plus confidence scoring."""
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from . import runtime as rt
+from .runtime import NORMALIZERS, normalize  # noqa: F401 - re-exported
 from .synthesizers import Candidate, SiteData
 
-NORMALIZERS = ("exact", "strip", "loose")
 MAX_FAILURES = 3
-
-
-def normalize(text: str | None, mode: str = "strip") -> str | None:
-    if text is None:
-        return None
-    if mode == "exact":
-        return text
-    if mode == "strip":
-        return text.strip()
-    if mode == "loose":
-        t = re.sub(r"\s+", " ", text.strip()).casefold()
-        return t.rstrip(".")
-    raise ValueError(f"unknown normalisation {mode!r}; use one of {', '.join(NORMALIZERS)}")
 
 
 def agrees(predicted: str | None, actual: str, mode: str = "strip") -> bool:
@@ -52,6 +38,9 @@ def evaluate(cand: Candidate, site: SiteData, mode: str = "strip") -> Candidate:
     cand.accuracy = correct / n if n else 0.0
     cand.failures = failures
     generalisation = cand.loo if cand.loo is not None else 1.0
+    if cand.loo is not None and cand.baseline is not None:
+        # credit only what the rules add over always answering the majority label (kappa-style)
+        generalisation = max(0.0, (cand.loo - cand.baseline) / (1 - cand.baseline)) if cand.baseline < 1 else 0.0
     cand.confidence = cand.accuracy * cand.prior * support(n) * generalisation
     return cand
 

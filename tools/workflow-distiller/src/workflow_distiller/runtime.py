@@ -38,6 +38,22 @@ def match_slots(pattern: str, prompt: str) -> dict[str, str] | None:
     return m.groupdict() if m else None
 
 
+NORMALIZERS = ("exact", "strip", "loose")
+
+
+def normalize(text: str | None, mode: str = "strip") -> str | None:
+    """How responses are compared: exactly, ignoring outer whitespace, or loosely (case, spaces, final period)."""
+    if text is None:
+        return None
+    if mode == "exact":
+        return text
+    if mode == "strip":
+        return text.strip()
+    if mode == "loose":
+        return re.sub(r"\s+", " ", text.strip()).casefold().rstrip(".")
+    raise ValueError(f"unknown normalisation {mode!r}; use one of {', '.join(NORMALIZERS)}")
+
+
 # --------------------------------------------------------------- selectors
 _QUOTED = re.compile(r'"([^"\n]*)"|\u201c([^\u201d\n]*)\u201d|`([^`\n]*)`|(?<!\w)\'([^\'\n]*)\'(?!\w)')
 
@@ -74,11 +90,14 @@ def numbers(text: str) -> list[float]:
     for m in _NUM.finditer(text or ""):
         raw = m.group(0)
         if "," in raw and not re.fullmatch(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?", raw):
-            raw = raw.split(",")[0]
-        try:
-            out.append(float(raw.replace(",", "")))
-        except ValueError:
-            continue
+            pieces = raw.split(",")  # "1,2,3" is a list, not a grouped number
+        else:
+            pieces = [raw.replace(",", "")]
+        for piece in pieces:
+            try:
+                out.append(float(piece))
+            except ValueError:
+                continue
     return out
 
 

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
+from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -11,6 +13,37 @@ if str(SRC) not in sys.path:
 import pytest  # noqa: E402
 
 EXAMPLES = ROOT / "examples"
+
+
+def trace_lines(run_id: str, calls: Iterable[Any]) -> str:
+    """Minimal IronTrace JSONL for ``calls``: (prompt, response) tuples or llm_call data dicts."""
+    events: list[dict[str, Any]] = [{"v": 1, "run_id": run_id, "seq": 1, "ts": "2026-01-01T00:00:00Z",
+                                     "type": "run_start", "span_id": None, "parent_id": None, "data": {"goal": "t"}}]
+    for c in calls:
+        data = dict(c) if isinstance(c, dict) else {"prompt": c[0], "response": c[1]}
+        data.setdefault("model", "m-small")
+        data.setdefault("tokens_in", max(1, len(str(data["prompt"])) // 4))
+        data.setdefault("tokens_out", max(1, len(str(data["response"])) // 4))
+        data.setdefault("latency_ms", 300)
+        events.append({"v": 1, "run_id": run_id, "seq": len(events) + 1, "ts": "2026-01-01T00:00:01Z",
+                       "type": "llm_call", "span_id": f"s{len(events)}", "parent_id": None, "data": data})
+    events.append({"v": 1, "run_id": run_id, "seq": len(events) + 1, "ts": "2026-01-01T00:00:02Z",
+                   "type": "run_end", "span_id": None, "parent_id": None, "data": {"status": "success"}})
+    return "".join(json.dumps(e) + "\n" for e in events)
+
+
+@pytest.fixture
+def make_traces(tmp_path: Path):
+    """Write one trace file per run: ``make_traces({"r1": [...], "r2": [...]}, sub="train")``."""
+
+    def make(runs: dict[str, list[Any]], sub: str = "traces") -> Path:
+        d = tmp_path / sub
+        d.mkdir(parents=True, exist_ok=True)
+        for run_id, calls in runs.items():
+            (d / f"{run_id}.jsonl").write_text(trace_lines(run_id, calls), encoding="utf-8")
+        return d
+
+    return make
 
 
 @pytest.fixture

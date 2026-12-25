@@ -84,32 +84,32 @@ flowchart TD
 ## Phases
 
 ### Phase 1 — core model
-- [ ] `trace.py` llm_call collection, prompt flattening
-- [ ] `templates.py` tokenizer, template induction (slots, regex, names), clustering
-- [ ] `runtime.py` selectors, numbers, formatting, JSON paths, dates, case, sorting, apply()
+- [x] `trace.py` llm_call collection, prompt flattening
+- [x] `templates.py` tokenizer, template induction (slots, regex, names), clustering
+- [x] `runtime.py` selectors, numbers, formatting, JSON paths, dates, case, sorting, apply()
 
 ### Phase 2 — synthesizers and evaluation
-- [ ] constant + lookup table
-- [ ] arithmetic (sum, difference, product, ratio, percent-of, percent change, mean, min, max, count, value) with learned output format
-- [ ] extraction with learned regex (context anchors + value shape)
-- [ ] JSON: field get, projection/renaming, pluck, reformat with learned serialisation style
-- [ ] classification: keyword decision list, accuracy + leave-one-out
-- [ ] template filling over slot values (with case variants)
-- [ ] case/format transforms incl. date and number reformatting
-- [ ] sort / dedupe of lists (JSON or delimited)
-- [ ] `evaluate.py` accuracy, LOO, confidence; `pricing.py` savings with configurable prices
-- [ ] `planner.py` decisions with reasons (threshold, confidence, min examples)
+- [x] constant + lookup table
+- [x] arithmetic (sum, difference, product, ratio, percent-of, percent change, mean, min, max, count, value) with learned output format
+- [x] extraction with learned regex (context anchors + value shape)
+- [x] JSON: field get, projection/renaming, pluck, reformat with learned serialisation style
+- [x] classification: keyword decision list, accuracy + leave-one-out
+- [x] template filling over slot values (with case variants)
+- [x] case/format transforms incl. date and number reformatting
+- [x] sort / dedupe of lists (JSON or delimited)
+- [x] `evaluate.py` accuracy, LOO, confidence; `pricing.py` savings with configurable prices
+- [x] `planner.py` decisions with reasons (threshold, confidence, min examples)
 
 ### Phase 3 — outputs and CLI
-- [ ] `codegen.py` self-contained module with router + LLM fallback + stats
-- [ ] `report.py` markdown (per-site table, savings totals, before/after)
-- [ ] `verify.py` held-out agreement via plan or generated module
-- [ ] `cli.py` analyze / distill / report / verify
+- [x] `codegen.py` self-contained module with router + LLM fallback + stats
+- [x] `report.py` markdown (per-site table, savings totals, before/after)
+- [x] `verify.py` held-out agreement via plan or generated module
+- [x] `cli.py` analyze / distill / report / verify
 
 ### Phase 4 — tests, examples, docs
-- [ ] unit tests per synthesizer and for templates/runtime/pricing; end-to-end CLI tests
-- [ ] examples: support-desk traces (training + held-out) mixing replaceable and genuinely-LLM calls, invoice traces, price table, generator script, generated outputs
-- [ ] README
+- [x] unit tests per synthesizer and for templates/runtime/pricing; end-to-end CLI tests
+- [x] examples: support-desk traces (training + held-out) mixing replaceable and genuinely-LLM calls, invoice traces, price table, generator script, generated outputs
+- [x] README
 
 ## Test strategy
 
@@ -136,3 +136,9 @@ flowchart TD
 - Learning multi-step programs (e.g. extraction followed by arithmetic) by composing synthesizers.
 - Embedding-based clustering for paraphrased prompts.
 - Continuous mode: shadow-run distilled functions next to the LLM in production and promote on agreement.
+- Semantic classification (embedding/nearest-neighbour) for labels that depend on meaning rather than keywords —
+  deliberately left to the LLM in this version; keyword rules are verified, embeddings would need a model.
+
+## Status
+
+All phases complete: 82 tests (unit + subprocess CLI end-to-end) pass in ~5 s. Nothing from the scope was cut.

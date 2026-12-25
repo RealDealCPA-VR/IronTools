@@ -102,6 +102,6 @@ def collect(paths: Iterable[str | Path]) -> tuple[list[LLMExample], list[TraceIn
         ex = examples_from_events(events)
         end = events[-1] if events[-1].get("type") == "run_end" else None
         status = str((end or {}).get("data", {}).get("status", "incomplete"))
-        infos.append(TraceInfo(str(p), str(events[0].get("run_id", "")), status, len(ex)))
+        infos.append(TraceInfo(p.as_posix(), str(events[0].get("run_id", "")), status, len(ex)))
         examples.extend(ex)
     return examples, infos

@@ -35,55 +35,55 @@
   },
   "traces": [
     {
-      "path": "examples\\traces\\support\\train\\t-1001.jsonl",
+      "path": "examples/traces/support/train/t-1001.jsonl",
       "run_id": "support-t-1001",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1002.jsonl",
+      "path": "examples/traces/support/train/t-1002.jsonl",
       "run_id": "support-t-1002",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1003.jsonl",
+      "path": "examples/traces/support/train/t-1003.jsonl",
       "run_id": "support-t-1003",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1004.jsonl",
+      "path": "examples/traces/support/train/t-1004.jsonl",
       "run_id": "support-t-1004",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1005.jsonl",
+      "path": "examples/traces/support/train/t-1005.jsonl",
       "run_id": "support-t-1005",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1006.jsonl",
+      "path": "examples/traces/support/train/t-1006.jsonl",
       "run_id": "support-t-1006",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1007.jsonl",
+      "path": "examples/traces/support/train/t-1007.jsonl",
       "run_id": "support-t-1007",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1008.jsonl",
+      "path": "examples/traces/support/train/t-1008.jsonl",
       "run_id": "support-t-1008",
       "status": "success",
       "n_llm": 12
     },
     {
-      "path": "examples\\traces\\support\\train\\t-1009.jsonl",
+      "path": "examples/traces/support/train/t-1009.jsonl",
       "run_id": "support-t-1009",
       "status": "success",
       "n_llm": 12
@@ -145,6 +145,7 @@
         "abstained": 0,
         "confidence": 0.855,
         "loo": null,
+        "baseline": null,
         "complexity": 1.0,
         "failures": []
       },
@@ -164,6 +165,7 @@
           "abstained": 0,
           "confidence": 0.855,
           "loo": null,
+          "baseline": null,
           "complexity": 1.0,
           "failures": []
         },
@@ -182,6 +184,7 @@
           "abstained": 0,
           "confidence": 0.855,
           "loo": null,
+          "baseline": null,
           "complexity": 1.75,
           "failures": []
         }
@@ -299,6 +302,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": null,
+        "baseline": null,
         "complexity": 1.2,
         "failures": []
       },
@@ -348,6 +352,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": null,
+          "baseline": null,
           "complexity": 1.2,
           "failures": []
         }
@@ -460,6 +465,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": 1.0,
+        "baseline": 0.0,
         "complexity": 1.7,
         "failures": []
       },
@@ -494,6 +500,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": 1.0,
+          "baseline": 0.0,
           "complexity": 1.7,
           "failures": []
         },
@@ -523,6 +530,7 @@
           "abstained": 0,
           "confidence": 0.8,
           "loo": 0.8889,
+          "baseline": 0.0,
           "complexity": 1.7,
           "failures": []
         }
@@ -618,6 +626,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": 1.0,
+        "baseline": null,
         "complexity": 1.56,
         "failures": []
       },
@@ -642,6 +651,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": 1.0,
+          "baseline": null,
           "complexity": 1.56,
           "failures": []
         },
@@ -664,6 +674,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": 1.0,
+          "baseline": null,
           "complexity": 1.56,
           "failures": []
         },
@@ -693,6 +704,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": 1.0,
+          "baseline": 0.0,
           "complexity": 1.7,
           "failures": []
         }
@@ -770,8 +782,9 @@
         "accuracy": 1.0,
         "correct": 9,
         "abstained": 0,
-        "confidence": 0.81,
+        "confidence": 0.9,
         "loo": null,
+        "baseline": null,
         "complexity": 0.5,
         "failures": []
       },
@@ -786,8 +799,9 @@
           "accuracy": 1.0,
           "correct": 9,
           "abstained": 0,
-          "confidence": 0.81,
+          "confidence": 0.9,
           "loo": null,
+          "baseline": null,
           "complexity": 0.5,
           "failures": []
         }
@@ -876,6 +890,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": null,
+        "baseline": null,
         "complexity": 0.8,
         "failures": []
       },
@@ -896,6 +911,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": null,
+          "baseline": null,
           "complexity": 0.8,
           "failures": []
         }
@@ -988,6 +1004,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": null,
+        "baseline": null,
         "complexity": 1.0,
         "failures": []
       },
@@ -1009,6 +1026,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": null,
+          "baseline": null,
           "complexity": 1.0,
           "failures": []
         }
@@ -1117,6 +1135,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": null,
+        "baseline": null,
         "complexity": 1.5,
         "failures": []
       },
@@ -1147,6 +1166,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": null,
+          "baseline": null,
           "complexity": 1.5,
           "failures": []
         }
@@ -1245,6 +1265,7 @@
         "abstained": 0,
         "confidence": 0.9,
         "loo": null,
+        "baseline": null,
         "complexity": 1.2,
         "failures": []
       },
@@ -1275,6 +1296,7 @@
           "abstained": 0,
           "confidence": 0.9,
           "loo": null,
+          "baseline": null,
           "complexity": 1.2,
           "failures": []
         }
@@ -1382,6 +1404,7 @@
         "abstained": 0,
         "confidence": 0.81,
         "loo": null,
+        "baseline": null,
         "complexity": 1.2,
         "failures": []
       },
@@ -1411,6 +1434,7 @@
           "abstained": 0,
           "confidence": 0.81,
           "loo": null,
+          "baseline": null,
           "complexity": 1.2,
           "failures": []
         }
