@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "irontools-context-optimizer"
+version = "0.1.0"
+description = "Pick the smallest sufficient context for a task under a token budget"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+tiktoken = ["tiktoken"]
+
+[project.scripts]
+irontools-context-optimizer = "context_optimizer.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

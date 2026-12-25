@@ -1,0 +1,40 @@
+{
+  "description": "Tasks over examples/project with the chunks a developer actually needs (gold).",
+  "sources": ["project"],
+  "budget": 900,
+  "tasks": [
+    {
+      "id": "discount-order",
+      "task": "Fix the bug where the coupon discount is applied after tax in Invoice.total",
+      "gold": ["billing/invoice.py::Invoice.total", "billing/discounts.py::apply_discount", "billing/tax.py::apply_tax"]
+    },
+    {
+      "id": "eur-support",
+      "task": "Add EUR support to format_money and to the web formatCurrency helper",
+      "budget": 600,
+      "gold": ["billing/currency.py::format_money", "billing/currency.py::SYMBOLS", "web/format.js::formatCurrency", "web/format.js::SYMBOLS"]
+    },
+    {
+      "id": "reminders",
+      "task": "Why are overdue payment reminders not being sent? The log shows SMTP timeouts.",
+      "gold": ["billing/notify.py::Mailer.send", "billing/notify.py::send_overdue_reminders", "logs/app.log:24-27"]
+    },
+    {
+      "id": "tax-config",
+      "task": "How do I configure the default tax region?",
+      "budget": 500,
+      "gold": ["docs/README.md#Configuration", "billing/tax.py::DEFAULT_REGION", "billing/tax.py::tax_rate_for"]
+    },
+    {
+      "id": "coupon-failure",
+      "task": "The agent run failed when it validated coupon SPRING25. What went wrong and where is the check?",
+      "gold": ["traces/run1.jsonl#seq-2-3", "billing/discounts.py::validate_code", "billing/discounts.py::COUPONS"]
+    },
+    {
+      "id": "overdue-storage",
+      "task": "Make list_overdue skip invoices that are already paid and add a test",
+      "budget": 700,
+      "gold": ["billing/storage.py::list_overdue", "billing/invoice.py::is_overdue"]
+    }
+  ]
+}

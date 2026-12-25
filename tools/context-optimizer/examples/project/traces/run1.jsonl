@@ -1,0 +1,7 @@
+{"v":1,"run_id":"fix-coupon-1","seq":0,"ts":1766600000.0,"type":"run_start","data":{"goal":"Create invoice INV-2001 with coupon SPRING25","agent":"billing-bot","inputs":{"coupon":"SPRING25"}}}
+{"v":1,"run_id":"fix-coupon-1","seq":1,"ts":1766600000.5,"type":"decision","data":{"thought":"Validate the coupon before creating the invoice","chosen":"validate_code"}}
+{"v":1,"run_id":"fix-coupon-1","seq":2,"ts":1766600001.0,"type":"tool_call","span_id":"s1","data":{"tool":"validate_code","args":{"code":"SPRING25"},"call_id":"c1"}}
+{"v":1,"run_id":"fix-coupon-1","seq":3,"ts":1766600001.1,"type":"tool_result","span_id":"s1","data":{"call_id":"c1","ok":false,"output":null,"error":"ValueError: unknown coupon code: 'SPRING25'","latency_ms":2.0}}
+{"v":1,"run_id":"fix-coupon-1","seq":4,"ts":1766600001.2,"type":"error","data":{"kind":"ValueError","message":"unknown coupon code: 'SPRING25' (COUPONS has WELCOME10, LOYAL20, VIP30)"}}
+{"v":1,"run_id":"fix-coupon-1","seq":5,"ts":1766600002.0,"type":"llm_call","data":{"model":"local-7b","prompt":"The coupon was rejected. What should I tell the user?","response":"Tell them SPRING25 is not a valid coupon.","tokens_in":20,"tokens_out":9,"latency_ms":400}}
+{"v":1,"run_id":"fix-coupon-1","seq":6,"ts":1766600002.5,"type":"run_end","data":{"status":"failure","outcome":null,"summary":"coupon SPRING25 rejected by validate_code"}}

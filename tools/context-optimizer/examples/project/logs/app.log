@@ -1,0 +1,71 @@
+2026-12-20 09:01:00 INFO  api: GET /api/v1/invoices/INV-1001 200 in 13ms
+2026-12-20 09:02:00 INFO  api: GET /api/v1/invoices/INV-1002 200 in 14ms
+2026-12-20 09:03:00 INFO  api: GET /api/v1/invoices/INV-1003 200 in 15ms
+2026-12-20 09:04:00 INFO  api: GET /api/v1/invoices/INV-1004 200 in 16ms
+2026-12-20 09:05:00 INFO  api: GET /api/v1/invoices/INV-1005 200 in 17ms
+2026-12-20 09:06:00 INFO  api: GET /api/v1/invoices/INV-1006 200 in 18ms
+2026-12-20 09:07:00 INFO  api: GET /api/v1/invoices/INV-1007 200 in 12ms
+2026-12-20 09:08:00 INFO  api: GET /api/v1/invoices/INV-1008 200 in 13ms
+2026-12-20 09:09:00 INFO  api: GET /api/v1/invoices/INV-1009 200 in 14ms
+2026-12-20 09:10:00 INFO  api: GET /api/v1/invoices/INV-1010 200 in 15ms
+2026-12-20 09:11:00 INFO  api: GET /api/v1/invoices/INV-1011 200 in 16ms
+2026-12-20 09:12:00 INFO  api: GET /api/v1/invoices/INV-1012 200 in 17ms
+2026-12-20 09:13:00 INFO  api: GET /api/v1/invoices/INV-1013 200 in 18ms
+2026-12-20 09:14:00 INFO  api: GET /api/v1/invoices/INV-1014 200 in 12ms
+2026-12-20 09:15:00 INFO  api: GET /api/v1/invoices/INV-1015 200 in 13ms
+2026-12-20 09:16:00 INFO  api: GET /api/v1/invoices/INV-1016 200 in 14ms
+2026-12-20 09:17:00 INFO  api: GET /api/v1/invoices/INV-1017 200 in 15ms
+2026-12-20 09:18:00 INFO  api: GET /api/v1/invoices/INV-1018 200 in 16ms
+2026-12-20 09:19:00 INFO  api: GET /api/v1/invoices/INV-1019 200 in 17ms
+2026-12-20 09:20:00 INFO  api: GET /api/v1/invoices/INV-1020 200 in 18ms
+2026-12-20 09:21:00 INFO  api: GET /api/v1/invoices/INV-1021 200 in 12ms
+2026-12-20 09:22:00 INFO  api: GET /api/v1/invoices/INV-1022 200 in 13ms
+2026-12-20 09:23:01 INFO  reminders: 4 overdue invoices found
+2026-12-20 09:23:06 WARN  smtp: relay smtp.internal:587 did not answer within 5.0s (attempt 1)
+2026-12-20 09:23:07 WARN  smtp: relay smtp.internal:587 did not answer within 5.0s (attempt 2)
+2026-12-20 09:23:09 WARN  smtp: relay smtp.internal:587 did not answer within 5.0s (attempt 3)
+2026-12-20 09:23:09 ERROR reminders: MailerError: giving up on acme@example.com after 3 attempts
+2026-12-20 09:23:09 INFO  reminders: sent 0 of 4 reminders
+2026-12-20 09:24:00 INFO  api: GET /api/v1/invoices/INV-1024 200 in 15ms
+2026-12-20 09:25:00 INFO  api: GET /api/v1/invoices/INV-1025 200 in 16ms
+2026-12-20 09:26:00 INFO  api: GET /api/v1/invoices/INV-1026 200 in 17ms
+2026-12-20 09:27:00 INFO  api: GET /api/v1/invoices/INV-1027 200 in 18ms
+2026-12-20 09:28:00 INFO  api: GET /api/v1/invoices/INV-1028 200 in 12ms
+2026-12-20 09:29:00 INFO  api: GET /api/v1/invoices/INV-1029 200 in 13ms
+2026-12-20 010:30:00 INFO  api: GET /api/v1/invoices/INV-1030 200 in 14ms
+2026-12-20 010:31:00 INFO  api: GET /api/v1/invoices/INV-1031 200 in 15ms
+2026-12-20 010:32:00 INFO  api: GET /api/v1/invoices/INV-1032 200 in 16ms
+2026-12-20 010:33:00 INFO  api: GET /api/v1/invoices/INV-1033 200 in 17ms
+2026-12-20 010:34:00 INFO  api: GET /api/v1/invoices/INV-1034 200 in 18ms
+2026-12-20 010:35:00 INFO  api: GET /api/v1/invoices/INV-1035 200 in 12ms
+2026-12-20 010:36:00 INFO  api: GET /api/v1/invoices/INV-1036 200 in 13ms
+2026-12-20 010:37:00 INFO  api: GET /api/v1/invoices/INV-1037 200 in 14ms
+2026-12-20 010:38:00 INFO  api: GET /api/v1/invoices/INV-1038 200 in 15ms
+2026-12-20 010:39:00 INFO  api: GET /api/v1/invoices/INV-1039 200 in 16ms
+2026-12-20 010:40:00 INFO  api: GET /api/v1/invoices/INV-1040 200 in 17ms
+2026-12-20 10:41:00 ERROR api: POST /api/v1/invoices failed
+Traceback (most recent call last):
+  File "billing/discounts.py", line 21, in apply_discount
+    percent = COUPONS[validate_code(code)]
+  File "billing/discounts.py", line 15, in validate_code
+    raise ValueError(f"unknown coupon code: {code!r}")
+ValueError: unknown coupon code: 'SPRING25'
+2026-12-20 010:42:00 INFO  api: GET /api/v1/invoices/INV-1042 200 in 12ms
+2026-12-20 010:43:00 INFO  api: GET /api/v1/invoices/INV-1043 200 in 13ms
+2026-12-20 010:44:00 INFO  api: GET /api/v1/invoices/INV-1044 200 in 14ms
+2026-12-20 010:45:00 INFO  api: GET /api/v1/invoices/INV-1045 200 in 15ms
+2026-12-20 010:46:00 INFO  api: GET /api/v1/invoices/INV-1046 200 in 16ms
+2026-12-20 010:47:00 INFO  api: GET /api/v1/invoices/INV-1047 200 in 17ms
+2026-12-20 010:48:00 INFO  api: GET /api/v1/invoices/INV-1048 200 in 18ms
+2026-12-20 010:49:00 INFO  api: GET /api/v1/invoices/INV-1049 200 in 12ms
+2026-12-20 010:50:00 INFO  api: GET /api/v1/invoices/INV-1050 200 in 13ms
+2026-12-20 010:51:00 INFO  api: GET /api/v1/invoices/INV-1051 200 in 14ms
+2026-12-20 010:52:00 INFO  api: GET /api/v1/invoices/INV-1052 200 in 15ms
+2026-12-20 010:53:00 INFO  api: GET /api/v1/invoices/INV-1053 200 in 16ms
+2026-12-20 010:54:00 INFO  api: GET /api/v1/invoices/INV-1054 200 in 17ms
+2026-12-20 010:55:00 INFO  api: GET /api/v1/invoices/INV-1055 200 in 18ms
+2026-12-20 010:56:00 INFO  api: GET /api/v1/invoices/INV-1056 200 in 12ms
+2026-12-20 010:57:00 INFO  api: GET /api/v1/invoices/INV-1057 200 in 13ms
+2026-12-20 010:58:00 INFO  api: GET /api/v1/invoices/INV-1058 200 in 14ms
+2026-12-20 010:59:00 INFO  api: GET /api/v1/invoices/INV-1059 200 in 15ms
+2026-12-20 011:00:00 INFO  api: GET /api/v1/invoices/INV-1060 200 in 16ms

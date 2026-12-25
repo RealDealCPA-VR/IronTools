@@ -1,0 +1,4 @@
+[
+  {"tool": "pytest", "args": {"path": "tests/test_invoice.py"}, "output": "F.\n=================================== FAILURES ===================================\n______________________ test_total_discount_before_tax ______________________\n    def test_total_discount_before_tax():\n        inv = Invoice('INV-1', 'acme', region='US-CA', coupon='WELCOME10')\n        inv.add_line('widget', 2, 100.0)\n>       assert inv.total() == 193.05 - 0.0 or inv.total() == 193.06\nE       AssertionError: expected tax on the discounted subtotal (193.05 vs 193.06)\n1 failed, 1 passed in 0.03s"},
+  {"tool": "git", "args": {"cmd": "log -3 --oneline"}, "output": "a1b2c3d move discount after tax (perf)\n9f8e7d6 add GBP symbol\n5a4b3c2 initial billing service"}
+]
