@@ -26,7 +26,7 @@ padding:2px 18px;cursor:pointer;border-left:3px solid transparent}.row:hover{bac
 .caret{display:inline-block;width:14px;color:var(--dim)}.kind{display:inline-block;min-width:62px;font-size:11px;
 text-transform:uppercase;letter-spacing:.04em}.k-tool{color:var(--tool)}.k-llm{color:var(--llm)}.k-span{color:var(--span)}
 .k-decision{color:var(--decision)}.k-state{color:var(--state)}.k-observation{color:var(--obs)}.k-error{color:var(--err)}
-.k-end{color:var(--dim)}.bad{color:var(--err)}.track{position:relative;height:10px;background:#141823;border-radius:2px}
+.k-end{color:var(--dim)}.bad{color:var(--err)}.track{position:relative;height:10px;background:#141823;border-radius:2px;overflow:hidden}
 .bar{position:absolute;top:0;height:10px;border-radius:2px;min-width:2px;opacity:.85}
 .b-tool{background:var(--tool)}.b-llm{background:var(--llm)}.b-span{background:var(--span)}.b-error{background:var(--err)}
 .b-other{background:var(--dim);width:2px}.dur{text-align:right;color:var(--dim)}
@@ -74,8 +74,9 @@ function build(node, depth, parentRow){
   row.appendChild(name);
   const track = el('div','track');
   const bar = el('div','bar '+(['tool','llm','span','error'].includes(node.kind)?'b-'+node.kind:'b-other'));
-  bar.style.left = Math.min(100, node.offset_ms/total*100)+'%';
-  if(node.duration_ms) bar.style.width = Math.max(0.3, node.duration_ms/total*100)+'%';
+  const left = Math.max(0, Math.min(100, node.offset_ms/total*100));
+  bar.style.left = left+'%';
+  if(node.duration_ms) bar.style.width = Math.min(100 - left, Math.max(0.3, node.duration_ms/total*100))+'%';
   track.appendChild(bar); row.appendChild(track);
   row.appendChild(el('div','dur', fmt(node.duration_ms)));
   const detail = el('div','detail hidden');
@@ -118,8 +119,8 @@ function applyFilter(){
 }
 search.addEventListener('input', applyFilter);
 boxes.forEach(b => b.addEventListener('change', applyFilter));
-document.getElementById('expand').addEventListener('click', () => rows.forEach(r => { r.collapsed=false; if(r.node.children.length) r.caret.textContent='\u25be'; }) || applyFilter());
-document.getElementById('collapse').addEventListener('click', () => rows.forEach(r => { if(r.node.children.length){ r.collapsed=true; r.caret.textContent='\u25b8'; } }) || applyFilter());
+document.getElementById('expand').addEventListener('click', () => { rows.forEach(r => { r.collapsed=false; if(r.node.children.length) r.caret.textContent='\u25be'; }); applyFilter(); });
+document.getElementById('collapse').addEventListener('click', () => { rows.forEach(r => { if(r.node.children.length){ r.collapsed=true; r.caret.textContent='\u25b8'; } }); applyFilter(); });
 applyFilter();
 })();
 </script>

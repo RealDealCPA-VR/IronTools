@@ -162,18 +162,23 @@ def _llm_text(result: Any) -> str:
     return str(result)
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _llm_tokens(result: Any, prompt: Any, text: str) -> tuple[int, int]:
     tin = tout = None
     src = result if isinstance(result, dict) else getattr(result, "__dict__", {})
     usage = src.get("usage") if isinstance(src, dict) else None
-    for d in (src, usage if isinstance(usage, dict) else {}):
+    usage_dict = usage if isinstance(usage, dict) else getattr(usage, "__dict__", {})
+    for d in (src, usage_dict):
         if not isinstance(d, dict):
             continue
         for k in ("tokens_in", "input_tokens", "prompt_tokens"):
-            if isinstance(d.get(k), int):
+            if _is_int(d.get(k)):
                 tin = d[k]
         for k in ("tokens_out", "output_tokens", "completion_tokens"):
-            if isinstance(d.get(k), int):
+            if _is_int(d.get(k)):
                 tout = d[k]
     if tin is None:
         tin = estimate_tokens(prompt)
@@ -272,7 +277,14 @@ class Recorder:
         self._summary: str | None = None
         self._forced_status: str | None = None
         self._seen_exc: set[int] = set()
-        self._usage_override: tuple[int, int] | None = None
+
+    @property
+    def _usage_override(self) -> tuple[int, int] | None:
+        return getattr(self._local, "usage_override", None)
+
+    @_usage_override.setter
+    def _usage_override(self, value: tuple[int, int] | None) -> None:
+        self._local.usage_override = value
 
     # ------------------------------------------------------------------ ids
     def _default_run_id(self) -> str:
@@ -319,7 +331,14 @@ class Recorder:
                 env.setdefault("recorder", f"flight_recorder/{__version__}")
             if env:
                 data["env"] = to_jsonable(env)
-            return self._emit_locked("run_start", data, None, None)
+            try:
+                return self._emit_locked("run_start", data, None, None)
+            except BaseException:
+                self._started = False
+                if self._writer is not None:
+                    self._writer.close()
+                    self._writer = None
+                raise
 
     def end(self, status: str | None = None, outcome: Any = None, summary: str | None = None) -> Event | None:
         """Write ``run_end`` and close the file. Idempotent."""
@@ -592,12 +611,17 @@ class Recorder:
 
     def state(self, key: str, after: Any, *, before: Any = ...) -> Event:
         """Record a state change; ``before`` defaults to the last value recorded for ``key``."""
-        prev = self._state.get(key) if before is ... else before
-        self._state[key] = copy.deepcopy(to_jsonable(after))
-        return self.emit("state_change", {"key": key, "before": prev, "after": after})
+        with self._lock:
+            if self._ended:
+                raise RuntimeError("recorder already ended")
+            prev = self._state.get(key) if before is ... else before
+            ev = self.emit("state_change", {"key": key, "before": prev, "after": after})
+            self._state[key] = copy.deepcopy(to_jsonable(after))
+            return ev
 
     def get_state(self, key: str, default: Any = None) -> Any:
-        return copy.deepcopy(self._state.get(key, default))
+        with self._lock:
+            return copy.deepcopy(self._state.get(key, default))
 
     def observe(self, source: str, content: Any) -> Event:
         return self.emit("observation", {"source": source, "content": content})

@@ -45,6 +45,20 @@ CREATE INDEX IF NOT EXISTS runs_started ON runs(started);
 ORDER_COLUMNS = {"started", "ended", "duration_ms", "n_events", "n_tool_calls", "n_llm_calls",
                  "n_errors", "tokens_in", "tokens_out", "run_id", "goal", "agent", "status"}
 
+_WINDOWS_RESERVED = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def safe_filename(name: str, fallback: str = "run") -> str:
+    """Sanitize an identifier into a portable, cross-platform filename stem."""
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name).strip(".")
+    if not safe or safe.upper() in _WINDOWS_RESERVED:
+        safe = f"_{safe}" if safe else fallback
+    return safe
+
 
 @dataclass
 class RunRecord:
@@ -110,8 +124,7 @@ class RunStore:
         return con
 
     def path_for(self, run_id: str) -> Path:
-        safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in run_id)
-        return self.root / "runs" / f"{safe}.jsonl"
+        return self.root / "runs" / f"{safe_filename(run_id)}.jsonl"
 
     def _rel(self, path: Path) -> str:
         try:
@@ -150,16 +163,23 @@ class RunStore:
 
     def reindex(self) -> list[RunRecord]:
         """Rebuild the index from every ``*.jsonl`` under the store root."""
-        with closing(self._connect()) as con:
-            con.execute("DELETE FROM runs")
-            con.commit()
-        out: list[RunRecord] = []
+        records: list[RunRecord] = []
         for p in sorted(self.root.rglob("*.jsonl")):
+            if not p.is_file():
+                continue
             try:
-                out.append(self.index_path(p))
+                records.append(RunRecord.from_run(load_run(p), self._rel(p)))
             except (TraceError, OSError, ValueError):
                 continue
-        return out
+        with closing(self._connect()) as con:
+            con.execute("DELETE FROM runs")
+            for rec in records:
+                d = rec.to_dict()
+                cols = ",".join(d)
+                marks = ",".join("?" for _ in d)
+                con.execute(f"INSERT OR REPLACE INTO runs ({cols}) VALUES ({marks})", list(d.values()))
+            con.commit()
+        return records
 
     def delete(self, run_id: str, *, remove_file: bool = False) -> bool:
         rec = self.get(run_id)
@@ -181,12 +201,15 @@ class RunStore:
     def resolve(self, ref: str) -> Path:
         """Resolve a run id, unique run-id prefix, or file path to a trace path."""
         p = Path(ref)
-        if p.suffix == ".jsonl" and p.exists():
+        if p.suffix == ".jsonl" and p.is_file():
             return p
-        rec = self.get(ref)
-        if rec is None:
+        rec = self.get(ref) if ref else None
+        if rec is None and ref:
             with closing(self._connect()) as con:
-                rows = con.execute("SELECT * FROM runs WHERE run_id LIKE ? || '%'", (ref,)).fetchall()
+                rows = con.execute(
+                    "SELECT * FROM runs WHERE substr(run_id, 1, length(?)) = ?",
+                    (ref, ref),
+                ).fetchall()
             if len(rows) == 1:
                 rec = RunRecord(**dict(rows[0]))
             elif len(rows) > 1:
@@ -223,8 +246,8 @@ class RunStore:
             where.append("agent = ?")
             params.append(agent)
         if goal_contains:
-            where.append("LOWER(goal) LIKE ?")
-            params.append(f"%{goal_contains.lower()}%")
+            where.append("INSTR(LOWER(goal), ?) > 0")
+            params.append(goal_contains.lower())
         if since is not None:
             where.append("started >= ?")
             params.append(since)

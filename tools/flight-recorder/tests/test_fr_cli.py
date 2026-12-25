@@ -112,5 +112,49 @@ def test_replay_check_with_file_agent(tmp_path: Path, examples_dir: Path) -> Non
 def test_errors_are_reported_cleanly(tmp_path: Path) -> None:
     proc = cli("show", "nope", "--store", str(tmp_path / "missing"))
     assert proc.returncode == 2 and "error:" in proc.stderr
-    proc = cli("replay-check", "x.jsonl", "--agent", "nocolon")
+    good_run = tmp_path / "good.jsonl"
+    assert cli("record-demo", "--out", str(good_run)).returncode == 0
+    proc = cli("replay-check", str(good_run), "--agent", "nocolon")
+    assert proc.returncode == 2 and "--agent must look like" in proc.stderr
+    proc = cli("replay-check", str(good_run), "--agent", r"C:\missing\agent.py")
+    assert proc.returncode == 2 and "--agent must look like" in proc.stderr
+    proc = cli("record-demo", "--scenario", "all", "--out", str(tmp_path / "all.jsonl"))
+    assert proc.returncode == 2 and "directory" in proc.stderr
+    proc = cli("list", "--store", str(tmp_path), "--order", "drop_table")
     assert proc.returncode == 2
+    bad_bin = tmp_path / "bin.jsonl"
+    bad_bin.write_bytes(b"\xff\xfe\x00")
+    proc = cli("show", str(bad_bin))
+    assert proc.returncode == 2 and "error:" in proc.stderr and "Traceback" not in proc.stderr
+    bad_agent = tmp_path / "broken_agent.py"
+    bad_agent.write_text("def broken(:\n", encoding="utf-8")
+    proc = cli("replay-check", str(good_run), "--agent", f"{bad_agent}:broken")
+    assert proc.returncode == 2 and "error:" in proc.stderr and "Traceback" not in proc.stderr
+    proc = cli("show", str(good_run), "--limit", "-1")
+    assert proc.returncode == 2
+    proc = cli("timeline", str(good_run), "--depth", "0")
+    assert proc.returncode == 2
+
+
+def test_cli_glob_expansion_and_env_store(tmp_path: Path, examples_dir: Path) -> None:
+    # Literal glob (as passed by Windows PowerShell / cmd.exe) must expand in stats and validate
+    pattern = str(examples_dir / "runs" / "*.jsonl")
+    proc = cli("stats", pattern, "--json")
+    assert proc.returncode == 0, proc.stderr
+    assert json.loads(proc.stdout)["runs"] == 3
+    proc = cli("validate", pattern, "--json")
+    assert proc.returncode == 0, proc.stderr
+    assert len(json.loads(proc.stdout)) == 3
+
+    # Dynamic FLIGHT_RECORDER_STORE reading without creating runs/ subdir on read-only list
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "sample.jsonl").write_bytes((examples_dir / "runs" / "demo-invoice-success.jsonl").read_bytes())
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
+    env["FLIGHT_RECORDER_STORE"] = str(plain)
+    proc = subprocess.run([sys.executable, "-m", "flight_recorder", "list", "--json"],
+                          capture_output=True, text=True, encoding="utf-8", cwd=ROOT, env=env, timeout=60)
+    assert proc.returncode == 0, proc.stderr
+    assert [r["run_id"] for r in json.loads(proc.stdout)] == ["demo-invoice-success"]
+    assert not (plain / "runs").exists()

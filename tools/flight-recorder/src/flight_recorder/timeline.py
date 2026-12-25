@@ -61,17 +61,23 @@ def build_tree(run: Run) -> Node:
             attrs = d.get("attrs") if isinstance(d.get("attrs"), dict) else {}
             label = str(d.get("name", "span"))
             if attrs:
-                label += " " + " ".join(f"{k}={short(v, 24) if not isinstance(v, str) else v}"
-                                        for k, v in attrs.items())
+                parts = []
+                for k, v in attrs.items():
+                    if isinstance(v, str) and len(v) <= 24 and "\n" not in v and "\r" not in v:
+                        parts.append(f"{k}={v}")
+                    else:
+                        parts.append(f"{k}={short(v, 24)}")
+                label += " " + " ".join(parts)
             node = Node("span", label, ev.seq, _offset(run, ev), detail={"attrs": attrs} if attrs else {})
         elif ev.type == "tool_call":
             node = Node("tool", f"{d.get('tool')}({short(d.get('args'), 48)})", ev.seq, _offset(run, ev),
                         detail={"tool": d.get("tool"), "args": d.get("args")})
-            by_call[str(d.get("call_id"))] = node
+            if d.get("call_id") is not None:
+                by_call[str(d.get("call_id"))] = node
         elif ev.type == "llm_call":
             lat = float(d.get("latency_ms", 0.0) or 0.0)
             node = Node("llm", f"{d.get('model')} {short(d.get('prompt'), 40)}", ev.seq,
-                        round(_offset(run, ev) - lat, 3), lat, True,
+                        max(0.0, round(_offset(run, ev) - lat, 3)), lat, True,
                         {"model": d.get("model"), "prompt": d.get("prompt"), "response": d.get("response"),
                          "tokens_in": d.get("tokens_in"), "tokens_out": d.get("tokens_out")})
         if node is not None:
@@ -80,16 +86,35 @@ def build_tree(run: Run) -> Node:
             if ev.span_id:
                 by_span[ev.span_id] = node
 
-    def parent_of(ev: Event) -> Node:
+    parent_of_node: dict[int, Node] = {}
+
+    def creates_cycle(parent: Node, child: Node) -> bool:
+        cur: Node | None = parent
+        seen: set[int] = set()
+        while cur is not None:
+            if cur is child:
+                return True
+            if id(cur) in seen:
+                return True
+            seen.add(id(cur))
+            cur = parent_of_node.get(id(cur))
+        return False
+
+    def parent_of(ev: Event, child: Node | None = None) -> Node:
         if ev.parent_id and ev.parent_id in by_span:
-            return by_span[ev.parent_id]
+            cand = by_span[ev.parent_id]
+            if child is None or not creates_cycle(cand, child):
+                return cand
         return root
 
     # pass 2: attach in order
     for ev in run.events:
         d = ev.data
         if ev.seq in span_nodes:
-            parent_of(ev).children.append(span_nodes[ev.seq])
+            node = span_nodes[ev.seq]
+            p = parent_of(ev, node)
+            parent_of_node[id(node)] = p
+            p.children.append(node)
             continue
         if ev.type == "span_end":
             node = by_span.get(ev.span_id or "")
@@ -102,7 +127,8 @@ def build_tree(run: Run) -> Node:
                     node.detail["error"] = d.get("error")
             continue
         if ev.type == "tool_result":
-            node = by_call.get(str(d.get("call_id")))
+            cid = d.get("call_id")
+            node = by_call.get(str(cid)) if cid is not None else None
             if node is not None:
                 node.duration_ms = float(d.get("latency_ms", 0.0) or 0.0)
                 node.ok = bool(d.get("ok", True))

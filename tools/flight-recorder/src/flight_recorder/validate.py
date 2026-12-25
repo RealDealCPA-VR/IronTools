@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -129,20 +130,26 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
 
         seq = obj.get("seq")
         if _type_ok(seq, (int,)):
-            if prev_seq is None:
+            if seq < 0:
+                rep.error(line, "negative_seq", f"seq {seq} must be >= 0")
+            elif prev_seq is None:
                 if seq != 0:
                     rep.warn(line, "seq_start", f"first seq is {seq}, expected 0")
             elif seq <= prev_seq:
                 rep.error(line, "seq_order", f"seq {seq} is not greater than previous {prev_seq}")
             elif seq != prev_seq + 1:
                 rep.warn(line, "seq_gap", f"seq jumps from {prev_seq} to {seq}")
-            prev_seq = seq if prev_seq is None or seq > prev_seq else prev_seq
+            if seq >= 0:
+                prev_seq = seq if prev_seq is None or seq > prev_seq else prev_seq
 
         ts = obj.get("ts")
         if _type_ok(ts, (int, float)):
-            if prev_ts is not None and ts < prev_ts:
-                rep.warn(line, "ts_order", f"timestamp goes backwards ({ts} < {prev_ts})")
-            prev_ts = ts
+            if not math.isfinite(ts):
+                rep.error(line, "bad_type", "'ts' must be a finite number")
+            else:
+                if prev_ts is not None and ts < prev_ts:
+                    rep.warn(line, "ts_order", f"timestamp goes backwards ({ts} < {prev_ts})")
+                prev_ts = ts
 
         etype = obj.get("type")
         data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
@@ -164,42 +171,44 @@ def validate_events(objs: Iterable[tuple[int, Any]], report: ValidationReport | 
         # payload --------------------------------------------------------------
         if etype not in KNOWN_TYPES:
             (rep.error if strict_types else rep.warn)(line, "unknown_type", f"unknown event type {etype!r}")
-            continue
-        for fname, ftypes in REQUIRED_DATA.get(etype, {}).items():
-            if fname not in data:
-                rep.error(line, "missing_data", f"{etype}.data missing '{fname}'")
-            elif not _type_ok(data[fname], ftypes):
-                rep.error(line, "bad_data_type",
-                          f"{etype}.data.{fname} has wrong type ({type(data[fname]).__name__})")
+        else:
+            for fname, ftypes in REQUIRED_DATA.get(etype, {}).items():
+                if fname not in data:
+                    rep.error(line, "missing_data", f"{etype}.data missing '{fname}'")
+                elif not _type_ok(data[fname], ftypes):
+                    rep.error(line, "bad_data_type",
+                              f"{etype}.data.{fname} has wrong type ({type(data[fname]).__name__})")
 
-        if etype == "run_end" and isinstance(data.get("status"), str) and data["status"] not in RUN_STATUSES:
-            rep.error(line, "bad_status", f"run_end status {data['status']!r} not in {RUN_STATUSES}")
-        if etype == "llm_call":
-            for k in ("tokens_in", "tokens_out"):
-                if _type_ok(data.get(k), (int,)) and data[k] < 0:
-                    rep.error(line, "negative_tokens", f"{k} is negative")
-            if isinstance(data.get("prompt"), list):
-                for m in data["prompt"]:
-                    if not isinstance(m, dict) or "content" not in m:
-                        rep.warn(line, "message_shape", "prompt messages should be objects with 'content'")
-                        break
-        if etype in ("tool_result", "llm_call") and _type_ok(data.get("latency_ms"), (int, float)) \
-                and data["latency_ms"] < 0:
-            rep.error(line, "negative_latency", "latency_ms is negative")
-        if etype == "tool_call" and isinstance(data.get("call_id"), str):
-            cid = data["call_id"]
-            if cid in seen_calls:
-                rep.error(line, "duplicate_call_id", f"call_id {cid!r} used twice")
-            seen_calls.add(cid)
-            open_calls[cid] = line
-        if etype == "tool_result" and isinstance(data.get("call_id"), str):
-            cid = data["call_id"]
-            if cid not in open_calls:
-                rep.error(line, "orphan_result", f"tool_result for unknown or already-answered call_id {cid!r}")
-            else:
-                del open_calls[cid]
-            if data.get("ok") is False and not data.get("error"):
-                rep.warn(line, "missing_error", "failed tool_result has no 'error' message")
+            if etype == "run_end" and isinstance(data.get("status"), str) and data["status"] not in RUN_STATUSES:
+                rep.error(line, "bad_status", f"run_end status {data['status']!r} not in {RUN_STATUSES}")
+            if etype == "llm_call":
+                for k in ("tokens_in", "tokens_out"):
+                    if _type_ok(data.get(k), (int,)) and data[k] < 0:
+                        rep.error(line, "negative_tokens", f"{k} is negative")
+                if isinstance(data.get("prompt"), list):
+                    for m in data["prompt"]:
+                        if not isinstance(m, dict) or "content" not in m:
+                            rep.warn(line, "message_shape", "prompt messages should be objects with 'content'")
+                            break
+            if etype in ("tool_result", "llm_call") and _type_ok(data.get("latency_ms"), (int, float)):
+                if not math.isfinite(data["latency_ms"]):
+                    rep.error(line, "bad_data_type", f"{etype}.data.latency_ms must be a finite number")
+                elif data["latency_ms"] < 0:
+                    rep.error(line, "negative_latency", "latency_ms is negative")
+            if etype == "tool_call" and isinstance(data.get("call_id"), str):
+                cid = data["call_id"]
+                if cid in seen_calls:
+                    rep.error(line, "duplicate_call_id", f"call_id {cid!r} used twice")
+                seen_calls.add(cid)
+                open_calls[cid] = line
+            if etype == "tool_result" and isinstance(data.get("call_id"), str):
+                cid = data["call_id"]
+                if cid not in open_calls:
+                    rep.error(line, "orphan_result", f"tool_result for unknown or already-answered call_id {cid!r}")
+                else:
+                    del open_calls[cid]
+                if data.get("ok") is False and not data.get("error"):
+                    rep.warn(line, "missing_error", "failed tool_result has no 'error' message")
 
         # spans ------------------------------------------------------------------
         sid = obj.get("span_id")

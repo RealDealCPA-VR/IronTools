@@ -63,8 +63,8 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     _r(
         "password_assignment",
         r"(?i)\b(password|passwd|pwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)"
-        r"(\s*[:=]\s*|\"\s*:\s*\")([^\s\"',;&]{3,})",
-        group=3,
+        r"(?:\s*[:=]\s*[\"']?|[\"']\s*:\s*[\"'])(?!\[REDACTED\b)([^\s\"',;&]{3,})",
+        group=2,
     ),
 )
 
@@ -160,6 +160,16 @@ class Redactor:
                 self.counts[rule.name] = self.counts.get(rule.name, 0) + n
         return text
 
+    def _redact_sensitive_value(self, value: Any, key_tag: str) -> Any:
+        if value in (None, "", [], {}):
+            return value
+        if isinstance(value, dict):
+            return {k: self._redact_sensitive_value(v, key_tag) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self._redact_sensitive_value(v, key_tag) for v in value]
+        self.counts[key_tag] = self.counts.get(key_tag, 0) + 1
+        return self.mask
+
     def redact(self, value: Any) -> Any:
         """Return a redacted deep copy of a JSON-like value."""
         if not self.enabled:
@@ -170,11 +180,7 @@ class Redactor:
             out: dict[str, Any] = {}
             for k, v in value.items():
                 if isinstance(k, str) and self.is_sensitive_key(k) and v not in (None, "", [], {}):
-                    if isinstance(v, (dict, list)):
-                        out[k] = self.redact(v)
-                    else:
-                        self.counts["key:" + _norm_key(k)] = self.counts.get("key:" + _norm_key(k), 0) + 1
-                        out[k] = self.mask
+                    out[k] = self._redact_sensitive_value(v, "key:" + _norm_key(k))
                 else:
                     out[k] = self.redact(v)
             return out

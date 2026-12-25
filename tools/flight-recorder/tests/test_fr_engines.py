@@ -299,3 +299,130 @@ def test_validator_warnings_and_bad_json() -> None:
     assert {"unknown_parent", "seq_gap", "unanswered_call"} <= {w.code for w in rep.warnings}
     bad = validate_text(text + "\n{oops")
     assert "invalid_json" in {i.code for i in bad.errors}
+
+
+def test_store_wildcards_empty_ref_and_reserved_names(tmp_path: Path) -> None:
+    store = RunStore(tmp_path / "store")
+    with Recorder(goal="Save 100% of data", agent="a", run_id="run_alpha", store=store,
+                  clock=FakeClock(), capture_env=False) as rec:
+        rec.set_outcome(1)
+    with Recorder(goal="Save 1000 records", agent="a", run_id="runXbeta", store=store,
+                  clock=FakeClock(), capture_env=False) as rec2:
+        rec2.set_outcome(2)
+
+    assert [r.run_id for r in store.query(goal_contains="100%")] == ["run_alpha"]
+    with pytest.raises(KeyError):
+        store.resolve("")
+    with pytest.raises(KeyError):
+        store.resolve("%")
+    # '_' must match literally, not as a single-char wildcard matching 'X'
+    assert store.resolve("run_").name == "run_alpha.jsonl"
+    # Directory ending with .jsonl must not be resolved as a trace file
+    fake_dir = tmp_path / "dir.jsonl"
+    fake_dir.mkdir()
+    with pytest.raises(KeyError):
+        store.resolve(str(fake_dir))
+    assert store.path_for("CON").name == "_CON.jsonl"
+    assert store.path_for("..").name == "run.jsonl"
+
+
+def test_replay_keyerror_empty_exc_missing_result_and_extra_render(tmp_path: Path) -> None:
+    def failing_key(rec, inputs):
+        @rec.tool
+        def lookup(k: str) -> str:
+            raise KeyError(f"missing {k}")
+
+        return lookup(inputs["k"])
+
+    rec = Recorder(goal="g", agent="a", inputs={"k": "mars"}, clock=FakeClock(),
+                   deterministic=True, capture_env=False, capture_tracebacks=False)
+    with pytest.raises(KeyError):
+        rec.run(failing_key)
+    rep = replay(rec.to_run(), failing_key)
+    assert rep.ok
+    assert rep.replay_run is not None
+    assert diff_runs(rec.to_run(), rep.replay_run).identical
+
+    # Empty-message ValueError replays as ValueError, not ReplayedToolError
+    def empty_val(rec, inputs):
+        @rec.tool
+        def fail() -> None:
+            raise ValueError()
+
+        return fail()
+
+    rec2 = Recorder(goal="g", agent="a", inputs={}, clock=FakeClock(),
+                    deterministic=True, capture_env=False, capture_tracebacks=False)
+    with pytest.raises(ValueError):
+        rec2.run(empty_val)
+    rep2 = replay(rec2.to_run(), empty_val)
+    assert rep2.ok and rep2.replay_run is not None
+    assert rep2.replay_run.of_type("error")[0].data["kind"] == "ValueError"
+
+    # Unanswered tool_call (truncated run) records missing_result divergence
+    rec3 = Recorder(goal="g", agent="a", inputs={}, clock=FakeClock(), deterministic=True, capture_env=False)
+    rec3.start()
+    rec3.emit("tool_call", {"tool": "ping", "args": {}, "call_id": "c1"}, span_id="s1")
+    rep3 = replay(rec3.to_run(), lambda r, inp: r.tool(lambda: "ok", name="ping")())
+    assert not rep3.ok
+    assert any(d.kind == "missing_result" for d in rep3.divergences)
+
+    # Render message for extra_call avoids "recorded seq None"
+    with Recorder(goal="g", agent="a", inputs={}, clock=FakeClock(), deterministic=True, capture_env=False) as rec4:
+        pass
+    rep4 = replay(rec4.to_run(), lambda r, inp: r.tool(lambda: 1, name="extra")())
+    rendered = rep4.render()
+    assert "seq None" not in rendered and "past end of recording" in rendered
+
+
+def test_diff_distinguishes_bool_and_int() -> None:
+    with Recorder(goal="g", agent="a", inputs={}, clock=FakeClock(), deterministic=True, capture_env=False) as a:
+        a.state("flag", True)
+        a.set_outcome(1)
+    with Recorder(goal="g", agent="a", inputs={}, clock=FakeClock(), deterministic=True, capture_env=False) as b:
+        b.state("flag", 1)
+        b.set_outcome(True)
+    d = diff_runs(a.to_run(), b.to_run())
+    assert not d.identical
+    assert any(c.path == "outcome" for c in d.run_changes)
+    assert d.counts["changed"] == 1
+
+
+def test_timeline_clamps_negative_llm_offset_and_survives_span_cycles() -> None:
+    from flight_recorder import loads_run
+
+    text = _lines(
+        _ev(0, "run_start", {"goal": "g", "agent": "a", "inputs": {}}),
+        _ev(1, "span_start", {"name": "self", "attrs": {"note": "line1\nline2 " + "x" * 50}},
+            span_id="s1", parent_id="s1"),
+        _ev(2, "span_start", {"name": "a"}, span_id="sa", parent_id="sb"),
+        _ev(3, "span_start", {"name": "b"}, span_id="sb", parent_id="sa"),
+        _ev(4, "llm_call", {"model": "m", "prompt": "p", "response": "r",
+                            "tokens_in": 1, "tokens_out": 1, "latency_ms": 99999.0}),
+        _ev(5, "run_end", {"status": "success", "outcome": None}),
+    )
+    run = loads_run(text)
+    tree = build_tree(run)
+    llm_node = next(n for _, n in tree.walk() if n.kind == "llm")
+    assert llm_node.offset_ms == 0.0
+    rendered = render_timeline(run, charset="ascii")
+    assert "+-" not in rendered
+    assert "line1\\nline2" in rendered
+
+
+def test_validator_negative_seq_nonfinite_and_unknown_type_parent() -> None:
+    from flight_recorder.validate import validate_events
+
+    rep = validate_events([
+        (1, _ev(-1, "run_start", {"goal": "g", "agent": "a", "inputs": {}})),
+        (2, {**_ev(0, "custom", {}, parent_id="missing_span"), "ts": float("nan")}),
+        (3, _ev(1, "llm_call", {"model": "m", "prompt": "p", "response": "r",
+                                "tokens_in": 1, "tokens_out": 1, "latency_ms": float("inf")})),
+        (4, _ev(2, "run_end", {"status": "success", "outcome": None})),
+    ])
+    err_codes = {i.code for i in rep.errors}
+    warn_codes = {i.code for i in rep.warnings}
+    assert "negative_seq" in err_codes
+    assert "bad_type" in err_codes
+    assert "bad_data_type" in err_codes
+    assert "unknown_parent" in warn_codes

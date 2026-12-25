@@ -99,7 +99,10 @@ def to_jsonable(value: Any, *, _depth: int = 0) -> Any:
     if isinstance(value, (_dt.datetime, _dt.date, _dt.time)):
         return value.isoformat()
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return to_jsonable(dataclasses.asdict(value), _depth=_depth + 1)
+        return {
+            f.name: to_jsonable(getattr(value, f.name), _depth=_depth + 1)
+            for f in dataclasses.fields(value)
+        }
     if hasattr(value, "to_dict") and callable(value.to_dict):
         try:
             return to_jsonable(value.to_dict(), _depth=_depth + 1)
@@ -230,12 +233,19 @@ class Run:
         return self.of_type("llm_call")
 
     def results_by_call_id(self) -> dict[str, Event]:
-        return {str(e.data.get("call_id")): e for e in self.of_type("tool_result")}
+        return {
+            str(cid): e
+            for e in self.of_type("tool_result")
+            if (cid := e.data.get("call_id")) is not None
+        }
 
     def tool_pairs(self) -> list[tuple[Event, Event | None]]:
         """Each ``tool_call`` with its matching ``tool_result`` (or None)."""
         results = self.results_by_call_id()
-        return [(c, results.get(str(c.data.get("call_id")))) for c in self.tool_calls]
+        return [
+            (c, results.get(str(cid)) if (cid := c.data.get("call_id")) is not None else None)
+            for c in self.tool_calls
+        ]
 
     def __len__(self) -> int:
         return len(self.events)
@@ -271,7 +281,10 @@ def parse_lines(lines: Iterable[str], *, tolerant: bool = True) -> tuple[list[Ev
             raise TraceError(f"line {i + 1}: invalid JSON ({exc.msg})") from exc
         if not isinstance(obj, dict):
             raise TraceError(f"line {i + 1}: expected a JSON object")
-        events.append(Event.from_dict(obj))
+        try:
+            events.append(Event.from_dict(obj))
+        except (TypeError, ValueError) as exc:
+            raise TraceError(f"line {i + 1}: invalid event fields ({exc})") from exc
     if events and events[-1].type != "run_end":
         truncated = True
     return events, truncated
@@ -284,6 +297,8 @@ def load_run(path: str | Path, *, tolerant: bool = True) -> Run:
         text = p.read_text(encoding="utf-8")
     except FileNotFoundError:
         raise
+    except UnicodeDecodeError as exc:
+        raise TraceError(f"{p}: not valid UTF-8 ({exc.reason})") from exc
     events, truncated = parse_lines(text.splitlines(), tolerant=tolerant)
     if not events:
         raise TraceError(f"{p}: no events")
@@ -322,7 +337,9 @@ def short(value: Any, width: int = 60) -> str:
         text = repr(value)
     else:
         text = json.dumps(to_jsonable(value), ensure_ascii=False, separators=(",", ":"))
-    text = text.replace("\n", "\\n")
+    text = text.replace("\r", "\\r").replace("\n", "\\n")
     if len(text) > width:
+        if width <= 3:
+            return text[: max(0, width)]
         text = text[: width - 3] + "..."
     return text

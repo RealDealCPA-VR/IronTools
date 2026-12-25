@@ -61,3 +61,40 @@ def test_emails_optional_and_extra_patterns_and_literals() -> None:
 def test_disabled_and_custom_mask() -> None:
     assert Redactor.disabled().redact({"password": "x"}) == {"password": "x"}
     assert Redactor(mask="***").redact_text("password=abcdef") == "password=***"
+
+
+@pytest.mark.parametrize(
+    "text, secret",
+    [
+        ('password="quoted-secret-1"', "quoted-secret-1"),
+        ("api_key='single-quoted-key'", "single-quoted-key"),
+        ('password: "yaml-secret-val"', "yaml-secret-val"),
+    ],
+)
+def test_quoted_password_assignments_redacted(text: str, secret: str) -> None:
+    r = Redactor()
+    out = r.redact_text(text)
+    assert secret not in out
+    assert "[REDACTED:password_assignment]" in out
+
+
+def test_redaction_is_idempotent_on_already_redacted_text() -> None:
+    r1 = Redactor()
+    once = r1.redact_text("api_key=supersecret123")
+    r2 = Redactor()
+    twice = r2.redact_text(once)
+    assert twice == once
+    assert r2.total == 0
+
+
+def test_sensitive_keys_mask_nested_lists_and_dicts() -> None:
+    r = Redactor()
+    data = {
+        "set-cookie": ["session=abc123", "csrf=xyz789"],
+        "credentials": {"user": "admin", "pin": "9876", "empty": ""},
+        "ok_field": ["public"],
+    }
+    out = r.redact(data)
+    assert out["set-cookie"] == ["[REDACTED]", "[REDACTED]"]
+    assert out["credentials"] == {"user": "[REDACTED]", "pin": "[REDACTED]", "empty": ""}
+    assert out["ok_field"] == ["public"]

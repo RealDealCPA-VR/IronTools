@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import importlib
 import importlib.util
 import json
@@ -16,12 +17,41 @@ from .diff import diff_runs
 from .html import render_html
 from .replay import replay
 from .stats import aggregate_stats, render_stats, run_stats
-from .storage import RunStore
+from .storage import ORDER_COLUMNS, RunStore, safe_filename
 from .timeline import build_tree, render_timeline
 from .trace import Run, TraceError, load_run, short, to_jsonable
 from .validate import validate_file
 
-DEFAULT_STORE = os.environ.get("FLIGHT_RECORDER_STORE", ".flight-recorder")
+DEFAULT_STORE = ".flight-recorder"
+
+
+def _default_store() -> str:
+    return os.environ.get("FLIGHT_RECORDER_STORE") or DEFAULT_STORE
+
+
+def _expand_path_args(items: Sequence[str], *, allow_dirs: bool = True) -> list[str]:
+    """Expand shell globs (needed on Windows PowerShell/cmd) and optional directories."""
+    out: list[str] = []
+    for raw in items:
+        p = Path(raw)
+        if p.exists():
+            if allow_dirs and p.is_dir():
+                out.extend(str(f) for f in sorted(p.rglob("*.jsonl")) if f.is_file())
+            else:
+                out.append(raw)
+            continue
+        if glob.has_magic(raw):
+            matches = sorted(glob.glob(raw, recursive=True))
+            if matches:
+                for m in matches:
+                    mp = Path(m)
+                    if allow_dirs and mp.is_dir():
+                        out.extend(str(f) for f in sorted(mp.rglob("*.jsonl")) if f.is_file())
+                    elif mp.is_file():
+                        out.append(m)
+                continue
+        out.append(raw)
+    return out
 
 
 class CLIError(Exception):
@@ -45,10 +75,10 @@ def _load(ref: str, store_dir: str | None) -> Run:
     p = Path(ref)
     if p.exists() and p.is_file():
         return load_run(p)
-    store_path = Path(store_dir or DEFAULT_STORE)
+    store_path = Path(store_dir or _default_store())
     if not store_path.exists():
         raise CLIError(f"{ref!r} is not a file and store {store_path} does not exist")
-    store = RunStore(store_path)
+    store = RunStore(store_path, create=False)
     if len(store) == 0:
         store.reindex()
     try:
@@ -60,11 +90,11 @@ def _load(ref: str, store_dir: str | None) -> Run:
 def _load_agent(spec: str) -> Callable[..., Any]:
     """Load ``package.module:function`` or ``path/to/file.py:function``."""
     target, sep, func = spec.rpartition(":")
-    if not sep or not target or not func:
+    if not sep or not target or not func or any(ch in func for ch in ("/", "\\")):
         raise CLIError(f"--agent must look like module:function or file.py:function, got {spec!r}")
     if target.endswith(".py") or Path(target).exists():
         path = Path(target)
-        if not path.exists():
+        if not path.is_file():
             raise CLIError(f"agent file {path} not found")
         mod_name = f"_fr_agent_{abs(hash(str(path.resolve())))}"
         spec_obj = importlib.util.spec_from_file_location(mod_name, path)
@@ -72,11 +102,15 @@ def _load_agent(spec: str) -> Callable[..., Any]:
             raise CLIError(f"cannot import {path}")
         module = importlib.util.module_from_spec(spec_obj)
         sys.modules[mod_name] = module
-        spec_obj.loader.exec_module(module)
+        try:
+            spec_obj.loader.exec_module(module)
+        except Exception as exc:
+            sys.modules.pop(mod_name, None)
+            raise CLIError(f"failed to load agent file {path}: {exc}") from None
     else:
         try:
             module = importlib.import_module(target)
-        except ImportError as exc:
+        except Exception as exc:
             raise CLIError(f"cannot import {target}: {exc}") from None
     fn = getattr(module, func, None)
     if not callable(fn):
@@ -88,6 +122,8 @@ def _load_agent(spec: str) -> Callable[..., Any]:
 def cmd_record_demo(args: argparse.Namespace) -> int:
     scenarios = sorted(SCENARIOS) if args.scenario == "all" else [args.scenario]
     store = RunStore(args.store) if args.store else None
+    if store is None and len(scenarios) > 1 and Path(args.out).suffix == ".jsonl":
+        raise CLIError("--out must be a directory (not a .jsonl file) when --scenario all")
     results = []
     for sc in scenarios:
         path: Path | None = None
@@ -110,10 +146,12 @@ def cmd_record_demo(args: argparse.Namespace) -> int:
 
 
 def cmd_list(args: argparse.Namespace) -> int:
-    root = Path(args.store or DEFAULT_STORE)
+    if args.limit is not None and args.limit < 0:
+        raise CLIError("--limit must be >= 0")
+    root = Path(args.store or _default_store())
     if not root.exists():
         raise CLIError(f"store {root} does not exist (record a run or pass --store)")
-    store = RunStore(root)
+    store = RunStore(root, create=False)
     if args.reindex or len(store) == 0:
         store.reindex()
     rows = store.query(status=args.status, agent=args.agent, goal_contains=args.goal,
@@ -134,6 +172,8 @@ def cmd_list(args: argparse.Namespace) -> int:
 
 
 def cmd_show(args: argparse.Namespace) -> int:
+    if args.limit < 0:
+        raise CLIError("--limit must be >= 0")
     run = _load(args.run, args.store)
     if args.json:
         _print_json({
@@ -162,6 +202,8 @@ def cmd_show(args: argparse.Namespace) -> int:
 
 
 def cmd_timeline(args: argparse.Namespace) -> int:
+    if args.depth is not None and args.depth < 1:
+        raise CLIError("--depth must be >= 1")
     run = _load(args.run, args.store)
     if args.json:
         _print_json(build_tree(run).to_dict())
@@ -174,9 +216,9 @@ def cmd_timeline(args: argparse.Namespace) -> int:
 
 def cmd_html(args: argparse.Namespace) -> int:
     run = _load(args.run, args.store)
-    out = Path(args.output or f"{run.run_id}.html")
+    out = Path(args.output or f"{safe_filename(run.run_id)}.html")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render_html(run), encoding="utf-8")
+    out.write_text(render_html(run), encoding="utf-8", newline="\n")
     if args.json:
         _print_json({"run_id": run.run_id, "path": str(out), "bytes": out.stat().st_size})
     else:
@@ -197,12 +239,15 @@ def cmd_diff(args: argparse.Namespace) -> int:
 
 def cmd_stats(args: argparse.Namespace) -> int:
     if args.runs:
-        runs = [_load(r, args.store) for r in args.runs]
+        expanded = _expand_path_args(args.runs, allow_dirs=True)
+        if not expanded:
+            raise CLIError("no runs matched")
+        runs = [_load(r, args.store) for r in expanded]
     else:
-        root = Path(args.store or DEFAULT_STORE)
+        root = Path(args.store or _default_store())
         if not root.exists():
             raise CLIError(f"no runs given and store {root} does not exist")
-        store = RunStore(root)
+        store = RunStore(root, create=False)
         if len(store) == 0:
             store.reindex()
         runs = list(store.runs())
@@ -217,13 +262,7 @@ def cmd_stats(args: argparse.Namespace) -> int:
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    files: list[Path] = []
-    for f in args.files:
-        p = Path(f)
-        if p.is_dir():
-            files.extend(sorted(p.rglob("*.jsonl")))
-        else:
-            files.append(p)
+    files = [Path(f) for f in _expand_path_args(args.files, allow_dirs=True)]
     if not files:
         raise CLIError("no files to validate")
     reports = [validate_file(p, strict_types=args.strict_types) for p in files]
@@ -277,7 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--goal", help="substring of the goal (case-insensitive)")
     sp.add_argument("--min-duration", type=float, help="minimum duration in ms")
     sp.add_argument("--errors", action="store_true", default=None, help="only runs with error events")
-    sp.add_argument("--order", default="started")
+    sp.add_argument("--order", default="started", choices=sorted(ORDER_COLUMNS))
     sp.add_argument("--desc", action="store_true")
     sp.add_argument("--limit", type=int)
     sp.add_argument("--reindex", action="store_true", help="rebuild the index from files first")
@@ -350,6 +389,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     except CLIError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    except (TraceError, FileNotFoundError) as exc:
+    except (TraceError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

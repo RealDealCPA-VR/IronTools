@@ -17,6 +17,7 @@ diffed against the original.
 """
 from __future__ import annotations
 
+import ast
 import builtins
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -162,7 +163,10 @@ class ReplayReport:
             lines.append(f"    recorded: {short(self.recorded_outcome, 100)}")
             lines.append(f"    replay:   {short(self.replay_outcome, 100)}")
         if self.divergences:
-            lines.append(f"  first divergence at recorded seq {self.first_divergence_seq}")
+            if self.first_divergence_seq is not None:
+                lines.append(f"  first divergence at recorded seq {self.first_divergence_seq}")
+            else:
+                lines.append("  first divergence past end of recording")
             missing = [d for d in self.divergences if d.kind == "missing_call"]
             others = [d for d in self.divergences if d.kind != "missing_call"]
             for d in others:
@@ -176,10 +180,18 @@ class ReplayReport:
 
 def _builtin_exception(error: str | None) -> BaseException:
     text = error or "recorded tool failure"
-    kind, _, msg = text.partition(": ")
+    kind, sep, msg = text.partition(": ")
     exc_type = getattr(builtins, kind, None)
-    if isinstance(exc_type, type) and issubclass(exc_type, Exception) and msg:
+    if isinstance(exc_type, type) and issubclass(exc_type, Exception) and (sep or not msg):
         try:
+            if not msg:
+                return exc_type()
+            if exc_type is KeyError:
+                try:
+                    unquoted = ast.literal_eval(msg)
+                except (SyntaxError, ValueError):
+                    unquoted = msg
+                return KeyError(unquoted)
             return exc_type(msg)
         except Exception:  # pragma: no cover - exotic constructors
             pass
@@ -338,8 +350,14 @@ class Replayer(Recorder):
             return fn(*args, **kwargs)
         res = item.result
         if res is None:
-            raise DivergenceError(Divergence("missing_result", item.seq, None, item.describe(), None,
-                                             "recording has no tool_result for this call"))
+            self._diverge(
+                Divergence(
+                    "missing_result", item.seq, self._seq - 1, item.describe(), None,
+                    "recording has no tool_result for this call",
+                ),
+                fatal=True,
+            )
+            assert False, "unreachable"  # pragma: no cover
         if res.data.get("ok", True):
             return res.data.get("output")
         raise _builtin_exception(res.data.get("error"))

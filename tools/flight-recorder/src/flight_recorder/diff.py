@@ -174,8 +174,6 @@ def to_steps(run: Run) -> list[Step]:
 
 def field_changes(a: Any, b: Any, path: str = "") -> list[FieldChange]:
     """Recursive structural diff returning leaf-level changes."""
-    if a == b:
-        return []
     if isinstance(a, dict) and isinstance(b, dict):
         out: list[FieldChange] = []
         for k in sorted(set(a) | set(b), key=str):
@@ -192,6 +190,10 @@ def field_changes(a: Any, b: Any, path: str = "") -> list[FieldChange]:
         for i, (x, y) in enumerate(zip(a, b)):
             out.extend(field_changes(x, y, f"{path}[{i}]"))
         return out
+    if isinstance(a, bool) != isinstance(b, bool):
+        return [FieldChange(path or "value", a, b)]
+    if a == b:
+        return []
     return [FieldChange(path or "value", a, b)]
 
 

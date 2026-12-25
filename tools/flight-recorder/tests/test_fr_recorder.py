@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import subprocess
 import sys
 import textwrap
+import threading
+import types
 from pathlib import Path
 
 import pytest
 
-from flight_recorder import FakeClock, Recorder, Redactor, load_run, validate_file
+from flight_recorder import FakeClock, Recorder, Redactor, TraceError, load_run, loads_run, to_jsonable, validate_file
 from flight_recorder.demo import SCENARIOS, record_demo
+from flight_recorder.trace import short
 from flight_recorder.validate import validate_events
 
 SRC = Path(__file__).resolve().parents[1] / "src"
@@ -275,3 +279,73 @@ def test_truncated_last_line_is_tolerated(tmp_path: Path) -> None:
     run = load_run(p)
     assert run.truncated and len(run.events) == 3
     json.loads(text.splitlines()[0])
+
+
+def test_to_jsonable_handles_unpickleable_and_cyclic_dataclasses() -> None:
+    @dataclasses.dataclass
+    class Node:
+        name: str
+        lock: threading.Lock = dataclasses.field(default_factory=threading.Lock)
+        child: "Node | None" = None
+
+    node = Node("root")
+    node.child = node
+    out = to_jsonable(node)
+    assert out["name"] == "root"
+    assert isinstance(out["lock"], str)
+    assert isinstance(out["child"], dict)
+
+
+def test_load_run_rejects_bad_fields_and_binary_files(tmp_path: Path) -> None:
+    with pytest.raises(TraceError, match="invalid event fields"):
+        loads_run('{"v":1,"run_id":"r","seq":"bad","ts":1.0,"type":"run_start","data":{}}\n')
+    with pytest.raises(TraceError, match="invalid event fields"):
+        loads_run('{"v":null,"run_id":"r","seq":0,"ts":1.0,"type":"run_start","data":{}}\n')
+    bad_bin = tmp_path / "binary.jsonl"
+    bad_bin.write_bytes(b"\xff\xfe\x00\x01")
+    with pytest.raises(TraceError, match="UTF-8"):
+        load_run(bad_bin)
+
+
+def test_short_escapes_cr_and_handles_tiny_width() -> None:
+    assert "\\r\\n" in short("a\r\nb", 40)
+    assert short("abcdef", 3) == "'ab"
+    assert short("abcdef", 0) == ""
+
+
+def test_wrap_llm_usage_object_and_ignores_bool_tokens() -> None:
+    rec = make()
+    resp = types.SimpleNamespace(
+        text="answer",
+        usage=types.SimpleNamespace(input_tokens=19, output_tokens=5),
+    )
+    with rec:
+        llm1 = rec.wrap_llm(lambda p: resp, model="sdk-obj")
+        llm2 = rec.wrap_llm(lambda p: {"text": "hi", "tokens_in": True, "tokens_out": False}, model="bool-tok")
+        assert llm1("prompt") is resp
+        llm2("hello world")
+    calls = rec.to_run().llm_calls
+    assert (calls[0].data["tokens_in"], calls[0].data["tokens_out"]) == (19, 5)
+    assert calls[1].data["tokens_in"] == 3 and not isinstance(calls[1].data["tokens_in"], bool)
+    assert calls[1].data["tokens_out"] == 1 and not isinstance(calls[1].data["tokens_out"], bool)
+
+
+def test_state_after_end_raises_without_mutating() -> None:
+    rec = make()
+    with rec:
+        rec.state("k", 1)
+    with pytest.raises(RuntimeError):
+        rec.state("k", 2)
+    assert rec.get_state("k") == 1
+
+
+def test_start_closes_file_if_clock_fails(tmp_path: Path) -> None:
+    def boom() -> float:
+        raise RuntimeError("clock failed")
+
+    out = tmp_path / "fail_start.jsonl"
+    rec = Recorder(goal="g", agent="a", path=out, clock=boom, deterministic=True, capture_env=False)
+    with pytest.raises(RuntimeError, match="clock failed"):
+        rec.start()
+    assert rec._writer is None and not rec._started
+    out.unlink()  # would fail with PermissionError on Windows if file handle leaked

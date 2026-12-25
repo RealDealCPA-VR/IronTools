@@ -2,7 +2,7 @@
 
 **A black box for AI agents: record every decision, tool call, LLM call and state change as IronTrace, then inspect, diff and replay it deterministically.**
 
-![python](https://img.shields.io/badge/python-3.10%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen) ![tests](https://img.shields.io/badge/tests-70%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
+![python](https://img.shields.io/badge/python-3.10%2B-blue) ![deps](https://img.shields.io/badge/dependencies-stdlib--only-brightgreen) ![tests](https://img.shields.io/badge/tests-87%20passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ## What and why
 
@@ -95,9 +95,11 @@ run demo-invoice-failure  'Total the invoices in a directory and write a report'
 |- +   1.0ms  observe  config: 'loaded model config: api_key=[REDACTED:passwor...
 |- +   2.0ms  decide   List the invoice directory before reading anything -> list_files
 |- +   3.0ms  tool     list_files({"path":"./bad"})  ok  (4.0ms)  -> ["a.json","c.json"]
+|- +  10.0ms  state    pending_files: null -> ["a.json","c.json"]
 |- +  11.0ms  span     extract_amounts files=2  ERR  (438.0ms)
-|  |- +  13.0ms  tool     read_file({"path":"./bad/a.json"})  ok  (3.0ms)  -> '{"amount": "10.00", ...
+|  |- +  13.0ms  tool     read_file({"path":"./bad/a.json"})  ok  (3.0ms)  -> '{"amount": "10.00", "currency": "USD", "invoice": "A-100...
 |  |- +  20.0ms  llm      demo-llm 'Extract the invoice amount as a plai...  ok  (421.0ms)  -> '10.00' [35/1 tok]
+|  |- + 442.0ms  state    amounts: null -> [10.0]
 |  `- + 443.0ms  tool     read_file({"path":"./bad/c.json"})  ERR  (3.0ms)  -> ValueError: corrupt invoice file c.json
 |     `- + 449.0ms  ERROR    ValueError: corrupt invoice file c.json
 `- + 452.0ms  end      run_end failure  ERR  (ValueError: corrupt invoice file c.json)
