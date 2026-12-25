@@ -29,6 +29,7 @@ EXPECTED_MCP_TOOLS = {
     "flight_recorder_validate",
     "flight_recorder_timeline",
     "flight_recorder_diff",
+    "flight_recorder_import",
     "objective_verifier_check_trace",
     "objective_verifier_verify",
     "code_indexer_search",
@@ -39,6 +40,9 @@ EXPECTED_MCP_TOOLS = {
     "context_optimizer_pack",
     "knowledge_compiler_compile",
     "gui_mapper_export_tools",
+    "gui_mapper_tree",
+    "experiment_engine_gate",
+    "decision_distiller_rules",
     "workflow_distiller_analyze",
     "exception_engine_analyze",
 }
@@ -98,15 +102,22 @@ def test_mcp_lifecycle_and_errors(irontools_repo_root: Path) -> None:
     assert tl is not None
     tool_names = {t["name"] for t in tl["result"]["tools"]}
     assert tool_names == EXPECTED_MCP_TOOLS
-    assert len(MCP_TOOL_DEFINITIONS) == 16
+    assert len(MCP_TOOL_DEFINITIONS) == 20
     for t in tl["result"]["tools"]:
         assert t["inputSchema"]["type"] == "object"
+
+    # Verify code_indexer_search advertises polyglot lang enum + respect_gitignore
+    ci_schema = next(t for t in tl["result"]["tools"] if t["name"] == "code_indexer_search")["inputSchema"]
+    for expected_lang in ("python", "js", "ts", "go", "rust", "java", "csharp"):
+        assert expected_lang in ci_schema["properties"]["lang"]["enum"]
+    assert ci_schema["properties"]["respect_gitignore"]["type"] == "boolean"
+    assert ci_schema["properties"]["respect_gitignore"]["default"] is True
 
     # Resources list & read
     rl = srv.handle_one({"jsonrpc": "2.0", "id": 4, "method": "resources/list"})
     assert rl is not None
     uris = {r["uri"] for r in rl["result"]["resources"]}
-    assert uris == {"irontools://catalog", "irontools://irontrace-spec"}
+    assert uris == {"irontools://catalog", "irontools://irontrace-spec", "irontools://irontrace-schema"}
 
     cat = srv.handle_one(
         {"jsonrpc": "2.0", "id": 5, "method": "resources/read", "params": {"uri": "irontools://catalog"}}
@@ -121,6 +132,15 @@ def test_mcp_lifecycle_and_errors(irontools_repo_root: Path) -> None:
     assert spec is not None
     assert "IronTrace" in spec["result"]["contents"][0]["text"]
     assert "run_start" in spec["result"]["contents"][0]["text"]
+
+    schema_res = srv.handle_one(
+        {"jsonrpc": "2.0", "id": 61, "method": "resources/read", "params": {"uri": "irontools://irontrace-schema"}}
+    )
+    assert schema_res is not None
+    schema_doc = json.loads(schema_res["result"]["contents"][0]["text"])
+    assert schema_doc["$schema"].endswith("2020-12/schema")
+    assert set(schema_doc["required"]) == {"v", "run_id", "seq", "ts", "type", "data"}
+    assert "runStartData" in schema_doc["$defs"]
 
     # Error handling
     assert srv.handle_one({"jsonrpc": "2.0", "id": 7, "method": "no/such/method"})["error"]["code"] == METHOD_NOT_FOUND
@@ -264,10 +284,10 @@ def test_mcp_framing_resilience_stdout_isolation_and_bool_rejection(irontools_re
 
 
 # ---------------------------------------------------------------------------
-# All 16 MCP tools end-to-end tests
+# All 20 MCP tools end-to-end tests
 # ---------------------------------------------------------------------------
 
-def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
+def test_mcp_all_20_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     srv = IronToolsMcpServer(workspace=irontools_repo_root)
 
     # 1. irontools_doctor
@@ -295,7 +315,21 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     assert "status" in diff
     assert "rendered" in diff
 
-    # 5. objective_verifier_check_trace
+    # 5. flight_recorder_import (auto-detect OTel sample, in-memory)
+    fr_imp = _parse_tool_json(
+        _call_tool(
+            srv,
+            "flight_recorder_import",
+            {"path": "tools/flight-recorder/examples/imports/otel_sample.json", "format": "auto"},
+        )
+    )
+    assert fr_imp["detected_format"] == "otel"
+    assert fr_imp["validation"]["ok"] is True
+    assert fr_imp["event_count"] >= 2
+    assert len(fr_imp["events"]) == fr_imp["event_count"]
+    assert fr_imp["output_path"] is None
+
+    # 6. objective_verifier_check_trace
     ov_cc = _parse_tool_json(
         _call_tool(
             srv,
@@ -305,7 +339,7 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     )
     assert ov_cc["discrepancy"] is True
 
-    # 6. objective_verifier_verify
+    # 7. objective_verifier_verify
     sample_file = tmp_path / "hello.txt"
     sample_file.write_text("hello irontools\n", encoding="utf-8")
     ov_v = _parse_tool_json(
@@ -317,30 +351,31 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     )
     assert ov_v["verdict"] == "ACHIEVED"
 
-    # 7. code_indexer_search
+    # 8. code_indexer_search
     py_repo = "tools/code-indexer/examples/inventory_py"
     ci_s = _parse_tool_json(_call_tool(srv, "code_indexer_search", {"repo": py_repo, "query": "discount price"}))
     assert ci_s["symbols_indexed"] > 0
+    assert ci_s["respect_gitignore"] is True
     assert len(ci_s["hits"]) > 0
 
-    # 8. code_indexer_cycles
+    # 9. code_indexer_cycles
     ci_c = _parse_tool_json(_call_tool(srv, "code_indexer_cycles", {"repo": py_repo}))
     assert "cycle_count" in ci_c
     assert isinstance(ci_c["cycles"], list)
 
-    # 9. code_indexer_impact
+    # 10. code_indexer_impact
     ci_i = _parse_tool_json(
         _call_tool(srv, "code_indexer_impact", {"repo": py_repo, "symbol": "apply_discount", "depth": 3})
     )
     assert len(ci_i["matched"]) >= 1
     assert "impact" in ci_i
 
-    # 10. state_inspector_snapshot (fast subset)
+    # 11. state_inspector_snapshot (fast subset)
     si_s = _parse_tool_json(_call_tool(srv, "state_inspector_snapshot", {"collectors": ["system", "git"]}))
     assert "summary" in si_s
     assert "snapshot" in si_s
 
-    # 11. state_inspector_diff
+    # 12. state_inspector_diff
     si_d = _parse_tool_json(
         _call_tool(
             srv,
@@ -353,7 +388,7 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     )
     assert isinstance(si_d, dict)
 
-    # 12. context_optimizer_pack
+    # 13. context_optimizer_pack
     co_p = _parse_tool_json(
         _call_tool(
             srv,
@@ -369,14 +404,14 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     assert co_p["tokens_used"] <= 600
     assert co_p["packed"]
 
-    # 13. knowledge_compiler_compile
+    # 14. knowledge_compiler_compile
     kc_c = _parse_tool_json(
         _call_tool(srv, "knowledge_compiler_compile", {"paths": ["tools/knowledge-compiler/examples"]})
     )
     assert kc_c["procedures_count"] > 0
     assert "mcp" in kc_c
 
-    # 14. gui_mapper_export_tools
+    # 15. gui_mapper_export_tools
     gm_mcp = _parse_tool_json(
         _call_tool(
             srv,
@@ -394,7 +429,129 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     )
     assert gm_oai["count"] == gm_mcp["count"]
 
-    # 15. workflow_distiller_analyze
+    # 16. gui_mapper_tree (HTML and desktop UIA)
+    gm_tree = _parse_tool_json(
+        _call_tool(
+            srv,
+            "gui_mapper_tree",
+            {"path": "tools/gui-mapper/examples/web/login.html"},
+        )
+    )
+    assert gm_tree["total_elements"] > 0
+    assert gm_tree["interactive_count"] > 0
+    assert gm_tree["tree"]["schema"] == "irontools.gui-mapper/tree"
+    gm_desktop = _parse_tool_json(
+        _call_tool(
+            srv,
+            "gui_mapper_tree",
+            {"path": "tools/gui-mapper/examples/desktop/calculator-uia.json", "include_tree": False},
+        )
+    )
+    assert gm_desktop["interactive_count"] > 0
+    assert "tree" not in gm_desktop
+
+    # 17. experiment_engine_gate (real run_experiment output + policy edge cases)
+    from irontools.registry import import_tool
+
+    ee_exp = import_tool("experiment-engine")
+    real_exp_res = ee_exp.run_experiment(
+        irontools_repo_root / "tools" / "experiment-engine" / "examples" / "sorting" / "experiment.json",
+        trials=2,
+        warmup=0,
+        mode="serial",
+    )
+    real_exp_path = tmp_path / "real_sorting_results.json"
+    ee_exp.save_results(real_exp_res, real_exp_path)
+    eg_real = _parse_tool_json(_call_tool(srv, "experiment_engine_gate", {"path": str(real_exp_path)}))
+    assert eg_real["verdict"] == "PASS"
+    assert eg_real["passed"] is True
+    assert len(eg_real["leaderboard"]) >= 2
+
+    exp_results = {
+        "experiment": {"name": "demo-sort", "trials": 4, "warmup": 0, "selection": {"correctness_threshold": 0.9}},
+        "input_integrity": True,
+        "records": [],
+        "decision": {
+            "status": "winner",
+            "winner": "fast_sort",
+            "tied": [],
+            "ranking": ["fast_sort", "buggy_sort"],
+            "justification": "fast_sort won significantly",
+            "gate": {
+                "fast_sort": {"rate": 1.0, "correct": 4, "total": 4, "errors": 0, "passed": True, "first_failure": ""},
+                "buggy_sort": {"rate": 0.5, "correct": 2, "total": 4, "errors": 2, "passed": False, "first_failure": "boom"},
+            },
+        },
+        "summaries": {
+            "fast_sort": {"trials": 4, "correct": 4, "errors": {}, "metrics": {}},
+            "buggy_sort": {"trials": 4, "correct": 2, "errors": {"err": 2}, "metrics": {}},
+        },
+    }
+    exp_res_path = tmp_path / "exp_results.json"
+    exp_res_path.write_text(json.dumps(exp_results), encoding="utf-8")
+    eg_pass = _parse_tool_json(
+        _call_tool(
+            srv,
+            "experiment_engine_gate",
+            {"path": str(exp_res_path), "candidate": "fast_sort", "require_winner": True, "max_failure_rate": 0.05},
+        )
+    )
+    assert eg_pass["verdict"] == "PASS"
+    assert eg_pass["passed"] is True
+    assert eg_pass["winner"] == "fast_sort"
+    assert eg_pass["reasons"] == []
+
+    eg_fail = _parse_tool_json(
+        _call_tool(
+            srv,
+            "experiment_engine_gate",
+            {"path": str(exp_res_path), "fail_on_gated": True, "max_failure_rate": 0.1},
+        )
+    )
+    assert eg_fail["verdict"] == "FAIL"
+    assert eg_fail["passed"] is False
+    assert any("gated-out" in r for r in eg_fail["reasons"])
+    assert any("failure rate" in r for r in eg_fail["reasons"])
+
+    eg_missing_cand = _parse_tool_json(
+        _call_tool(srv, "experiment_engine_gate", {"path": str(exp_res_path), "candidate": "nonexistent"})
+    )
+    assert eg_missing_cand["verdict"] == "FAIL"
+    assert any("not found" in r for r in eg_missing_cand["reasons"])
+
+    # 18. decision_distiller_rules (train from CSV and load saved model)
+    csv_path = tmp_path / "tiny_decisions.csv"
+    rows = ["amount,category,decision"]
+    for i in range(12):
+        rows.append(f"{50 + i * 5},office,approve")
+        rows.append(f"{5000 + i * 100},travel,reject")
+    csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    dd_trained = _parse_tool_json(
+        _call_tool(
+            srv,
+            "decision_distiller_rules",
+            {"data": str(csv_path), "label": "decision", "target_accuracy": 0.9},
+        )
+    )
+    assert dd_trained["mode"] == "trained"
+    assert dd_trained["rules_count"] >= 2
+    assert "IF " in dd_trained["rules_text"]
+    assert dd_trained["coverage"] is not None
+    assert dd_trained["cv_accuracy"] >= 0.8
+
+    # Save a model and reload via decision_distiller_rules
+    dd_mod = import_tool("decision-distiller")
+    ds_obj = dd_mod.load_dataset(csv_path, label="decision")
+    saved_model_path = tmp_path / "saved_model.json"
+    dd_mod.DecisionModel.train(ds_obj, seed=0, target_accuracy=0.9).save(saved_model_path)
+    dd_loaded = _parse_tool_json(
+        _call_tool(srv, "decision_distiller_rules", {"model": str(saved_model_path)})
+    )
+    assert dd_loaded["mode"] == "loaded"
+    assert dd_loaded["rules_count"] == dd_trained["rules_count"]
+    assert set(dd_loaded["classes"]) == {"approve", "reject"}
+
+    # 19. workflow_distiller_analyze
     wd_a = _parse_tool_json(
         _call_tool(
             srv,
@@ -407,7 +564,7 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     )
     assert wd_a["totals"]["saved"]["calls"] > 0
 
-    # 16. exception_engine_analyze
+    # 20. exception_engine_analyze
     ee_a = _parse_tool_json(_call_tool(srv, "exception_engine_analyze", {"path": trace_fail}))
     assert ee_a["total_events"] >= 1
     assert ee_a["cluster_count"] >= 1
@@ -417,6 +574,150 @@ def test_mcp_all_16_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     err_res = _call_tool(srv, "flight_recorder_validate", {"path": "does_not_exist_9999.jsonl"})
     assert err_res["isError"] is True
     assert "error" in json.loads(err_res["content"][0]["text"])
+
+
+def test_mcp_code_indexer_polyglot_and_gitignore(tmp_path: Path) -> None:
+    repo = tmp_path / "poly_repo"
+    repo.mkdir()
+    (repo / ".gitignore").write_text("ignored_dir/\n*.gen.py\n", encoding="utf-8")
+    (repo / "ignored_dir").mkdir()
+    (repo / "ignored_dir" / "secret_calc.py").write_text(
+        "def hidden_payroll_formula(x):\n    return x * 2\n", encoding="utf-8"
+    )
+    (repo / "auto.gen.py").write_text("def generated_stub():\n    return 1\n", encoding="utf-8")
+    (repo / "app.py").write_text("def py_compute_tax(amount):\n    return amount * 0.1\n", encoding="utf-8")
+    (repo / "web.js").write_text("export function jsComputeTax(amount) { return amount * 0.1; }\n", encoding="utf-8")
+    (repo / "typed.ts").write_text("export function tsComputeTax(amount: number): number { return amount * 0.1; }\n", encoding="utf-8")
+    (repo / "svc.go").write_text("package svc\n\nfunc GoComputeTax(amount float64) float64 { return amount * 0.1 }\n", encoding="utf-8")
+    (repo / "lib.rs").write_text("pub fn rust_compute_tax(amount: f64) -> f64 { amount * 0.1 }\n", encoding="utf-8")
+    (repo / "Tax.java").write_text("public class TaxService { public double javaComputeTax(double amount) { return amount * 0.1; } }\n", encoding="utf-8")
+    (repo / "Tax.cs").write_text("namespace Billing { public class TaxCalc { public double CSharpComputeTax(double amount) => amount * 0.1; } }\n", encoding="utf-8")
+
+    srv = IronToolsMcpServer(workspace=tmp_path)
+
+    # Default respect_gitignore=True hides ignored_dir/secret_calc.py
+    r_ignored = _parse_tool_json(
+        _call_tool(srv, "code_indexer_search", {"repo": "poly_repo", "query": "hidden_payroll_formula"})
+    )
+    assert r_ignored["respect_gitignore"] is True
+    assert all(h["name"] != "hidden_payroll_formula" for h in r_ignored["hits"])
+
+    # respect_gitignore=False reveals ignored_dir/secret_calc.py
+    r_unignored = _parse_tool_json(
+        _call_tool(
+            srv,
+            "code_indexer_search",
+            {"repo": "poly_repo", "query": "hidden_payroll_formula", "respect_gitignore": False},
+        )
+    )
+    assert r_unignored["respect_gitignore"] is False
+    assert any(h["name"] == "hidden_payroll_formula" for h in r_unignored["hits"])
+
+    # Polyglot lang filters including js/ts aliases
+    for lang_arg, expected_sym in (
+        ("python", "py_compute_tax"),
+        ("js", "jsComputeTax"),
+        ("ts", "tsComputeTax"),
+        ("go", "GoComputeTax"),
+        ("rust", "rust_compute_tax"),
+        ("java", "javaComputeTax"),
+        ("csharp", "CSharpComputeTax"),
+    ):
+        res = _parse_tool_json(
+            _call_tool(
+                srv,
+                "code_indexer_search",
+                {"repo": "poly_repo", "query": expected_sym, "lang": lang_arg},
+            )
+        )
+        assert any(h["name"] == expected_sym for h in res["hits"]), f"missing {expected_sym} for lang={lang_arg}: {res}"
+
+    # Invalid lang & non-bool respect_gitignore fail cleanly
+    assert _call_tool(srv, "code_indexer_search", {"repo": "poly_repo", "query": "tax", "lang": "cobol"})["isError"] is True
+    assert _call_tool(srv, "code_indexer_search", {"repo": "poly_repo", "query": "tax", "respect_gitignore": "yes"})["isError"] is True
+
+
+def test_mcp_flight_recorder_import_formats_and_confinement(
+    irontools_repo_root: Path, tmp_path: Path
+) -> None:
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    srv = IronToolsMcpServer(workspace=ws)
+
+    # Import all 6 real-world formats via inline text + confined output write
+    imports_dir = irontools_repo_root / "tools" / "flight-recorder" / "examples" / "imports"
+    samples = [
+        ("otel_sample.json", "otel"),
+        ("openai_sample.json", "openai"),
+        ("anthropic_sample.json", "anthropic"),
+        ("gemini_sample.json", "gemini"),
+        ("claude_code_sample.jsonl", "claude-code"),
+        ("langgraph_sample.json", "langgraph"),
+    ]
+    for fname, expected_fmt in samples:
+        raw_text = (imports_dir / fname).read_text(encoding="utf-8")
+        out_rel = f"out/{expected_fmt}.jsonl"
+        res = _parse_tool_json(
+            _call_tool(
+                srv,
+                "flight_recorder_import",
+                {"text": raw_text, "format": "auto", "output": out_rel, "include_events": False},
+            )
+        )
+        assert res["detected_format"] == expected_fmt
+        assert res["validation"]["ok"] is True
+        assert "events" not in res
+        written = ws / out_rel
+        assert written.is_file()
+        assert Path(res["output_path"]).resolve() == written.resolve()
+
+    # Path traversal in output must be blocked
+    escape_res = _call_tool(
+        srv,
+        "flight_recorder_import",
+        {
+            "text": (imports_dir / "openai_sample.json").read_text(encoding="utf-8"),
+            "output": "../escaped.jsonl",
+        },
+    )
+    assert escape_res["isError"] is True
+    assert "escapes workspace" in json.loads(escape_res["content"][0]["text"])["error"]
+    assert not (tmp_path / "escaped.jsonl").exists()
+
+    # URL scheme rejected in gui_mapper_tree (no SSRF)
+    ssrf_res = _call_tool(srv, "gui_mapper_tree", {"path": "http://127.0.0.1:9222/json"})
+    assert ssrf_res["isError"] is True
+
+
+def test_mcp_wheel_installed_resources_without_repo_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import irontools.mcp_server as mcp_mod
+
+    monkeypatch.setattr(mcp_mod, "find_repo_root", lambda start=None: None)
+    srv = IronToolsMcpServer(workspace=tmp_path)
+
+    spec_resp = srv.handle_one(
+        {"jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": {"uri": "irontools://irontrace-spec"}}
+    )
+    assert spec_resp is not None
+    assert "IronTrace v1 Specification" in spec_resp["result"]["contents"][0]["text"]
+
+    schema_resp = srv.handle_one(
+        {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": "irontools://irontrace-schema"}}
+    )
+    assert schema_resp is not None
+    schema_obj = json.loads(schema_resp["result"]["contents"][0]["text"])
+    assert schema_obj["$schema"].endswith("2020-12/schema")
+    assert set(schema_obj["required"]) == {"v", "run_id", "seq", "ts", "type", "data"}
+    assert "runStartData" in schema_obj["$defs"]
+    assert len(schema_obj["allOf"]) == 11
+
+    cat_resp = srv.handle_one(
+        {"jsonrpc": "2.0", "id": 3, "method": "resources/read", "params": {"uri": "irontools://catalog"}}
+    )
+    assert cat_resp is not None
+    assert len(json.loads(cat_resp["result"]["contents"][0]["text"])["tools"]) == 15
 
 
 # ---------------------------------------------------------------------------
@@ -457,7 +758,7 @@ def test_mcp_real_stdio_subprocess_session(irontools_repo_root: Path) -> None:
 
         send({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
         r3 = recv()
-        assert len(r3["result"]["tools"]) == 16
+        assert len(r3["result"]["tools"]) == 20
 
         send(
             {

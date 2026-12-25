@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib
 import io
 import json
+import math
 import platform
 import sys
 import traceback
+from collections import Counter
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
@@ -50,6 +53,234 @@ Core event types:
 - `run_end`: status (success | failure | aborted), outcome, summary (optional)
 """
 
+_FALLBACK_IRONTRACE_SCHEMA: str = json.dumps(
+    {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "https://raw.githubusercontent.com/RealDealCPA-VR/IronTools/main/docs/irontrace.v1.schema.json",
+        "title": "IronTrace v1 Event",
+        "description": (
+            "Canonical JSON Schema (Draft 2020-12) for one JSONL event line in an IronTrace v1 agent run. "
+            "One file represents one run: line 1 is a run_start event and the last line of a completed run "
+            "is a run_end event."
+        ),
+        "type": "object",
+        "required": ["v", "run_id", "seq", "ts", "type", "data"],
+        "additionalProperties": True,
+        "properties": {
+            "v": {"type": "integer", "const": 1},
+            "run_id": {"type": "string", "minLength": 1},
+            "seq": {"type": "integer", "minimum": 0},
+            "ts": {"type": "number"},
+            "type": {"type": "string", "minLength": 1},
+            "span_id": {"type": ["string", "null"]},
+            "parent_id": {"type": ["string", "null"]},
+            "data": {"type": "object", "additionalProperties": True},
+        },
+        "allOf": [
+            {
+                "if": {"properties": {"type": {"const": "run_start"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/runStartData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "decision"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/decisionData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "llm_call"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/llmCallData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "tool_call"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/toolCallData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "tool_result"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/toolResultData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "state_change"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/stateChangeData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "observation"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/observationData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "error"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/errorData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "run_end"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/runEndData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "span_start"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/spanStartData"}}},
+            },
+            {
+                "if": {"properties": {"type": {"const": "span_end"}}, "required": ["type"]},
+                "then": {"properties": {"data": {"$ref": "#/$defs/spanEndData"}}},
+            },
+        ],
+        "$defs": {
+            "coreEventType": {
+                "type": "string",
+                "enum": [
+                    "run_start",
+                    "decision",
+                    "llm_call",
+                    "tool_call",
+                    "tool_result",
+                    "state_change",
+                    "observation",
+                    "error",
+                    "run_end",
+                ],
+            },
+            "extensionEventType": {"type": "string", "enum": ["span_start", "span_end"]},
+            "runStatus": {"type": "string", "enum": ["success", "failure", "aborted"]},
+            "promptMessage": {
+                "type": "object",
+                "additionalProperties": True,
+                "properties": {"role": {"type": "string"}, "content": {}},
+            },
+            "runStartData": {
+                "type": "object",
+                "required": ["goal", "agent", "inputs"],
+                "additionalProperties": True,
+                "properties": {
+                    "goal": {"type": "string"},
+                    "agent": {"type": "string"},
+                    "inputs": {"type": "object", "additionalProperties": True},
+                    "env": {"type": ["object", "null"], "additionalProperties": True},
+                },
+            },
+            "decisionData": {
+                "type": "object",
+                "required": ["thought"],
+                "additionalProperties": True,
+                "properties": {
+                    "thought": {"type": "string"},
+                    "options": {"type": ["array", "null"], "items": {"type": "string"}},
+                    "chosen": {"type": ["string", "null"]},
+                },
+            },
+            "llmCallData": {
+                "type": "object",
+                "required": ["model", "prompt", "response", "tokens_in", "tokens_out", "latency_ms"],
+                "additionalProperties": True,
+                "properties": {
+                    "model": {"type": "string"},
+                    "prompt": {
+                        "anyOf": [
+                            {"type": "string"},
+                            {"type": "array", "items": {"$ref": "#/$defs/promptMessage"}},
+                        ]
+                    },
+                    "response": {"type": "string"},
+                    "tokens_in": {"type": "integer", "minimum": 0},
+                    "tokens_out": {"type": "integer", "minimum": 0},
+                    "latency_ms": {"type": "number", "minimum": 0},
+                    "temperature": {"type": ["number", "null"]},
+                    "call_site": {"type": ["string", "null"]},
+                },
+            },
+            "toolCallData": {
+                "type": "object",
+                "required": ["tool", "args", "call_id"],
+                "additionalProperties": True,
+                "properties": {
+                    "tool": {"type": "string"},
+                    "args": {"type": "object", "additionalProperties": True},
+                    "call_id": {"type": "string"},
+                },
+            },
+            "toolResultData": {
+                "type": "object",
+                "required": ["call_id", "ok", "output", "latency_ms"],
+                "additionalProperties": True,
+                "properties": {
+                    "call_id": {"type": "string"},
+                    "ok": {"type": "boolean"},
+                    "output": {},
+                    "error": {"type": ["string", "null"]},
+                    "latency_ms": {"type": "number", "minimum": 0},
+                },
+            },
+            "stateChangeData": {
+                "type": "object",
+                "required": ["key", "before", "after"],
+                "additionalProperties": True,
+                "properties": {"key": {"type": "string"}, "before": {}, "after": {}},
+            },
+            "observationData": {
+                "type": "object",
+                "required": ["source", "content"],
+                "additionalProperties": True,
+                "properties": {"source": {"type": "string"}, "content": {}},
+            },
+            "errorData": {
+                "type": "object",
+                "required": ["kind", "message"],
+                "additionalProperties": True,
+                "properties": {
+                    "kind": {"type": "string"},
+                    "message": {"type": "string"},
+                    "traceback": {"type": ["string", "null"]},
+                    "context": {"type": ["object", "null"], "additionalProperties": True},
+                },
+            },
+            "runEndData": {
+                "type": "object",
+                "required": ["status", "outcome"],
+                "additionalProperties": True,
+                "properties": {
+                    "status": {"$ref": "#/$defs/runStatus"},
+                    "outcome": {},
+                    "summary": {"type": ["string", "null"]},
+                },
+            },
+            "spanStartData": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": True,
+                "properties": {
+                    "name": {"type": "string"},
+                    "attrs": {"type": ["object", "null"], "additionalProperties": True},
+                },
+            },
+            "spanEndData": {
+                "type": "object",
+                "required": ["name"],
+                "additionalProperties": True,
+                "properties": {
+                    "name": {"type": "string"},
+                    "ok": {"type": ["boolean", "null"]},
+                    "duration_ms": {"type": ["number", "null"], "minimum": 0},
+                    "error": {"type": ["string", "null"]},
+                    "attrs": {"type": ["object", "null"], "additionalProperties": True},
+                },
+            },
+        },
+    },
+    indent=2,
+) + "\n"
+
+_CODE_INDEXER_LANG_MAP: dict[str, str] = {
+    "python": "python",
+    "js": "javascript",
+    "javascript": "javascript",
+    "ts": "typescript",
+    "typescript": "typescript",
+    "go": "go",
+    "rust": "rust",
+    "java": "java",
+    "csharp": "csharp",
+}
+
+_GUI_MAPPER_FORMATS: tuple[str, ...] = ("auto", "tree", "generic", "uia", "ax", "atspi", "html", "cdp")
+_URL_PREFIXES: tuple[str, ...] = ("http://", "https://", "ws://", "wss://")
+
 
 class McpParamError(ValueError):
     """Raised when an MCP request or tool argument fails parameter validation."""
@@ -60,7 +291,7 @@ class _MethodNotFound(Exception):
 
 
 # ---------------------------------------------------------------------------
-# MCP Tool Schema Catalog (all 16 safe read/verify/analyze tools)
+# MCP Tool Schema Catalog (all 20 safe read/verify/analyze/import tools)
 # ---------------------------------------------------------------------------
 
 MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
@@ -114,6 +345,37 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "flight_recorder_import",
+        "description": "Import external agent/LLM logs (otel, openai, anthropic, gemini, claude-code, langgraph, or auto) into validated IronTrace v1 JSONL, optionally writing to a workspace-confined output path.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Path to external log file (JSON or JSONL)."},
+                "text": {"type": "string", "description": "Optional raw JSON/JSONL log content (alternative to 'path')."},
+                "format": {
+                    "type": "string",
+                    "enum": ["auto", "otel", "openai", "anthropic", "gemini", "claude-code", "langgraph"],
+                    "default": "auto",
+                    "description": "Source log format (default: auto).",
+                },
+                "output": {
+                    "type": "string",
+                    "description": "Optional workspace-confined output path to write the imported IronTrace .jsonl file.",
+                },
+                "run_id": {"type": "string", "description": "Optional override for the imported run_id."},
+                "agent": {"type": "string", "description": "Optional override for the agent name."},
+                "goal": {"type": "string", "description": "Optional override for the run goal."},
+                "redact": {"type": "boolean", "description": "Redact secrets/PII during import (default: true).", "default": True},
+                "include_events": {
+                    "type": "boolean",
+                    "description": "Include imported IronTrace events in the JSON response (default: true).",
+                    "default": True,
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "objective_verifier_check_trace",
         "description": "Cross-check an agent's IronTrace or claim text against independent workspace evidence.",
         "inputSchema": {
@@ -145,15 +407,24 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "code_indexer_search",
-        "description": "Index a Python/JS/TS repository in memory and run hybrid lexical + vector symbol search.",
+        "description": "Index a polyglot repository (Python, JS/TS, Go, Rust, Java, C#) in memory with .gitignore support and run hybrid lexical + vector symbol search.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "repo": {"type": "string", "description": "Path to repository directory."},
                 "query": {"type": "string", "description": "Search query string."},
                 "limit": {"type": "integer", "description": "Max hits to return.", "default": 10},
-                "lang": {"type": "string", "description": "Optional language filter (python, js, ts)."},
-                "kind": {"type": "string", "description": "Optional symbol kind filter (function, class, method)."},
+                "lang": {
+                    "type": "string",
+                    "enum": ["python", "js", "ts", "javascript", "typescript", "go", "rust", "java", "csharp"],
+                    "description": "Optional language filter (python, js, ts, go, rust, java, csharp).",
+                },
+                "kind": {"type": "string", "description": "Optional symbol kind filter (function, class, method, struct, interface, trait)."},
+                "respect_gitignore": {
+                    "type": "boolean",
+                    "description": "Skip files matched by .gitignore rules (default: true).",
+                    "default": True,
+                },
             },
             "required": ["repo", "query"],
             "additionalProperties": False,
@@ -278,6 +549,75 @@ MCP_TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "gui_mapper_tree",
+        "description": "Parse a UI snapshot (HTML, accessibility JSON, or desktop UIA/AX/AT-SPI tree) and return the normalized UI tree summary and interactive element count.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Path to HTML, JSON, or desktop accessibility tree file."},
+                "format": {
+                    "type": "string",
+                    "enum": ["auto", "tree", "generic", "uia", "ax", "atspi", "html", "cdp"],
+                    "default": "auto",
+                    "description": "Input UI snapshot format (default: auto).",
+                },
+                "include_tree": {
+                    "type": "boolean",
+                    "description": "Include full normalized UITree JSON object (default: true).",
+                    "default": True,
+                },
+            },
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "experiment_engine_gate",
+        "description": "Evaluate an experiment-engine results JSON file against correctness, winner, and failure-rate gate policies.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Path to experiment-engine results JSON file."},
+                "candidate": {"type": "string", "description": "Optional specific candidate name that must pass the gate."},
+                "require_winner": {
+                    "type": "boolean",
+                    "description": "Fail unless a single statistical winner emerged (default: false).",
+                    "default": False,
+                },
+                "fail_on_gated": {
+                    "type": "boolean",
+                    "description": "Fail if any candidate was gated out (default: false).",
+                    "default": False,
+                },
+                "max_failure_rate": {
+                    "type": "number",
+                    "description": "Optional maximum allowed failure rate (0.0 to 1.0) for the candidate(s).",
+                },
+            },
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "decision_distiller_rules",
+        "description": "Load a saved decision-distiller model JSON (or train from a CSV/JSONL dataset with label and target_accuracy) and return extracted IF...THEN rules, threshold, coverage, and accuracy.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "model": {"type": "string", "description": "Path to a saved decision-distiller model JSON file."},
+                "data": {"type": "string", "description": "Path to a training dataset CSV/JSONL file (used with 'label')."},
+                "label": {"type": "string", "description": "Target label column name when training from 'data'."},
+                "target_accuracy": {
+                    "type": "number",
+                    "description": "Target automated accuracy (0.0 to 1.0) when training (default: 0.95).",
+                    "default": 0.95,
+                },
+                "seed": {"type": "integer", "description": "Random seed when training (default: 0).", "default": 0},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
         "name": "workflow_distiller_analyze",
         "description": "Analyze IronTrace runs to find deterministic LLM calls replaceable with Python code and calculate ROI.",
         "inputSchema": {
@@ -325,6 +665,12 @@ MCP_RESOURCES: list[dict[str, Any]] = [
         "description": "Specification of the IronTrace v1 JSONL agent run format shared across IronTools.",
         "mimeType": "text/markdown",
     },
+    {
+        "uri": "irontools://irontrace-schema",
+        "name": "IronTrace v1 JSON Schema",
+        "description": "Canonical JSON Schema (Draft 2020-12) for validating IronTrace v1 JSONL events.",
+        "mimeType": "application/schema+json",
+    },
 ]
 
 
@@ -344,6 +690,7 @@ class IronToolsMcpServer:
             "flight_recorder_validate": self._tool_fr_validate,
             "flight_recorder_timeline": self._tool_fr_timeline,
             "flight_recorder_diff": self._tool_fr_diff,
+            "flight_recorder_import": self._tool_fr_import,
             "objective_verifier_check_trace": self._tool_ov_check_trace,
             "objective_verifier_verify": self._tool_ov_verify,
             "code_indexer_search": self._tool_ci_search,
@@ -354,6 +701,9 @@ class IronToolsMcpServer:
             "context_optimizer_pack": self._tool_co_pack,
             "knowledge_compiler_compile": self._tool_kc_compile,
             "gui_mapper_export_tools": self._tool_gm_export_tools,
+            "gui_mapper_tree": self._tool_gm_tree,
+            "experiment_engine_gate": self._tool_ee_gate,
+            "decision_distiller_rules": self._tool_dd_rules,
             "workflow_distiller_analyze": self._tool_wd_analyze,
             "exception_engine_analyze": self._tool_ee_analyze,
         }
@@ -363,6 +713,29 @@ class IronToolsMcpServer:
         if not p.is_absolute():
             p = self.workspace / p
         return p.resolve()
+
+    def _resolve_confined_path(self, raw: str, *, label: str = "path") -> Path:
+        """Resolve ``raw`` strictly inside ``self.workspace`` (reject traversal and symlink escapes)."""
+        cleaned = raw.strip()
+        if not cleaned:
+            raise McpParamError(f"{label!r} must be a non-empty path string")
+        ws_root = self.workspace.resolve()
+        candidate = Path(cleaned).expanduser()
+        if not candidate.is_absolute():
+            candidate = ws_root / candidate
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(ws_root):
+            raise McpParamError(f"{label} escapes workspace boundary: {raw!r}")
+        return resolved
+
+    @staticmethod
+    def _opt_bool(args: dict[str, Any], key: str, default: bool) -> bool:
+        if key not in args or args[key] is None:
+            return default
+        val = args[key]
+        if not isinstance(val, bool):
+            raise McpParamError(f"{key!r} must be a boolean")
+        return val
 
     @staticmethod
     def _req_str(args: dict[str, Any], key: str) -> str:
@@ -403,6 +776,8 @@ class IronToolsMcpServer:
         if isinstance(val, bool) or not isinstance(val, (int, float)):
             raise McpParamError(f"{key!r} must be a number")
         fval = float(val)
+        if not math.isfinite(fval):
+            raise McpParamError(f"{key!r} must be a finite number")
         if min_value is not None and fval < min_value:
             raise McpParamError(f"{key!r} must be >= {min_value}")
         if max_value is not None and fval > max_value:
@@ -471,9 +846,9 @@ class IronToolsMcpServer:
                 },
                 "serverInfo": {"name": "irontools", "version": __version__},
                 "instructions": (
-                    "IronTools MCP server: validate/diff IronTrace runs, cross-check agent claims, "
-                    "search/analyze code graphs, pack token-budgeted context, distill LLM workflows, "
-                    "compile docs/UI schemas, inspect state, and cluster exceptions."
+                    "IronTools MCP server: import/validate/diff IronTrace runs, cross-check agent claims, "
+                    "search/analyze polyglot code graphs, pack token-budgeted context, gate experiments, "
+                    "distill LLM workflows and decision rules, compile docs/UI trees, inspect state, and cluster exceptions."
                 ),
             }
         if method in ("notifications/initialized", "initialized"):
@@ -566,9 +941,25 @@ class IronToolsMcpServer:
                     }
                 ]
             }
+        if uri == "irontools://irontrace-schema":
+            repo_root = find_repo_root(self.workspace)
+            schema_text = _FALLBACK_IRONTRACE_SCHEMA
+            if repo_root is not None:
+                schema_path = repo_root / "docs" / "irontrace.v1.schema.json"
+                if schema_path.is_file():
+                    schema_text = schema_path.read_text(encoding="utf-8")
+            return {
+                "contents": [
+                    {
+                        "uri": uri,
+                        "mimeType": "application/schema+json",
+                        "text": schema_text,
+                    }
+                ]
+            }
         raise McpParamError(f"unknown resource URI: {uri!r}")
 
-    # --- Tool Handlers (all 16) --------------------------------------------
+    # --- Tool Handlers (all 20) --------------------------------------------
 
     def _tool_doctor(self, args: dict[str, Any]) -> dict[str, Any]:
         del args
@@ -623,6 +1014,96 @@ class IronToolsMcpServer:
         out = diff.to_dict()
         out["rendered"] = diff.render()
         return out
+
+    def _tool_fr_import(self, args: dict[str, Any]) -> dict[str, Any]:
+        fr = import_tool("flight-recorder")
+        raw_path = args.get("path")
+        raw_text = args.get("text")
+        has_path = isinstance(raw_path, str) and bool(raw_path.strip())
+        has_text = isinstance(raw_text, str) and bool(raw_text.strip())
+        if raw_path is not None and not isinstance(raw_path, str):
+            raise McpParamError("'path' must be a string")
+        if raw_text is not None and not isinstance(raw_text, str):
+            raise McpParamError("'text' must be a string")
+        if has_path == has_text:
+            raise McpParamError("provide exactly one of 'path' or 'text'")
+
+        raw_fmt = args.get("format", "auto")
+        if not isinstance(raw_fmt, str) or not raw_fmt.strip():
+            raise McpParamError("'format' must be a non-empty string")
+        fmt = raw_fmt.strip().lower()
+        if fmt not in fr.IMPORT_FORMATS:
+            raise McpParamError(f"unknown format {fmt!r}; expected one of: {', '.join(fr.IMPORT_FORMATS)}")
+        redact = self._opt_bool(args, "redact", True)
+        include_events = self._opt_bool(args, "include_events", True)
+        redactor = None if redact else fr.Redactor.disabled()
+
+        for opt_key in ("run_id", "agent", "goal"):
+            if args.get(opt_key) is not None and not isinstance(args[opt_key], str):
+                raise McpParamError(f"{opt_key!r} must be a string")
+        run_id = args["run_id"] if args.get("run_id") else None
+        agent = args["agent"] if args.get("agent") else None
+        goal = args["goal"] if args.get("goal") else None
+
+        output_path: Path | None = None
+        if args.get("output") is not None:
+            if not isinstance(args["output"], str):
+                raise McpParamError("'output' must be a string path")
+            output_path = self._resolve_confined_path(args["output"], label="output")
+            if output_path.exists() and output_path.is_dir():
+                raise McpParamError(f"'output' points to an existing directory: {args['output']!r}")
+
+        written_path: Path | None = None
+        if has_path:
+            src_path = self._resolve_path(str(raw_path))
+            if not src_path.is_file():
+                raise FileNotFoundError(f"source log file not found: {src_path}")
+            run, detected_fmt, written_path = fr.import_file(
+                src_path,
+                fmt=fmt,
+                output=output_path,
+                run_id=run_id,
+                agent=agent,
+                goal=goal,
+                redactor=redactor,
+            )
+            source_label = str(src_path)
+        else:
+            run, detected_fmt = fr.import_text(
+                str(raw_text),
+                fmt=fmt,
+                run_id=run_id,
+                agent=agent,
+                goal=goal,
+                redactor=redactor,
+            )
+            if output_path is not None:
+                written_path = fr.dump_run(run, output_path)
+                run.path = written_path
+            source_label = "<inline>"
+
+        if written_path is not None:
+            validation = fr.validate_file(written_path).to_dict()
+        else:
+            validation = fr.validate_events(
+                enumerate((e.to_dict() for e in run.events), start=1)
+            ).to_dict()
+
+        result: dict[str, Any] = {
+            "source": source_label,
+            "detected_format": detected_fmt,
+            "run_id": run.run_id,
+            "goal": run.goal,
+            "agent": run.agent,
+            "status": run.status,
+            "event_count": len(run.events),
+            "stats": fr.run_stats(run),
+            "validation": validation,
+            "output_path": str(written_path) if written_path is not None else None,
+        }
+        if include_events:
+            result["events"] = [e.to_dict() for e in run.events]
+        return result
 
     def _tool_ov_check_trace(self, args: dict[str, Any]) -> dict[str, Any]:
         ov = import_tool("objective-verifier")
@@ -680,15 +1161,27 @@ class IronToolsMcpServer:
             raise FileNotFoundError(f"repository directory not found: {repo}")
         limit = self._opt_int(args, "limit", 10, min_value=1)
         assert limit is not None
-        lang = str(args["lang"]) if args.get("lang") else None
+        respect_gitignore = self._opt_bool(args, "respect_gitignore", True)
+        lang: str | None = None
+        if args.get("lang") is not None:
+            raw_lang = args["lang"]
+            if not isinstance(raw_lang, str) or not raw_lang.strip():
+                raise McpParamError("'lang' must be a non-empty string")
+            norm_lang = _CODE_INDEXER_LANG_MAP.get(raw_lang.strip().lower())
+            if norm_lang is None:
+                allowed = ", ".join(sorted(_CODE_INDEXER_LANG_MAP))
+                raise McpParamError(f"unsupported language {raw_lang!r}; expected one of: {allowed}")
+            lang = norm_lang
         kinds = [str(args["kind"])] if args.get("kind") else None
         idx = ci.CodeIndex(":memory:")
         try:
-            stats = idx.index([repo])
+            stats = idx.index([repo], respect_gitignore=respect_gitignore)
             hits = ci.Searcher(idx).search(query, limit=limit, kinds=kinds, lang=lang)
             return {
                 "repo": str(repo),
                 "query": query,
+                "lang": lang,
+                "respect_gitignore": respect_gitignore,
                 "symbols_indexed": stats.symbols,
                 "hits": [h.to_dict() for h in hits],
             }
@@ -826,7 +1319,10 @@ class IronToolsMcpServer:
 
     def _tool_gm_export_tools(self, args: dict[str, Any]) -> dict[str, Any]:
         gm = import_tool("gui-mapper")
-        path = self._resolve_path(self._req_str(args, "path"))
+        raw_path = self._req_str(args, "path")
+        if raw_path.strip().lower().startswith(_URL_PREFIXES):
+            raise McpParamError("'path' must be a local file path, not a URL")
+        path = self._resolve_path(raw_path)
         if not path.is_file():
             raise FileNotFoundError(f"UI document not found: {path}")
         fmt = str(args.get("format", "mcp")).lower()
@@ -836,6 +1332,199 @@ class IronToolsMcpServer:
         iface = gm.synthesize_interface(tree)
         tools = gm.to_mcp_tools(iface) if fmt == "mcp" else gm.to_openai_tools(iface)
         return {"path": str(path), "format": fmt, "count": len(tools), "tools": tools}
+
+    def _tool_gm_tree(self, args: dict[str, Any]) -> dict[str, Any]:
+        gm = import_tool("gui-mapper")
+        roles_mod = importlib.import_module("gui_mapper.roles")
+        raw_path = self._req_str(args, "path")
+        if raw_path.strip().lower().startswith(_URL_PREFIXES):
+            raise McpParamError("'path' must be a local file path, not a URL")
+        path = self._resolve_path(raw_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"UI snapshot not found: {path}")
+        raw_fmt = args.get("format", "auto")
+        if not isinstance(raw_fmt, str) or not raw_fmt.strip():
+            raise McpParamError("'format' must be a non-empty string")
+        fmt = raw_fmt.strip().lower()
+        if fmt not in _GUI_MAPPER_FORMATS:
+            raise McpParamError(f"unknown format {fmt!r}; expected one of: {', '.join(_GUI_MAPPER_FORMATS)}")
+        include_tree = self._opt_bool(args, "include_tree", True)
+
+        tree = gm.load_tree(path, fmt=fmt)
+        role_counts: Counter[str] = Counter()
+        interactive_elements: list[dict[str, Any]] = []
+        total_elements = 0
+        for elem in tree.iter():
+            total_elements += 1
+            role_counts[elem.role] += 1
+            if roles_mod.is_interactive(elem.role):
+                interactive_elements.append(
+                    {
+                        "role": elem.role,
+                        "name": elem.name,
+                        "automation_id": elem.automation_id,
+                        "actions": list(elem.actions),
+                        "enabled": elem.enabled,
+                        "visible": elem.visible,
+                        "label": elem.label(),
+                    }
+                )
+        out: dict[str, Any] = {
+            "path": str(path),
+            "platform": tree.platform,
+            "title": tree.title or tree.root.name,
+            "total_elements": total_elements,
+            "interactive_count": len(interactive_elements),
+            "role_counts": dict(sorted(role_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "interactive_elements": interactive_elements,
+        }
+        if include_tree:
+            out["tree"] = tree.to_dict()
+        return out
+
+    def _tool_ee_gate(self, args: dict[str, Any]) -> dict[str, Any]:
+        exp_mod = import_tool("experiment-engine")
+        path = self._resolve_path(self._req_str(args, "path"))
+        if not path.is_file():
+            raise FileNotFoundError(f"experiment results file not found: {path}")
+        require_winner = self._opt_bool(args, "require_winner", False)
+        fail_on_gated = self._opt_bool(args, "fail_on_gated", False)
+        candidate: str | None = None
+        if args.get("candidate") is not None:
+            if not isinstance(args["candidate"], str) or not args["candidate"].strip():
+                raise McpParamError("'candidate' must be a non-empty string")
+            candidate = args["candidate"].strip()
+        max_failure_rate: float | None = None
+        if "max_failure_rate" in args and args["max_failure_rate"] is not None:
+            max_failure_rate = self._opt_float(args, "max_failure_rate", 0.0, min_value=0.0, max_value=1.0)
+
+        results = exp_mod.load_results(path)
+        if not isinstance(results, dict) or not isinstance(results.get("decision"), dict):
+            raise ValueError(f"{path} is not an experiment-engine results JSON file")
+
+        d = results["decision"]
+        gate_map = d.get("gate", {})
+        summaries = results.get("summaries", {})
+        reasons: list[str] = []
+
+        if not results.get("input_integrity", True):
+            reasons.append("input integrity mismatch detected")
+        if d.get("status") == "no_eligible":
+            reasons.append("no eligible candidate passed the correctness gate")
+        if require_winner and d.get("status") != "winner":
+            reasons.append(f"expected a single winner, got status={d.get('status')}")
+        if fail_on_gated:
+            gated = [name for name, g in gate_map.items() if not g.get("passed", True)]
+            if gated:
+                reasons.append(f"gated-out candidates: {', '.join(sorted(gated))}")
+        if candidate is not None:
+            if candidate not in gate_map:
+                reasons.append(f"candidate {candidate!r} not found in results")
+            elif not gate_map[candidate].get("passed", True):
+                reasons.append(f"candidate {candidate!r} failed the correctness gate")
+
+        failure_rates: dict[str, float] = {}
+        all_candidates = list(gate_map.keys()) or list(summaries.keys())
+        for cname in all_candidates:
+            g = gate_map.get(cname)
+            if isinstance(g, dict) and "rate" in g:
+                frate = max(0.0, min(1.0, 1.0 - float(g["rate"])))
+            else:
+                s = summaries.get(cname, {})
+                trials = int(s.get("trials", 0) or 0)
+                correct = int(s.get("correct", 0) or 0)
+                frate = (trials - correct) / trials if trials > 0 else 1.0
+            failure_rates[cname] = round(frate, 6)
+
+        if max_failure_rate is not None:
+            check_names = [candidate] if candidate is not None else sorted(failure_rates)
+            for cname in check_names:
+                if cname in failure_rates and failure_rates[cname] > max_failure_rate + 1e-12:
+                    reasons.append(
+                        f"candidate {cname!r} failure rate {failure_rates[cname]:.1%} "
+                        f"exceeds max_failure_rate {max_failure_rate:.1%}"
+                    )
+
+        passed = not reasons
+        lb = exp_mod.leaderboard(results) if isinstance(results.get("summaries"), dict) else []
+        return {
+            "path": str(path),
+            "experiment": (results.get("experiment") or {}).get("name"),
+            "verdict": "PASS" if passed else "FAIL",
+            "passed": passed,
+            "status": d.get("status"),
+            "winner": d.get("winner"),
+            "tied": d.get("tied"),
+            "justification": d.get("justification"),
+            "reasons": reasons,
+            "failure_rates": failure_rates,
+            "gate": gate_map,
+            "leaderboard": lb,
+        }
+
+    def _tool_dd_rules(self, args: dict[str, Any]) -> dict[str, Any]:
+        dd = import_tool("decision-distiller")
+        raw_model = args.get("model")
+        raw_data = args.get("data")
+        has_model = isinstance(raw_model, str) and bool(raw_model.strip())
+        has_data = isinstance(raw_data, str) and bool(raw_data.strip())
+        if raw_model is not None and not isinstance(raw_model, str):
+            raise McpParamError("'model' must be a string path")
+        if raw_data is not None and not isinstance(raw_data, str):
+            raise McpParamError("'data' must be a string path")
+        if has_model == has_data:
+            raise McpParamError("provide exactly one of 'model' or 'data'")
+
+        if has_model:
+            src_path = self._resolve_path(str(raw_model))
+            if not src_path.is_file():
+                raise FileNotFoundError(f"decision model file not found: {src_path}")
+            model = dd.DecisionModel.load(src_path)
+            mode = "loaded"
+        else:
+            src_path = self._resolve_path(str(raw_data))
+            if not src_path.is_file():
+                raise FileNotFoundError(f"dataset file not found: {src_path}")
+            label = self._req_str(args, "label")
+            target_accuracy = self._opt_float(args, "target_accuracy", 0.95, min_value=0.0, max_value=1.0)
+            seed = self._opt_int(args, "seed", 0, min_value=0)
+            assert seed is not None
+            ds = dd.load_dataset(src_path, label=label)
+            model = dd.DecisionModel.train(ds, seed=seed, target_accuracy=target_accuracy)
+            mode = "trained"
+
+        rules = dd.extract_rules(model)
+        metrics = model.metrics or {}
+        cv_metrics = metrics.get("cv") or {}
+        thresh_metrics = metrics.get("threshold") or {}
+        return {
+            "source": str(src_path),
+            "mode": mode,
+            "label": model.schema.label,
+            "classes": list(model.classes),
+            "features": [{"name": name, "kind": kind} for name, kind in model.features()],
+            "threshold": model.threshold,
+            "confidence_level": model.level,
+            "rows": metrics.get("rows"),
+            "cv_accuracy": cv_metrics.get("accuracy"),
+            "coverage": thresh_metrics.get("coverage"),
+            "automated_accuracy": thresh_metrics.get("automated_accuracy"),
+            "rules_count": len(rules),
+            "rules_text": dd.to_rules_text(model),
+            "rules": [
+                {
+                    "leaf_id": r.leaf_id,
+                    "conditions": list(r.conditions),
+                    "decision": r.decision,
+                    "confidence": r.confidence,
+                    "n": r.n,
+                    "counts": dict(r.counts),
+                    "escalate": r.escalate,
+                    "text": r.text(),
+                }
+                for r in rules
+            ],
+        }
 
     def _tool_wd_analyze(self, args: dict[str, Any]) -> dict[str, Any]:
         wd = import_tool("workflow-distiller")

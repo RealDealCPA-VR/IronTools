@@ -369,3 +369,82 @@ def test_cli_subprocess_entrypoint(irontools_repo_root: Path) -> None:
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout)
     assert data["count"] == 4
+
+
+# ---------------------------------------------------------------------------
+# PEP 639 / PEP 561 packaging & wheel-installed (no repo checkout) safety
+# ---------------------------------------------------------------------------
+
+def test_pep639_and_pep561_wheel_contents(irontools_repo_root: Path, tmp_path: Path) -> None:
+    import shutil
+    import zipfile
+
+    py_typed = irontools_repo_root / "src" / "irontools" / "py.typed"
+    assert py_typed.is_file()
+
+    pyproject_text = (irontools_repo_root / "pyproject.toml").read_text(encoding="utf-8")
+    parsed = loads_toml(pyproject_text)
+    assert parsed["build-system"]["requires"] == ["setuptools>=77"]
+    assert parsed["project"]["version"] == __version__
+    assert parsed["project"]["license"] == "MIT"
+    assert parsed["project"]["license-files"] == ["LICENSE"]
+    assert parsed["project"]["dependencies"] == []
+    assert parsed["project"]["requires-python"] == ">=3.10"
+    assert not any(c.startswith("License ::") for c in parsed["project"]["classifiers"])
+
+    # Stage an isolated copy in tmp_path so building never leaves build/ or *.egg-info in the repo
+    pkg_dir = tmp_path / "pkg"
+    pkg_dir.mkdir()
+    for fname in ("pyproject.toml", "LICENSE", "README.md"):
+        shutil.copy2(irontools_repo_root / fname, pkg_dir / fname)
+    shutil.copytree(
+        irontools_repo_root / "src" / "irontools",
+        pkg_dir / "src" / "irontools",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+    )
+
+    out_dir = tmp_path / "dist"
+    proc = subprocess.run(
+        [sys.executable, "-m", "build", "--wheel", "--no-isolation", "--outdir", str(out_dir)],
+        cwd=str(pkg_dir),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    wheels = list(out_dir.glob("irontools-*.whl"))
+    assert len(wheels) == 1
+    with zipfile.ZipFile(wheels[0]) as zf:
+        names = set(zf.namelist())
+        assert "irontools/py.typed" in names
+        assert f"irontools-{__version__}.dist-info/licenses/LICENSE" in names
+        metadata = zf.read(f"irontools-{__version__}.dist-info/METADATA").decode("utf-8")
+        assert "License-Expression: MIT" in metadata
+        assert "License-File: LICENSE" in metadata
+
+
+def test_wheel_installed_no_repo_root_safety(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import irontools.cli as cli_mod
+    import irontools.registry as reg_mod
+
+    monkeypatch.setattr(reg_mod, "find_repo_root", lambda start=None: None)
+    monkeypatch.setattr(cli_mod, "find_repo_root", lambda start=None: None)
+    monkeypatch.chdir(tmp_path)
+
+    assert reg_mod.ensure_tool_paths() == []
+    assert cli_main(["list", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["count"] == 15
+
+    assert cli_main(["init", "--dir", str(tmp_path), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["config_status"] == "created"
+
+    assert cli_main(["doctor", "--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["repo_root"] is None
+    assert doc["ok"] is True
+
+    assert cli_main(["completions", "bash"]) == 0
+    assert "_irontools_completions" in capsys.readouterr().out

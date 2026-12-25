@@ -12,17 +12,18 @@ from typing import Any, Iterator
 
 import pytest
 
+from irontools.registry import ToolUnavailableError, import_tool
 from irontools.ui import IronToolsHTTPServer, create_server
 
 
 @pytest.fixture
 def ui_workspace(irontools_repo_root: Path, tmp_path: Path) -> Path:
-    """Create a self-contained temp workspace containing real IronTrace runs."""
+    """Create a self-contained temp workspace containing real IronTrace runs and tool artifacts."""
     ws = tmp_path / "workspace"
     runs_dir = ws / "runs"
     runs_dir.mkdir(parents=True)
 
-    # Copy two distinct IronTrace runs for inspection, diff, and exception analysis
+    # Copy two distinct IronTrace runs for inspection, diff, verify, and exception analysis
     shutil.copy2(
         irontools_repo_root / "tools" / "flight-recorder" / "examples" / "runs" / "demo-invoice-failure.jsonl",
         runs_dir / "failure.jsonl",
@@ -30,6 +31,134 @@ def ui_workspace(irontools_repo_root: Path, tmp_path: Path) -> Path:
     shutil.copy2(
         irontools_repo_root / "tools" / "objective-verifier" / "examples" / "traces" / "agent_overclaims.jsonl",
         runs_dir / "overclaim.jsonl",
+    )
+
+    # Copy objective-verifier example workspace + declarative specs
+    verify_ws = ws / "verify_ws"
+    shutil.copytree(
+        irontools_repo_root / "tools" / "objective-verifier" / "examples" / "workspace",
+        verify_ws,
+    )
+    specs_dir = ws / "specs"
+    specs_dir.mkdir()
+    (specs_dir / "ok_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Verify summary and report exist",
+                "checks": {
+                    "all": [
+                        {"id": "csv-exists", "type": "file_exists", "path": "out/report.csv", "non_empty": True},
+                        {"id": "summary-ok", "type": "json_path", "path": "out/summary.json", "json_path": "$.status", "value": "ok"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (specs_dir / "escape_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Attempt outside read",
+                "checks": {
+                    "all": [
+                        {"id": "escape-read", "type": "file_exists", "path": "../../outside_secret.jsonl"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (specs_dir / "cmd_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Disallowed command check",
+                "checks": {
+                    "all": [
+                        {"id": "run-cmd", "type": "command", "argv": ["echo", "hi"]},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (specs_dir / "escape_root_spec.json").write_text(
+        json.dumps(
+            {
+                "objective": "Escaping root in spec",
+                "root": "../..",
+                "checks": {
+                    "all": [
+                        {"id": "exists", "type": "file_exists", "path": "outside_secret.jsonl"},
+                    ]
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    # Train a compact decision-distiller model inside workspace
+    dd = import_tool("decision-distiller")
+    csv_file = tmp_path / "decisions_train.csv"
+    csv_lines = ["amount,tier,decision"]
+    for i in range(12):
+        csv_lines.append(f"{40 + i * 5},std,approve")
+        csv_lines.append(f"{4000 + i * 100},vip,reject")
+    csv_file.write_text("\n".join(csv_lines) + "\n", encoding="utf-8")
+    ds = dd.load_dataset(csv_file, label="decision")
+    models_dir = ws / "models"
+    models_dir.mkdir()
+    dd.DecisionModel.train(ds, seed=0, target_accuracy=0.9).save(models_dir / "expense_model.json")
+
+    # Build a real model-profiler run directory and JSON report with cost metrics
+    mp = import_tool("model-profiler")
+    prof_dir = ws / "profiler_run"
+    mp.run_benchmark(
+        ["mock:swift-3b", "mock:atlas-8b", "mock:sage-14b"],
+        suites=["math"],
+        limit=3,
+        warmup=0,
+        seed=0,
+        out=str(prof_dir),
+    )
+    (ws / "profiler_cost_report.json").write_text(
+        json.dumps(
+            {
+                "meta": {"run_id": "cost-demo"},
+                "metrics": [
+                    {
+                        "model": "fast-cheap",
+                        "category": "_all",
+                        "n": 20,
+                        "accuracy": 0.70,
+                        "latency_p50_ms": 120.0,
+                        "latency_p95_ms": 200.0,
+                        "cost_per_item": 0.0002,
+                        "failure_rate": 0.0,
+                    },
+                    {
+                        "model": "dominated-mid",
+                        "category": "_all",
+                        "n": 20,
+                        "accuracy": 0.65,
+                        "latency_p50_ms": 400.0,
+                        "latency_p95_ms": 500.0,
+                        "cost_per_item": 0.0010,
+                        "failure_rate": 0.05,
+                    },
+                    {
+                        "model": "accurate-pricy",
+                        "category": "_all",
+                        "n": 20,
+                        "accuracy": 0.95,
+                        "latency_p50_ms": 800.0,
+                        "latency_p95_ms": 1100.0,
+                        "cost_per_item": 0.0040,
+                        "failure_rate": 0.0,
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
     )
 
     # Copy support traces for workflow-distiller analysis
@@ -42,9 +171,13 @@ def ui_workspace(irontools_repo_root: Path, tmp_path: Path) -> Path:
     # Add a non-IronTrace .jsonl file to ensure /api/runs ignores it cleanly
     (runs_dir / "not_a_trace.jsonl").write_text('{"foo": "bar"}\n', encoding="utf-8")
 
-    # Add a secret file outside workspace for path traversal testing
+    # Add secret files outside workspace for path traversal & symlink escape testing
     (tmp_path / "outside_secret.jsonl").write_text(
         '{"v":1,"run_id":"secret","seq":0,"ts":1.0,"type":"run_start","data":{"goal":"x","agent":"a","inputs":{}}}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "outside_model.json").write_text(
+        (models_dir / "expense_model.json").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     return ws
@@ -92,6 +225,11 @@ def test_ui_dashboard_html_and_security_headers(ui_server: tuple[IronToolsHTTPSe
     html = body.decode("utf-8")
     assert "IronTools Forge Dashboard" in html
     assert "escapeHtml" in html
+    assert 'data-tab="verify"' in html
+    assert 'data-tab="decisions"' in html
+    assert 'data-tab="profiler"' in html
+    assert "renderParetoSvg" in html
+    assert "<svg viewBox=" in html
     # Zero external CDN scripts or stylesheets
     assert "https://" not in html
     assert "http://" not in html
@@ -162,26 +300,124 @@ def test_ui_security_path_traversal_and_error_codes(ui_server: tuple[IronToolsHT
         "/api/diff?a=runs/failure.jsonl&b=../outside_secret.jsonl",
         "/api/exceptions?path=../outside_secret.jsonl",
         "/api/workflows?dir=..",
+        "/api/verify?trace=../outside_secret.jsonl",
+        "/api/verify?trace=runs/overclaim.jsonl&root=..",
+        "/api/verify?spec=../outside_model.json",
+        "/api/verify?spec=specs/escape_spec.json&root=verify_ws",
+        "/api/verify?spec=specs/escape_root_spec.json",
+        "/api/verify?spec=specs/cmd_spec.json&root=verify_ws",
+        "/api/verify?claim=" + urllib.parse.quote("I created ../outside_secret.jsonl"),
+        "/api/decisions?path=../outside_model.json",
+        "/api/profiler?path=..",
+        "/api/profiler?path=../outside_model.json",
     ):
         st, _, err = _http_get_json(f"{base}{endpoint}")
         assert st == 403, f"expected 403 for {endpoint}, got {st}: {err}"
         assert "error" in err
 
     # Missing required params -> 400
-    for endpoint in ("/api/run", "/api/diff?a=runs/failure.jsonl", "/api/exceptions"):
+    for endpoint in ("/api/run", "/api/diff?a=runs/failure.jsonl", "/api/exceptions", "/api/verify", "/api/decisions", "/api/profiler"):
         st, _, err = _http_get_json(f"{base}{endpoint}")
         assert st == 400
         assert "error" in err
 
     # Missing file -> 404
-    st_nf, _, err_nf = _http_get_json(f"{base}/api/run?path=runs/does_not_exist.jsonl")
-    assert st_nf == 404
-    assert "error" in err_nf
+    for endpoint in (
+        "/api/run?path=runs/does_not_exist.jsonl",
+        "/api/verify?trace=runs/does_not_exist.jsonl",
+        "/api/decisions?path=models/does_not_exist.json",
+        "/api/profiler?path=does_not_exist_dir",
+    ):
+        st_nf, _, err_nf = _http_get_json(f"{base}{endpoint}")
+        assert st_nf == 404
+        assert "error" in err_nf
 
     # Unknown API route -> 404
     st_uk, _, err_uk = _http_get_json(f"{base}/api/unknown")
     assert st_uk == 404
     assert "error" in err_uk
+
+
+def test_ui_verify_decisions_and_profiler_endpoints(ui_server: tuple[IronToolsHTTPServer, str]) -> None:
+    _, base = ui_server
+
+    # 1. /api/verify: cross-check overclaiming trace
+    qs_v1 = urllib.parse.urlencode({"trace": "runs/overclaim.jsonl", "root": "verify_ws"})
+    st_v1, headers_v1, v1 = _http_get_json(f"{base}/api/verify?{qs_v1}")
+    assert st_v1 == 200
+    assert headers_v1["cache-control"] == "no-store"
+    assert v1["mode"] == "crosscheck"
+    assert v1["discrepancy"] is True
+    assert v1["passed"] is False
+    assert len(v1["claims"]) == 1
+    assert len(v1["checks"]) >= 1
+    assert len(v1["evidence"]) >= 1
+
+    # 2. /api/verify: spec-only verification passing
+    qs_v2 = urllib.parse.urlencode({"spec": "specs/ok_spec.json", "root": "verify_ws"})
+    st_v2, _, v2 = _http_get_json(f"{base}/api/verify?{qs_v2}")
+    assert st_v2 == 200
+    assert v2["mode"] == "verify"
+    assert v2["verdict"] == "ACHIEVED"
+    assert v2["passed"] is True
+    assert len(v2["checks"]) == 2
+    assert all(c["status"] == "pass" for c in v2["checks"])
+
+    # 3. /api/decisions: load decision-distiller JSON model
+    st_d, _, dec = _http_get_json(f"{base}/api/decisions?path=" + urllib.parse.quote("models/expense_model.json"))
+    assert st_d == 200
+    assert dec["label"] == "decision"
+    assert set(dec["classes"]) == {"approve", "reject"}
+    assert len(dec["features"]) >= 1
+    assert len(dec["rules"]) >= 2
+    assert "IF " in dec["rules_text"]
+    assert dec["confidence_summary"]["total_rules"] == len(dec["rules"])
+    assert dec["confidence_summary"]["cv_accuracy"] >= 0.8
+
+    # Invalid decision model JSON returns 400
+    st_bad_d, _, err_bad_d = _http_get_json(
+        f"{base}/api/decisions?path=" + urllib.parse.quote("specs/ok_spec.json")
+    )
+    assert st_bad_d == 400
+    assert "error" in err_bad_d
+
+    # 4. /api/profiler: real model-profiler run directory
+    st_p1, _, prof1 = _http_get_json(f"{base}/api/profiler?path=profiler_run")
+    assert st_p1 == 200
+    assert prof1["source_kind"] == "directory"
+    assert len(prof1["models"]) == 3
+    assert len(prof1["pareto_frontier"]) >= 1
+    assert prof1["routing"] is not None
+
+    # 5. /api/profiler: JSON report with cost metrics + exact Pareto frontier check
+    st_p2, _, prof2 = _http_get_json(f"{base}/api/profiler?path=profiler_cost_report.json")
+    assert st_p2 == 200
+    assert prof2["x_metric"] == "cost_per_item"
+    front_names = {p["model"] for p in prof2["pareto_frontier"]}
+    assert front_names == {"fast-cheap", "accurate-pricy"}
+    assert "dominated-mid" not in front_names
+
+
+def test_ui_tool_unavailable_returns_503(
+    ui_server: tuple[IronToolsHTTPServer, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import irontools.ui as ui_mod
+
+    _, base = ui_server
+
+    def _missing(name: str) -> Any:
+        raise ToolUnavailableError(f"missing {name}")
+
+    monkeypatch.setattr(ui_mod, "import_tool", _missing)
+    for endpoint in (
+        "/api/runs",
+        "/api/verify?spec=specs/ok_spec.json&root=verify_ws",
+        "/api/decisions?path=models/expense_model.json",
+        "/api/profiler?path=profiler_cost_report.json",
+    ):
+        st, _, err = _http_get_json(f"{base}{endpoint}")
+        assert st == 503, f"expected 503 for {endpoint}, got {st}: {err}"
+        assert "missing" in err["error"]
 
 
 def test_ui_dashboard_html_escapes_script_breakout() -> None:
@@ -198,6 +434,13 @@ def test_ui_dashboard_html_escapes_script_breakout() -> None:
     # Even if workspace path contains </script> on POSIX, rendered HTML never breaks out of <script>
     html = _build_dashboard_html(Path("ws_dir_safe"))
     assert html.count("</script>") == 1
+    # Verify all 3 new render functions escape dynamic HTML/SVG strings via escapeHtml
+    for fn_name in ("runVerify", "runDecisions", "renderParetoSvg", "renderProfilerView"):
+        assert fn_name in html
+    assert "escapeHtml(m.model)" in html
+    assert "escapeHtml(tip)" in html
+    assert "escapeHtml(d.verdict)" in html
+    assert "escapeHtml(r.decision)" in html
 
 
 def test_ui_symlink_escape_confined(
@@ -237,6 +480,36 @@ def test_ui_symlink_escape_confined(
         st_r, _, err_r = _http_get_json(f"{base}/api/run?path=runs/escaped_link.jsonl")
         assert st_r == 403
         assert "error" in err_r
+
+        # /api/verify, /api/decisions, /api/profiler on symlink escape must return 403 Forbidden
+        for endpoint in (
+            "/api/verify?trace=runs/escaped_link.jsonl",
+            "/api/decisions?path=runs/escaped_link.jsonl",
+            "/api/profiler?path=runs/escaped_link.jsonl",
+        ):
+            st_ep, _, err_ep = _http_get_json(f"{base}{endpoint}")
+            assert st_ep == 403, f"expected 403 for symlink escape on {endpoint}, got {st_ep}: {err_ep}"
+            assert "error" in err_ep
+
+        # Profiler directory containing an escaping results.jsonl symlink must return 403 Forbidden
+        bad_prof = ui_workspace / "bad_profiler_dir"
+        bad_prof.mkdir(exist_ok=True)
+        bad_res = bad_prof / "results.jsonl"
+        if real_symlink:
+            bad_res.symlink_to(outside)
+        else:
+            bad_res.write_text("{}\n", encoding="utf-8")
+            orig_resolve2 = Path.resolve
+
+            def _fake_resolve_prof(self: Path, strict: bool = False) -> Path:
+                if self.parent.name == "bad_profiler_dir" and self.name == "results.jsonl":
+                    return orig_resolve2(outside, strict=strict)
+                return orig_resolve2(self, strict=strict)
+
+            monkeypatch.setattr(Path, "resolve", _fake_resolve_prof)
+        st_bp, _, err_bp = _http_get_json(f"{base}/api/profiler?path=bad_profiler_dir")
+        assert st_bp == 403, f"expected 403 for escaping symlink inside profiler dir, got {st_bp}: {err_bp}"
+        assert "error" in err_bp
 
         # /api/workflows on runs dir must exclude escaped_link.jsonl
         st_w, _, wf_res = _http_get_json(f"{base}/api/workflows?dir=runs")

@@ -809,6 +809,10 @@ def _lang_for_path(path: Path) -> str:
         ".tsx": "typescript",
         ".mjs": "javascript",
         ".cjs": "javascript",
+        ".go": "go",
+        ".rs": "rust",
+        ".java": "java",
+        ".cs": "csharp",
         ".md": "markdown",
         ".json": "json",
         ".toml": "toml",
@@ -899,7 +903,11 @@ def context_pack(
             except OSError:
                 continue
             lang = _lang_for_path(fpath)
-            kind = "code" if lang in ("python", "javascript", "typescript") else ("markdown" if lang == "markdown" else "text")
+            kind = (
+                "code"
+                if lang in ("python", "javascript", "typescript", "go", "rust", "java", "csharp")
+                else ("markdown" if lang == "markdown" else "text")
+            )
             sources.append(co.Source(path=rel, kind=kind, text=text, lang=lang, order=order))
             source_paths.append(rel)
 

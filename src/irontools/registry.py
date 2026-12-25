@@ -72,7 +72,7 @@ TOOLS: tuple[ToolSpec, ...] = (
         cli_name="irontools-code-indexer",
         stage="observe",
         title="Semantic Code Indexer",
-        description="AST-backed SQLite dependency graph and hybrid semantic search over Python and JS/TS repos.",
+        description="AST-backed SQLite dependency graph and hybrid semantic search over Python, JS/TS, Go, Rust, Java, and C# repos.",
         example="irontools code-indexer index tools/code-indexer/examples/inventory_py",
     ),
     ToolSpec(
