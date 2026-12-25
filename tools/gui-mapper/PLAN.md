@@ -118,44 +118,45 @@ irontools-gui-mapper tree INPUT [--depth N] [--interactive]
 irontools-gui-mapper selectors INPUT [--all] [--for SELECTOR]
 irontools-gui-mapper resolve INPUT SELECTOR
 irontools-gui-mapper interface INPUT
-irontools-gui-mapper export-tools INPUT --format mcp|openai|python [-o FILE]
-irontools-gui-mapper graph SESSION [--format json|mermaid] [--path FROM TO]
-irontools-gui-mapper diff OLD NEW
+irontools-gui-mapper export-tools INPUT --to mcp|openai|python [--class-name N] [-o FILE]
+irontools-gui-mapper graph SESSION [--to text|json|mermaid] [--path FROM TO] [--merge 0.9]
+irontools-gui-mapper diff OLD NEW [--fail-on-broken]
 irontools-gui-mapper roles [RAW --platform P]
 ```
 
-`INPUT` can be `.html`, a tree JSON or any supported platform dump. All commands take `--json`.
+`INPUT` can be `.html`, a tree JSON or any supported platform dump (`--format` overrides
+detection). Output formats use `--to`. All commands take `--json`.
 
 ## Phases
 
 ### Phase 1 — model and roles
-- [ ] package skeleton, pyproject, `__main__`, conftest
-- [ ] Element / Bounds / UITree model with traversal and JSON round trip
-- [ ] canonical role vocabulary + UIA / AX / AT-SPI / ARIA maps + default actions
+- [x] package skeleton, pyproject, `__main__`, conftest
+- [x] Element / Bounds / UITree model with traversal and JSON round trip
+- [x] canonical role vocabulary + UIA / AX / AT-SPI / ARIA maps + default actions
 
 ### Phase 2 — adapters
-- [ ] HTML adapter: DOM builder, implicit roles, explicit roles, hidden pruning, states
-- [ ] accessible-name computation
-- [ ] generic JSON adapter + auto-detection
-- [ ] UIA PowerShell capture script + parser
-- [ ] macOS JXA capture script + parser
-- [ ] AT-SPI capture (optional pyatspi) + parser
+- [x] HTML adapter: DOM builder, implicit roles, explicit roles, hidden pruning, states
+- [x] accessible-name computation
+- [x] generic JSON adapter + auto-detection
+- [x] UIA PowerShell capture script + parser
+- [x] macOS JXA capture script + parser
+- [x] AT-SPI capture (optional pyatspi) + parser
 
 ### Phase 3 — engines
-- [ ] selector parser + resolver
-- [ ] ranked selector generation with uniqueness verification
-- [ ] interface synthesis (grouping, naming, schemas, radio groups, enums, forms, field types)
-- [ ] exports: MCP, OpenAI, Python client stub
-- [ ] sessions → fingerprints → navigation graph, shortest path, mermaid; IronTrace input
-- [ ] UI diff + broken selectors + suggested replacements
+- [x] selector parser + resolver
+- [x] ranked selector generation with uniqueness verification
+- [x] interface synthesis (grouping, naming, schemas, radio groups, enums, forms, field types)
+- [x] exports: MCP, OpenAI, Python client stub
+- [x] sessions → fingerprints → navigation graph, shortest path, mermaid; IronTrace input
+- [x] UI diff + broken selectors + suggested replacements
 
 ### Phase 4 — CLI, tests, examples, docs
-- [ ] CLI with all subcommands and `--json`
-- [ ] unit tests per engine; adapter tests on sample dumps for every platform
-- [ ] guarded live UIA test (skips when not on Windows)
-- [ ] CLI end-to-end tests via subprocess
-- [ ] examples: login / settings / invoice pages, settings v2 for diff, UIA / AX / AT-SPI samples, interaction session
-- [ ] README
+- [x] CLI with all subcommands and `--json`
+- [x] unit tests per engine; adapter tests on sample dumps for every platform
+- [x] guarded live UIA test (skips when not on Windows)
+- [x] CLI end-to-end tests via subprocess
+- [x] examples: login / settings / invoice pages, settings v2 for diff, UIA / AX / AT-SPI samples, interaction session
+- [x] README
 
 ## Test strategy
 
@@ -190,3 +191,6 @@ irontools-gui-mapper roles [RAW --platform P]
 - Driving real UIs (UIA patterns, AX actions, Playwright) behind the stub driver protocol.
 - Visual or OCR fallback for apps with no accessibility tree.
 - Full accname 1.2 conformance (CSS pseudo-content, embedded-control values in names).
+- Live macOS AX and Linux AT-SPI captures are implemented but can only be exercised on those
+  desktops; this repository's tests cover their parsers on bundled sample dumps (the live
+  Windows UIA path is tested for real).

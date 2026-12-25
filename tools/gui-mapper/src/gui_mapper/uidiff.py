@@ -8,7 +8,7 @@ from typing import Any
 
 from .model import Element, UITree
 from .roles import is_interactive
-from .selectors import best_selector, generate_selectors, resolve
+from .selectors import SelectorIndex, best_selector, generate_selectors, resolve
 
 _SIGNIFICANT = frozenset({"heading", "dialog", "form", "tablist", "tabpanel", "table", "toolbar", "menubar", "menu", "navigation", "alert"})
 _STATE_KEYS = ("enabled", "checked", "selected", "expanded", "pressed", "required", "readonly", "multiselectable", "protected")
@@ -134,12 +134,13 @@ def diff_trees(old: UITree, new: UITree, threshold: float = 0.55) -> dict[str, A
     # selector breakage for every interactive element of the old UI
     broken = []
     ok = 0
+    oidx, nidx = SelectorIndex(old), SelectorIndex(new)
     new_items = _Indexed(new).items
     for path, el in old.walk():
         if not is_interactive(el.role):
             continue
-        sel = best_selector(old, path)
-        hits = resolve(new, sel)
+        sel = best_selector(old, path, oidx)
+        hits = resolve(new, sel, nidx)
         match = pair_by_old.get(id(el))
         target = match[1][0] if match else None
         if match and len(hits) == 1 and hits[0][0] == target:
@@ -157,7 +158,7 @@ def diff_trees(old: UITree, new: UITree, threshold: float = 0.55) -> dict[str, A
             status, reason = "retargeted", "element was removed but the selector matches another element"
         entry: dict[str, Any] = {"selector": sel, "element": el.label(), "status": status, "reason": reason}
         if match:
-            cands = generate_selectors(new, target, limit=3)
+            cands = generate_selectors(new, target, limit=3, index=nidx)
             entry["suggestion"] = cands[0].selector
             entry["alternatives"] = [c.selector for c in cands[1:]]
             entry["confidence"] = match[3]
@@ -168,7 +169,7 @@ def diff_trees(old: UITree, new: UITree, threshold: float = 0.55) -> dict[str, A
                          or (el.automation_id and _ratio(el.automation_id, it[1].automation_id) >= 0.6)]
             best = max(((similarity(el, anc, it[1], it[2]), it) for it in plausible), key=lambda t: t[0], default=(0.0, None))
             if best[1] is not None and best[0] >= 0.4:
-                entry["suggestion"] = best_selector(new, best[1][0])
+                entry["suggestion"] = best_selector(new, best[1][0], nidx)
                 entry["confidence"] = round(best[0], 3)
                 entry["new_element"] = best[1][1].label()
                 entry["reason"] += " (closest remaining match suggested)"
@@ -176,7 +177,7 @@ def diff_trees(old: UITree, new: UITree, threshold: float = 0.55) -> dict[str, A
     return {
         "old": {"title": old.title, "source": old.source},
         "new": {"title": new.title, "source": new.source},
-        "added": [{"element": it[1].label(), "path": _p(it[0]), "selector": best_selector(new, it[0])} for it in added],
+        "added": [{"element": it[1].label(), "path": _p(it[0]), "selector": best_selector(new, it[0], nidx)} for it in added],
         "removed": [{"element": it[1].label(), "path": _p(it[0])} for it in removed],
         "changed": changed,
         "broken_selectors": broken,

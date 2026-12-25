@@ -53,6 +53,8 @@ _STATE_ALIASES = {
     "multiline": "multiline", "multi line": "multiline", "multiselectable": "multiselectable", "editable": "editable",
 }
 
+_STATE_EXTRA = frozenset({"disabled", "visible", "isvisible", "displayed", "hidden"})
+
 _ACTION_ALIASES = {
     "click": "click", "press": "click", "invoke": "click", "activate": "click", "tap": "click", "axpress": "click",
     "toggle": "toggle", "check": "toggle", "select": "select", "focus": "focus", "set_text": "set_text",
@@ -133,7 +135,7 @@ def generic_element(d: dict[str, Any], platform: str = "generic") -> Element:
     children_raw = first(d, CHILD_KEYS, []) or []
     known = set(ROLE_KEYS + NAME_KEYS + ID_KEYS + CLASS_KEYS + VALUE_KEYS + BOUNDS_KEYS + ACTION_KEYS + CHILD_KEYS + DESC_KEYS)
     attrs = {k: v for k, v in d.items() if k not in known and k not in ("states", "state", "i", "parent")
-             and isinstance(v, (str, int, float, bool)) and k.lower() not in _STATE_ALIASES}
+             and isinstance(v, (str, int, float, bool)) and k.lower() not in _STATE_ALIASES and k.lower() not in _STATE_EXTRA}
     if isinstance(d.get("attrs"), dict):
         attrs.update(d["attrs"])
     return Element(

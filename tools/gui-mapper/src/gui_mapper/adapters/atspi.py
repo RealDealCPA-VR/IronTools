@@ -118,6 +118,8 @@ def atspi_element(d: dict[str, Any], platform: str = "atspi") -> Element:
             na = "toggle"
         if na == "click" and role in ("radio", "tab", "option", "listitem"):
             na = "select"
+        if na == "click" and role == "combobox":
+            na = "expand"  # pressing a combo box opens its popup
         if na and na not in actions:
             actions.append(na)
         if na == "expand" and "collapse" not in actions:

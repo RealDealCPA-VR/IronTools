@@ -9,7 +9,7 @@ from typing import Any
 
 from .model import Element, UITree
 from .roles import GROUPING_ROLES, is_interactive
-from .selectors import best_selector
+from .selectors import SelectorIndex, best_selector
 
 SCHEMA = "irontools.gui-mapper/interface"
 VERSION = 1
@@ -36,16 +36,21 @@ _AUTOCOMPLETE = {"email": "email", "tel": "phone", "postal-code": "postal_code",
 _FORMATS = {"email": "email", "url": "uri", "date": "date", "datetime": "date-time", "time": "time"}
 
 
-def slug(text: str, fallback: str = "item") -> str:
+def slug(text: str, fallback: str = "item", identifier: bool = False) -> str:
+    """snake_case fragment for names; with ``identifier=True`` also safe as a Python identifier."""
     s = re.sub(r"[^0-9a-zA-Z]+", "_", text or "").strip("_").lower()
     s = re.sub(r"_+", "_", s)[:40].strip("_")
     if not s:
         s = fallback
     if s[0].isdigit():
         s = "n_" + s
-    if keyword.iskeyword(s):
+    if identifier and keyword.iskeyword(s):
         s += "_"
     return s
+
+
+def _ident(name: str) -> str:
+    return slug(name, "arg", identifier=True)
 
 
 def label_of(el: Element) -> str:
@@ -117,6 +122,7 @@ class _Builder:
     def __init__(self, tree: UITree) -> None:
         self.tree = tree
         self.parents = tree.parents()
+        self.index = SelectorIndex(tree)
         self.names: dict[str, int] = {}
         self.actions: list[dict[str, Any]] = []
         self.groups: dict[int, dict[str, Any]] = {}
@@ -134,7 +140,7 @@ class _Builder:
         if entry is None:
             is_root = g is self.tree.root
             gname = "main" if is_root else (g.name or g.role)
-            entry = {"id": "main" if is_root else slug(gname, g.role), "name": gname, "role": g.role, "selector": best_selector(self.tree, g),
+            entry = {"id": "main" if is_root else slug(gname, g.role), "name": gname, "role": g.role, "selector": best_selector(self.tree, g, self.index),
                      "actions": [], "_el": g}
             existing = {e["id"] for e in self.groups.values()}
             if entry["id"] in existing:
@@ -158,8 +164,10 @@ class _Builder:
             extra: dict[str, Any] | None = None, group_el: Element | None = None) -> dict[str, Any]:
         g = self._group_entry(group_el or self.group_for(el))
         name = self.unique_name(base, g)
-        action = {"name": name, "description": description + (f' (in "{g["name"]}")' if g["name"] != "main" else ""),
-                  "kind": kind, "role": el.role, "label": label_of(el), "selector": best_selector(self.tree, el),
+        if g["name"] != "main":
+            description = description.rstrip(".") + f' (in "{g["name"]}").'
+        action = {"name": name, "description": description,
+                  "kind": kind, "role": el.role, "label": label_of(el), "selector": best_selector(self.tree, el, self.index),
                   "group": g["id"], "enabled": el.enabled,
                   "parameters": {"type": "object", "properties": params, "required": required, "additionalProperties": False}}
         if extra:
@@ -234,14 +242,14 @@ class _Builder:
             glabel = (container.name if container is not None and container.role in ("radiogroup", "group") and container.name
                       else str(radios[0].attrs.get("field") or "option"))
             opts = [label_of(r) or r.attrs.get("value", "") for r in radios]
-            sels = {o: best_selector(self.tree, r) for o, r in zip(opts, radios)}
+            sels = {o: best_selector(self.tree, r, self.index) for o, r in zip(opts, radios)}
             current = next((label_of(r) for r in radios if r.states.get("checked") is True), None)
             anchor = radios[0]
             gel = self.group_for(container) if container is not None and container.role in ("radiogroup", "group") else self.group_for(anchor)
             self.add(anchor, "choose", f"choose_{slug(glabel)}", f'Pick one "{glabel}" option: {", ".join(opts)}' + (f" (currently {current})" if current else "") + ".",
                      {"option": {"type": "string", "enum": opts}}, ["option"],
                      {"field_type": "choice", "options": opts, "option_selectors": sels, "label": glabel,
-                      "selector": best_selector(self.tree, container) if container is not None and (container.role == "radiogroup" or container.role == "group" and container.name) else sels[opts[0]],
+                      "selector": best_selector(self.tree, container, self.index) if container is not None and (container.role == "radiogroup" or container.role == "group" and container.name) else sels[opts[0]],
                       "required_field": any(r.states.get("required") for r in radios)}, group_el=gel)
 
     def _radio_container(self, el: Element) -> Element | None:
@@ -268,7 +276,8 @@ class _Builder:
                     continue
             inside = {id(e) for e in gel.iter()}
             acts = [a for a in self.actions if id(a.get("_el")) in inside and a["kind"] != "fill_form"]
-            fields = [a for a in acts if a["kind"] in ("set_text", "select", "toggle", "set_value", "choose") and a["parameters"]["properties"]]
+            fields = [a for a in acts if a["kind"] in ("set_text", "select", "toggle", "set_value", "choose")
+                      and a["parameters"]["properties"] and a["role"] != "button"]  # toggle buttons are view state, not data
             buttons = [a for a in acts if a["kind"] == "click" and a["role"] == "button"]
             if not fields or (g["role"] != "form" and (len(fields) < 2 or not buttons)):
                 continue
@@ -307,9 +316,7 @@ class _Builder:
 
 
 def _is_submit_button(tree: UITree, action: dict[str, Any]) -> bool:
-    from .selectors import resolve_one
-
-    el = resolve_one(tree, action["selector"])
+    el = action.get("_el")
     return el is not None and el.attrs.get("type") == "submit"
 
 
@@ -399,11 +406,11 @@ def to_python_stub(iface: dict[str, Any], class_name: str | None = None) -> str:
         req = set(a["parameters"].get("required", []))
         sig = ["self"]
         for pname, schema in props.items():
-            ident = slug(pname, "arg")
+            ident = _ident(pname)
             if pname in req:
                 sig.append(f"{ident}: {_py_type(schema)}")
         for pname, schema in props.items():
-            ident = slug(pname, "arg")
+            ident = _ident(pname)
             if pname not in req:
                 default = schema.get("default")
                 sig.append(f"{ident}: {_py_type(schema)} | None = {default!r}")
@@ -411,7 +418,7 @@ def to_python_stub(iface: dict[str, Any], class_name: str | None = None) -> str:
         kind = a["kind"]
         if kind == "fill_form":
             for st in a["steps"]:
-                ident = slug(st["param"], "arg")
+                ident = _ident(st["param"])
                 arg = st["arg"]
                 if st["param"] in req:
                     lines.append(f"        self.{st['action']}({arg}={ident})")
@@ -431,10 +438,10 @@ def to_python_stub(iface: dict[str, Any], class_name: str | None = None) -> str:
             continue
         for pname, schema in props.items():
             if "enum" in schema:
-                ident = slug(pname, "arg")
+                ident = _ident(pname)
                 lines.append(f"        if {ident} not in {tuple(schema['enum'])!r}:")
                 lines.append(f"            raise ValueError(f'unknown option {{{ident}!r}}')")
-        kwargs = ", ".join(f"{pname}={slug(pname, 'arg')}" for pname in props)
+        kwargs = ", ".join(f"**{{{pname!r}: {_ident(pname)}}}" if keyword.iskeyword(pname) else f"{pname}={_ident(pname)}" for pname in props)
         lines.append(f"        return self.driver.perform({kind!r}, {a['selector']!r}{', ' + kwargs if kwargs else ''})")
     lines += ["", "", f"ACTIONS = {sorted(by_name)!r}", ""]
     return "\n".join(lines)

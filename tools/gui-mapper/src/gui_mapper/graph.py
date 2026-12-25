@@ -31,7 +31,7 @@ _STRUCTURAL = frozenset({"heading", "dialog", "form", "tablist", "tab", "window"
 def screen_tokens(tree: UITree) -> set[str]:
     """Structural signature of a screen: role+name of controls and landmarks; values, states and
     geometry are ignored so typing into a field does not create a new screen."""
-    toks = {f"title:{tree.title or tree.root.name}"}
+    toks = {"title:" + re.sub(r"\d+", "#", tree.title or tree.root.name)}
     for el in tree.iter():
         if is_interactive(el.role) or el.role in _STRUCTURAL:
             if el.role == "option":

@@ -141,17 +141,17 @@ class _Lexer:
             self.i += 1
         return self.i > start
 
-    def ident(self) -> str:
-        m = re.compile(r"[A-Za-z0-9_\-.$]+").match(self.s, self.i)
+    def ident(self, chars: str = r"[A-Za-z0-9_\-.$]+") -> str:
+        m = re.compile(chars).match(self.s, self.i)
         if not m:
             raise SelectorError(f"expected identifier at {self.i} in {self.s!r}")
         self.i = m.end()
         return m.group(0)
 
-    def string(self) -> str:
+    def string(self, bare: str = r"[A-Za-z0-9_\-.$]+") -> str:
         q = self.peek()
         if q not in ("'", '"'):
-            return self.ident()
+            return self.ident(bare)
         self.i += 1
         out = []
         while True:
@@ -207,7 +207,7 @@ def parse_selector(text: str) -> Selector:
                 comp.ident = lx.string()
             elif ch == "[":
                 lx.skip_ws()
-                attr = lx.ident()
+                attr = lx.ident(r"[A-Za-z0-9_\-.]+")
                 lx.skip_ws()
                 m = re.compile(r"(\*=|\^=|\$=|~=|!=|=)").match(lx.s, lx.i)
                 pred = Predicate(attr=attr)
@@ -215,7 +215,7 @@ def parse_selector(text: str) -> Selector:
                     lx.i = m.end()
                     lx.skip_ws()
                     pred.op = m.group(1)
-                    pred.value = lx.string()
+                    pred.value = lx.string(r"[^\]\s]+")
                     lx.skip_ws()
                     if lx.peek() in ("i", "I") and lx.s[lx.i + 1:lx.i + 2] in ("]", " "):
                         pred.ignore_case = True
@@ -251,25 +251,53 @@ def parse_selector(text: str) -> Selector:
 Match = tuple[tuple[int, ...], Element]
 
 
-def resolve(tree: UITree, selector: str | Selector) -> list[Match]:
+class SelectorIndex:
+    """Per-tree index (element list, role buckets, element → path, memoised results) shared by the
+    many resolutions done while generating selectors. Build a new one after mutating the tree's structure."""
+
+    def __init__(self, tree: UITree) -> None:
+        self.tree = tree
+        self.items: list[Match] = list(tree.walk())
+        self.by_role: dict[str, list[Match]] = {}
+        self.path_by_id: dict[int, tuple[int, ...]] = {}
+        for path, el in self.items:
+            self.by_role.setdefault(el.role, []).append((path, el))
+            self.path_by_id[id(el)] = path
+        self.cache: dict[str, list[Match]] = {}
+
+    def path_of(self, el: Element) -> tuple[int, ...] | None:
+        return self.path_by_id.get(id(el))
+
+
+def _candidates(index: SelectorIndex, step: Compound, contexts: list[Match] | None) -> list[Match]:
+    pool = index.by_role.get(step.role, []) if step.role not in (None, "*") else index.items
+    if contexts is None:
+        return pool
+    out: list[Match] = []
+    for cpath, cel in contexts:
+        n = len(cpath)
+        if step.combinator == ">":
+            out.extend((cpath + (i,), ch) for i, ch in enumerate(cel.children))
+        else:
+            out.extend((p, e) for p, e in pool if len(p) > n and p[:n] == cpath)
+    return out
+
+
+def resolve(tree: UITree, selector: str | Selector, index: SelectorIndex | None = None) -> list[Match]:
+    """All ``(index_path, element)`` matches of *selector*, in document order."""
+    key = selector if isinstance(selector, str) else None
+    if index is not None and key is not None and key in index.cache:
+        return index.cache[key]
     sel = parse_selector(selector) if isinstance(selector, str) else selector
     if sel.index_path is not None:
         el = tree.element_at(sel.index_path)
         return [(sel.index_path, el)] if el is not None else []
+    idx = index or SelectorIndex(tree)
     contexts: list[Match] | None = None
     for step in sel.steps:
         found: list[Match] = []
         seen: set[tuple[int, ...]] = set()
-        if contexts is None:
-            candidates = list(tree.walk())
-        else:
-            candidates = []
-            for cpath, cel in contexts:
-                if step.combinator == ">":
-                    candidates.extend((cpath + (i,), ch) for i, ch in enumerate(cel.children))
-                else:
-                    candidates.extend((cpath + p, e) for p, e in cel.walk() if p)
-        for path, el in candidates:
+        for path, el in _candidates(idx, step, contexts):
             if path in seen:
                 continue
             if step.matches(el):
@@ -277,12 +305,15 @@ def resolve(tree: UITree, selector: str | Selector) -> list[Match]:
                 found.append((path, el))
         found.sort(key=lambda m: m[0])
         if step.nth is not None:
-            idx = step.nth
-            found = [found[idx]] if -len(found) <= idx < len(found) else []
+            i = step.nth
+            found = [found[i]] if -len(found) <= i < len(found) else []
         contexts = found
         if not contexts:
-            return []
-    return contexts or []
+            break
+    result = contexts or []
+    if index is not None and key is not None:
+        index.cache[key] = result
+    return result
 
 
 def resolve_one(tree: UITree, selector: str) -> Element | None:
@@ -328,14 +359,16 @@ class Candidate:
         return {"selector": self.selector, "kind": self.kind, "score": self.score}
 
 
-def _unique_is(tree: UITree, selector: str, path: tuple[int, ...]) -> bool:
-    hits = resolve(tree, selector)
+def _unique_is(tree: UITree, selector: str, path: tuple[int, ...], index: SelectorIndex | None = None) -> bool:
+    hits = resolve(tree, selector, index)
     return len(hits) == 1 and hits[0][0] == path
 
 
-def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: int = 5) -> list[Candidate]:
+def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: int = 5,
+                       index: SelectorIndex | None = None) -> list[Candidate]:
     """Ranked, verified-unique selectors for *target* (best first). The index path is always last."""
-    path = target if isinstance(target, tuple) else tree.path_of(target)
+    index = index or SelectorIndex(tree)
+    path = target if isinstance(target, tuple) else index.path_of(target)
     if path is None:
         raise SelectorError("element is not part of this tree")
     el = tree.element_at(path)
@@ -345,7 +378,7 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
     def add(sel: str, kind: str, score: int) -> bool:
         if any(c.selector == sel for c in out):
             return True
-        if _unique_is(tree, sel, path):
+        if _unique_is(tree, sel, path, index):
             out.append(Candidate(sel, kind, score))
             return True
         return False
@@ -365,10 +398,10 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
         for depth, anc in enumerate(tree.ancestors(path)[:6]):
             anc_path = path[: len(path) - 1 - depth]
             anc_sel = None
-            if anc.automation_id and is_stable_id(anc.automation_id, tree.platform) and _unique_is(tree, format_id(anc.automation_id), anc_path):
+            if anc.automation_id and is_stable_id(anc.automation_id, tree.platform) and _unique_is(tree, format_id(anc.automation_id), anc_path, index):
                 anc_sel = format_id(anc.automation_id)
             elif anc.name and (anc.role in GROUPING_ROLES or anc.role in ("list", "listbox", "table", "tablist", "radiogroup", "tree")) \
-                    and _unique_is(tree, _role_name(anc), anc_path):
+                    and _unique_is(tree, _role_name(anc), anc_path, index):
                 anc_sel = _role_name(anc)
             if anc_sel is None:
                 continue
@@ -378,7 +411,7 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
                 break
     if len(out) < limit:
         base = _role_name(el)
-        hits = resolve(tree, base)
+        hits = resolve(tree, base, index)
         idx = next((i for i, (p, _) in enumerate(hits) if p == path), None)
         if idx is not None:
             add(f"{base}:nth({idx})", "nth", 40 if el.name else 30)
@@ -388,16 +421,17 @@ def generate_selectors(tree: UITree, target: Element | tuple[int, ...], limit: i
     return out
 
 
-def best_selector(tree: UITree, target: Element | tuple[int, ...]) -> str:
-    return generate_selectors(tree, target, limit=2)[0].selector
+def best_selector(tree: UITree, target: Element | tuple[int, ...], index: SelectorIndex | None = None) -> str:
+    return generate_selectors(tree, target, limit=2, index=index)[0].selector
 
 
 def selector_report(tree: UITree, interactive_only: bool = True, limit: int = 4) -> list[dict[str, Any]]:
     rows = []
-    for path, el in tree.walk():
+    index = SelectorIndex(tree)
+    for path, el in index.items:
         if interactive_only and not is_interactive(el.role):
             continue
-        cands = generate_selectors(tree, path, limit=limit)
+        cands = generate_selectors(tree, path, limit=limit, index=index)
         rows.append({"path": "/" + "/".join(map(str, path)), "element": el.label(), "best": cands[0].selector,
                      "score": cands[0].score, "candidates": [c.to_dict() for c in cands]})
     return rows
