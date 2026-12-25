@@ -80,31 +80,31 @@ flowchart LR
 ## Phases
 
 ### Phase 1 — core model and text
-- [ ] Dataclasses for sources, chunks, decisions and selections with stable ids
-- [ ] Identifier-aware tokenizer (camelCase/snake_case/digits), stemming, stopwords, mention extraction
-- [ ] Token estimation: heuristic estimator + optional lazily-imported tiktoken
+- [x] Dataclasses for sources, chunks, decisions and selections with stable ids
+- [x] Identifier-aware tokenizer (camelCase/snake_case/digits), stemming, stopwords, mention extraction
+- [x] Token estimation: heuristic estimator + optional lazily-imported tiktoken
 
 ### Phase 2 — engines
-- [ ] Loaders: files, directories (with ignores), markdown/rst/text docs, chat JSON, tool-output JSON, logs, IronTrace JSONL
-- [ ] Python chunker: functions, classes (split into methods when large) with the imports they use, module header
-- [ ] Brace/blank-line chunker for other languages; markdown heading sections; chat turns; log windows; trace spans
-- [ ] Compression levels with per-language implementations (strip comments/docstrings, signatures-only with `...`, summary line)
-- [ ] Scoring: BM25, identifier overlap, explicit mentions (paths, file names, symbols), recency, type priors, score breakdown
-- [ ] Dependency closure: callee/import propagation and required companions (class header for methods, definitions of used names)
-- [ ] MinHash/shingle near-duplicate elimination with LSH banding
-- [ ] Lazy-greedy submodular selection (coverage with diminishing returns) under budget, choosing a compression level per chunk
-- [ ] Minimum-sufficient mode (stop when marginal gain < threshold)
-- [ ] Packer (markdown with file/line provenance), manifest JSON, exclusion explanations
-- [ ] Evaluation harness: recall, precision, tokens, savings; strategies full / bm25 / random / optimizer; comparison table
-- [ ] Oracle mode: delta-debugging minimal sufficient subset with a judge callable
+- [x] Loaders: files, directories (with ignores), markdown/rst/text docs, chat JSON, tool-output JSON, logs, IronTrace JSONL
+- [x] Python chunker: functions, classes (split into methods when large) with the imports they use, module header
+- [x] Brace/blank-line chunker for other languages; markdown heading sections; chat turns; log windows; trace spans
+- [x] Compression levels with per-language implementations (strip comments/docstrings, signatures-only with `...`, summary line)
+- [x] Scoring: BM25, identifier overlap, explicit mentions (paths, file names, symbols), recency, type priors, score breakdown
+- [x] Dependency closure: callee/import propagation and required companions (class header for methods, definitions of used names)
+- [x] MinHash/shingle near-duplicate elimination with LSH banding
+- [x] Lazy-greedy submodular selection (coverage with diminishing returns) under budget, choosing a compression level per chunk
+- [x] Minimum-sufficient mode (stop when marginal gain < threshold)
+- [x] Packer (markdown with file/line provenance), manifest JSON, exclusion explanations
+- [x] Evaluation harness: recall, precision, tokens, savings; strategies full / bm25 / random / optimizer; comparison table
+- [x] Oracle mode: delta-debugging minimal sufficient subset with a judge callable
 
 ### Phase 3 — CLI
-- [ ] `select`, `pack`, `explain`, `eval`, `chunk`, `tokens` with `--json`
+- [x] `select`, `pack`, `explain`, `eval`, `chunk`, `tokens` with `--json`
 
 ### Phase 4 — tests, examples, docs
-- [ ] `examples/`: sample codebase, docs, chat history, tool output, log, IronTrace run, tasks with gold labels
-- [ ] Unit tests for every engine; end-to-end CLI tests via `python -m context_optimizer`
-- [ ] README with quickstart, CLI reference, Python API, interop, design notes
+- [x] `examples/`: sample codebase, docs, chat history, tool output, log, IronTrace run, tasks with gold labels
+- [x] Unit tests for every engine; end-to-end CLI tests via `python -m context_optimizer`
+- [x] README with quickstart, CLI reference, Python API, interop, design notes
 
 ## Test strategy
 

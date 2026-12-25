@@ -38,6 +38,8 @@ def _task(args) -> str:
 
 def _pool(args, co: ContextOptimizer):
     paths = list(args.sources or [])
+    if args.task_file and args.task:  # with --task-file the first positional is a source, not the task
+        paths.insert(0, args.task)
     if not paths:
         raise CliError("give at least one source file or directory")
     sources = load_sources(paths, base=args.base, excludes=args.exclude or ())
@@ -232,9 +234,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):  # never crash on characters the console cannot encode
+    for stream in (sys.stdout, sys.stderr):  # UTF-8 output everywhere (also on Windows pipes); never crash on encoding
         if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         return int(args.func(args) or 0)
     except (CliError, FileNotFoundError, ValueError, KeyError) as e:

@@ -79,16 +79,20 @@ def _collapse_repeats(text: str) -> str:
     norm = lambda s: re.sub(r"\d+", "#", s)  # noqa: E731 - lines differing only in numbers count as repeats
 
     def flush():
-        if count > 1:
+        if count > 2:  # collapsing two lines would not save anything
             out.append(f"    … (×{count - 1} similar lines)")
+        elif count == 2:
+            out.append(last)
+    last = ""
     for line in text.split("\n"):
         key = norm(line)
         if key == prev:
             count += 1
+            last = line
             continue
         flush()
         out.append(line)
-        prev, count = key, 1
+        prev, count, last = key, 1, line
     flush()
     return "\n".join(out)
 
