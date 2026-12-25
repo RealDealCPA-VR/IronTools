@@ -395,9 +395,9 @@ folder with `PYTHONPATH=src` (PowerShell: `$env:PYTHONPATH="src"`). Every tool R
 | 11 | [context-optimizer](tools/context-optimizer) | 3,371 | 911 | **74** | `████` |
 | 12 | [environment-cloner](tools/environment-cloner) | 3,298 | 1,224 | **110** | `██████` |
 | 13 | [gui-mapper](tools/gui-mapper) | 3,882 | 1,547 | **251** | `██████████████` |
-| 14 | [experiment-engine](tools/experiment-engine) | 2,791 | 1,018 | **76** | `████` |
+| 14 | [experiment-engine](tools/experiment-engine) | 2,791 | 1,068 | **76** | `████` |
 | 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
-| | **Total** | **56,752** | **19,065** | **1,831** | 15 / 15 suites green |
+| | **Total** | **56,752** | **19,115** | **1,831** | 15 / 15 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 

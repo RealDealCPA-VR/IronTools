@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
 import pytest
@@ -29,8 +30,10 @@ def _cli(*args: str) -> subprocess.CompletedProcess[str]:
                           encoding="utf-8", env=env, timeout=180)
 
 
-def test_executor_survives_broken_pool_during_submit(tmp_path: Path) -> None:
-    # Repeatedly trigger crash + queued units so pool breaks while more units await submission
+def test_executor_survives_broken_pool_during_submit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Real 2-worker process pool with two crashing units and three healthy units:
+    # depending on scheduling, crash1 and crash2 may land in the same pool (1 restart)
+    # or separate pools (2 restarts); either way both crashes are isolated and all 5 units finish.
     ex = Executor("process", workers=2, grace=1.0)
     units = [
         exec_unit(tmp_path, "crash", name="crash1"),
@@ -40,12 +43,59 @@ def test_executor_survives_broken_pool_during_submit(tmp_path: Path) -> None:
         exec_unit(tmp_path, "inplace_sort", name="g3"),
     ]
     results = ex.run(units)
+    assert len(results) == 5
     by = {r["candidate"]: r["records"] for r in results}
     assert set(by) == {"crash1", "crash2", "g1", "g2", "g3"}
     assert all(r["error_kind"] == "crash" for r in by["crash1"])
     assert all(r["error_kind"] == "crash" for r in by["crash2"])
     assert all(r["ok"] and r["correct"] for name in ("g1", "g2", "g3") for r in by[name])
-    assert ex.crashes == 2 and ex.restarts >= 2
+    assert ex.crashes == 2 and ex.restarts >= 1
+
+    # Deterministic check of the pool.submit() BrokenProcessPool recovery path:
+    # simulate a pool breaking on the 2nd submit while the 1st unit is in flight and a 3rd is queued.
+    det_ex = Executor("process", workers=2, grace=1.0)
+    real_new_pool = det_ex._new_pool
+    pool_creations = 0
+    submit_breaks = 0
+
+    class _BreakOnSecondSubmitPool:
+        def __init__(self, real_pool) -> None:
+            self._real = real_pool
+            self._submits = 0
+
+        def submit(self, fn, *args, **kwargs):
+            nonlocal submit_breaks
+            self._submits += 1
+            if self._submits == 2:
+                submit_breaks += 1
+                raise BrokenProcessPool("simulated pool break during submit")
+            return self._real.submit(fn, *args, **kwargs)
+
+        def shutdown(self, *args, **kwargs):
+            return self._real.shutdown(*args, **kwargs)
+
+        def __getattr__(self, name: str):
+            return getattr(self._real, name)
+
+    def _wrapped_new_pool():
+        nonlocal pool_creations
+        pool_creations += 1
+        real_pool = real_new_pool()
+        return _BreakOnSecondSubmitPool(real_pool) if pool_creations == 1 else real_pool
+
+    monkeypatch.setattr(det_ex, "_new_pool", _wrapped_new_pool)
+    det_units = [
+        exec_unit(tmp_path / "det_g1", "good_sort", name="g1"),
+        exec_unit(tmp_path / "det_g2", "good_sort", name="g2"),
+        exec_unit(tmp_path / "det_g3", "inplace_sort", name="g3"),
+    ]
+    det_results = det_ex.run(det_units)
+    assert submit_breaks == 1 and pool_creations == 2
+    assert det_ex.restarts == 1 and det_ex.crashes == 0
+    assert len(det_results) == 3
+    det_by = {r["candidate"]: r["records"] for r in det_results}
+    assert set(det_by) == {"g1", "g2", "g3"}
+    assert all(r["ok"] and r["correct"] for name in ("g1", "g2", "g3") for r in det_by[name])
 
 
 def test_selection_zero_median_and_negative_metrics_and_missing_max() -> None:
