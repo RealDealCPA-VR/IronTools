@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/python-3.10%2B-4cc9f0?style=for-the-badge&logo=python&logoColor=white&labelColor=0b0f17" alt="Python 3.10+"/>
   <img src="https://img.shields.io/badge/runtime%20deps-zero-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="zero runtime dependencies"/>
   <a href=".github/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/RealDealCPA-VR/IronTools/ci.yml?branch=main&style=for-the-badge&label=CI&labelColor=0b0f17" alt="CI status"/></a>
-  <img src="https://img.shields.io/badge/tests-2%2C044%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="2,044 tests passing"/>
+  <img src="https://img.shields.io/badge/tests-2%2C105%20passing-06d6a0?style=for-the-badge&labelColor=0b0f17" alt="2,105 tests passing"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b388ff?style=for-the-badge&labelColor=0b0f17" alt="MIT license"/></a>
 </p>
 
@@ -450,7 +450,7 @@ Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and
 
 | Guide | What it covers |
 |---|---|
-| 🤖 **[Claude Code](docs/recipes/claude-code.md)** | Connect `irontools mcp serve` (16 MCP tools), import Claude Code transcripts (`--format claude-code`), verify claims, and launch `irontools ui` |
+| 🤖 **[Claude Code](docs/recipes/claude-code.md)** | Connect `irontools mcp serve` (20 MCP tools), import Claude Code transcripts (`--format claude-code`), verify claims, and launch `irontools ui` |
 | 🧩 **[OpenAI, Anthropic & Gemini Agents](docs/recipes/openai-agents.md)** | 2-line duck-typed wrappers (`wrap_openai`, `wrap_anthropic`, `wrap_gemini`, `@trace_tool`), offline log import, replay & live HTTP fallbacks |
 | 🚦 **[GitHub Actions CI](docs/recipes/github-actions.md)** | Reusable composite action ([`.github/actions/verify/action.yml`](.github/actions/verify/action.yml)) with SARIF 2.1.0 Code Scanning, JUnit XML & Job Summaries |
 | 💸 **[Cost & Context Optimization](docs/recipes/cost-optimization.md)** | Combine `context-pack` (93% token savings), `optimize-traces` (83% calls distilled), `decision-distiller`, and `model-profiler` Pareto routing |
@@ -482,8 +482,8 @@ Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and
 | 13 | [gui-mapper](tools/gui-mapper) | 5,070 | 2,589 | **262** | `███████████████` |
 | 14 | [experiment-engine](tools/experiment-engine) | 3,572 | 1,425 | **81** | `█████` |
 | 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
-| — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 5,279 | 2,564 | **108** | `██████` |
-| | **Total** | **73,669** | **26,996** | **2,044** | 16 / 16 suites green |
+| — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 6,839 | 4,062 | **169** | `██████████` |
+| | **Total** | **75,229** | **28,494** | **2,105** | 16 / 16 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
