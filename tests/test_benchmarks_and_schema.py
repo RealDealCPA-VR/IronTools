@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import importlib.util
 import io
 import json
@@ -679,9 +680,21 @@ def test_build_dists_verify_contents_and_sha256_pure_stdlib(tmp_path: Path) -> N
     assert lines[0].split()[0] == hashlib.sha256(whl.read_bytes()).hexdigest()
 
 
-def test_build_dists_cli_smoke_single_package(tmp_path: Path) -> None:
+def _has_pep639_build_toolchain() -> bool:
+    """Return True when both ``build`` and ``setuptools>=77`` are installed."""
     if importlib.util.find_spec("build") is None:
-        pytest.skip("python-build is not installed in this pytest-only environment")
+        return False
+    try:
+        setuptools_ver = importlib.metadata.version("setuptools")
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    match = re.match(r"(\d+)", setuptools_ver)
+    return match is not None and int(match.group(1)) >= 77
+
+
+def test_build_dists_cli_smoke_single_package(tmp_path: Path) -> None:
+    if not _has_pep639_build_toolchain():
+        pytest.skip("python-build and setuptools>=77 are required for --no-isolation wheel/sdist smoke build")
 
     orig_readme = (ROOT / "README.md").read_bytes()
     outdir = tmp_path / "dist"

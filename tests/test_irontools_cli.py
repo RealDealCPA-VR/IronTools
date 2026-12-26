@@ -1,8 +1,11 @@
 """Tests for the unified IronTools CLI, registry, config (including Python 3.10 TOML fallback), and demo."""
 from __future__ import annotations
 
+import importlib.metadata
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -375,12 +378,26 @@ def test_cli_subprocess_entrypoint(irontools_repo_root: Path) -> None:
 # PEP 639 / PEP 561 packaging & wheel-installed (no repo checkout) safety
 # ---------------------------------------------------------------------------
 
+def _can_build_pep639_wheel() -> bool:
+    """Return True when ``python -m build --no-isolation`` can build PEP 639 wheels."""
+    if importlib.util.find_spec("build") is None:
+        return False
+    try:
+        setuptools_ver = importlib.metadata.version("setuptools")
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    match = re.match(r"(\d+)", setuptools_ver)
+    return match is not None and int(match.group(1)) >= 77
+
+
 def test_pep639_and_pep561_wheel_contents(irontools_repo_root: Path, tmp_path: Path) -> None:
     import shutil
     import zipfile
 
     py_typed = irontools_repo_root / "src" / "irontools" / "py.typed"
     assert py_typed.is_file()
+    license_file = irontools_repo_root / "LICENSE"
+    assert license_file.is_file()
 
     pyproject_text = (irontools_repo_root / "pyproject.toml").read_text(encoding="utf-8")
     parsed = loads_toml(pyproject_text)
@@ -391,6 +408,12 @@ def test_pep639_and_pep561_wheel_contents(irontools_repo_root: Path, tmp_path: P
     assert parsed["project"]["dependencies"] == []
     assert parsed["project"]["requires-python"] == ">=3.10"
     assert not any(c.startswith("License ::") for c in parsed["project"]["classifiers"])
+    assert parsed["tool"]["setuptools"]["package-data"]["irontools"] == ["py.typed"]
+
+    if not _can_build_pep639_wheel():
+        # Pytest-only environments (e.g. the zero-dep CI test job) do not install `build`
+        # or `setuptools>=77`; full wheel/sdist builds are verified in `dist-check`.
+        return
 
     # Stage an isolated copy in tmp_path so building never leaves build/ or *.egg-info in the repo
     pkg_dir = tmp_path / "pkg"

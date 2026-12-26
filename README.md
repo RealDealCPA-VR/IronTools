@@ -482,8 +482,8 @@ Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and
 | 13 | [gui-mapper](tools/gui-mapper) | 5,070 | 2,589 | **262** | `███████████████` |
 | 14 | [experiment-engine](tools/experiment-engine) | 3,572 | 1,425 | **81** | `█████` |
 | 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
-| — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 6,839 | 4,062 | **169** | `██████████` |
-| | **Total** | **75,229** | **28,494** | **2,105** | 16 / 16 suites green |
+| — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 6,839 | 4,098 | **169** | `██████████` |
+| | **Total** | **75,229** | **28,530** | **2,105** | 16 / 16 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
