@@ -147,7 +147,7 @@ class BlobStore:
             p = self.path_for(sha)
             try:
                 st = p.stat()
-                if now - st.st_mtime < min_age:
+                if min_age > 0 and now - st.st_mtime < min_age:
                     continue
                 size = st.st_size
                 if not dry_run:

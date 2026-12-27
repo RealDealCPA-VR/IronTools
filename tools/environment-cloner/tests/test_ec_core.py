@@ -74,6 +74,7 @@ def test_blob_store(tmp_path):
     other = store.put_bytes(b"other")
     assert sorted(store.iter_blobs()) == sorted([sha, other])
     assert store.gc([sha], dry_run=True) == (1, 5)
+    assert store.gc([sha], dry_run=True, min_age=0.0, now=0.0) == (1, 5)  # min_age=0 ignores NTFS mtime skew
     assert store.gc([sha], min_age=3600) == (0, 0)  # grace period protects fresh blobs
     assert store.gc([sha]) == (1, 5)
     assert list(store.iter_blobs()) == [sha]

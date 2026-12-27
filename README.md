@@ -478,12 +478,12 @@ Copy-paste guides for wiring IronTools into real agent stacks, CI pipelines, and
 | 09 | [objective-verifier](tools/objective-verifier) | 3,642 | 1,442 | **142** | `████████` |
 | 10 | [model-profiler](tools/model-profiler) | 3,627 | 1,568 | **118** | `███████` |
 | 11 | [context-optimizer](tools/context-optimizer) | 3,514 | 1,053 | **78** | `████` |
-| 12 | [environment-cloner](tools/environment-cloner) | 3,638 | 1,604 | **125** | `███████` |
+| 12 | [environment-cloner](tools/environment-cloner) | 3,638 | 1,605 | **125** | `███████` |
 | 13 | [gui-mapper](tools/gui-mapper) | 5,070 | 2,587 | **262** | `███████████████` |
 | 14 | [experiment-engine](tools/experiment-engine) | 3,572 | 1,423 | **81** | `█████` |
 | 15 | [decision-distiller](tools/decision-distiller) | 3,217 | 1,246 | **87** | `█████` |
 | — | [irontools (CLI, MCP, UI, conformance)](src/irontools) | 7,038 | 4,117 | **169** | `██████████` |
-| | **Total** | **75,433** | **28,540** | **2,105** | 16 / 16 suites green |
+| | **Total** | **75,433** | **28,541** | **2,105** | 16 / 16 suites green |
 
 Every suite also passes in one combined pytest session. CI runs each suite in isolation, a combined pytest session, and PEP 517 package/CLI install checks on Linux, macOS and Windows with Python 3.10 and 3.13.
 
