@@ -334,7 +334,7 @@ jobs:
           PY
 
   lint:
-    name: Static syntax & undefined-name lint (ruff)
+    name: Static lint, dead-code & complexity gate (ruff)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -344,8 +344,13 @@ jobs:
           python-version: "3.13"
       - name: Install ruff (CI-only check)
         run: python -m pip install ruff
-      - name: Check syntax errors and undefined names
+      - name: Check syntax, undefined names, dead code, and bugbear reliability rules
         run: >-
           ruff check src tools tests scripts benchmarks
-          --exclude "tools/*/examples"
-          --select E9,F63,F7,F82
+          --exclude examples
+          --select E9,F63,F7,F82,F401,F841,F811,B010,B011,B023,B033,B904
+      - name: Enforce complexity ceiling (McCabe <= 15) on core platform and scripts
+        run: >-
+          ruff check src scripts
+          --select C901
+          --config lint.mccabe.max-complexity=15
