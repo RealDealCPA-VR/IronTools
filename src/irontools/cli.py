@@ -587,6 +587,23 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+_NO_CONFIG_HANDLERS: dict[str, Any] = {
+    "list": cmd_list,
+    "doctor": cmd_doctor,
+    "init": cmd_init,
+    "demo": cmd_demo,
+    "completions": cmd_completions,
+}
+
+_CONFIG_HANDLERS: dict[str, Any] = {
+    "mcp": cmd_mcp,
+    "verify-run": cmd_verify_run,
+    "optimize-traces": cmd_optimize_traces,
+    "context-pack": cmd_context_pack,
+    "ui": cmd_ui,
+}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     _configure_stdio()
     ensure_tool_paths()
@@ -610,36 +627,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         return int(exc.code) if isinstance(exc.code, int) else 2
 
-    config_commands = {"mcp", "verify-run", "optimize-traces", "context-pack", "ui"}
-    cfg: dict[str, Any] = {}
-    if ns.command in config_commands:
-        try:
-            cfg, _ = load_config(ns.config)
-        except ConfigError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-
     try:
-        if ns.command == "list":
-            return cmd_list(ns)
-        if ns.command == "doctor":
-            return cmd_doctor(ns)
-        if ns.command == "init":
-            return cmd_init(ns)
-        if ns.command == "demo":
-            return cmd_demo(ns)
-        if ns.command == "completions":
-            return cmd_completions(ns)
-        if ns.command == "mcp":
-            return cmd_mcp(ns, cfg)
-        if ns.command == "verify-run":
-            return cmd_verify_run(ns, cfg)
-        if ns.command == "optimize-traces":
-            return cmd_optimize_traces(ns, cfg)
-        if ns.command == "context-pack":
-            return cmd_context_pack(ns, cfg)
-        if ns.command == "ui":
-            return cmd_ui(ns, cfg)
+        if ns.command in _NO_CONFIG_HANDLERS:
+            return _NO_CONFIG_HANDLERS[ns.command](ns)
+        if ns.command in _CONFIG_HANDLERS:
+            cfg, _ = load_config(ns.config)
+            return _CONFIG_HANDLERS[ns.command](ns, cfg)
     except (PipelineInputError, ConfigError, ToolUnavailableError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

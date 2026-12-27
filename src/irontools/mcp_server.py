@@ -1015,16 +1015,15 @@ class IronToolsMcpServer:
         out["rendered"] = diff.render()
         return out
 
-    def _tool_fr_import(self, args: dict[str, Any]) -> dict[str, Any]:
-        fr = import_tool("flight-recorder")
+    def _parse_fr_import_args(self, fr: Any, args: dict[str, Any]) -> dict[str, Any]:
         raw_path = args.get("path")
         raw_text = args.get("text")
-        has_path = isinstance(raw_path, str) and bool(raw_path.strip())
-        has_text = isinstance(raw_text, str) and bool(raw_text.strip())
         if raw_path is not None and not isinstance(raw_path, str):
             raise McpParamError("'path' must be a string")
         if raw_text is not None and not isinstance(raw_text, str):
             raise McpParamError("'text' must be a string")
+        has_path = isinstance(raw_path, str) and bool(raw_path.strip())
+        has_text = isinstance(raw_text, str) and bool(raw_text.strip())
         if has_path == has_text:
             raise McpParamError("provide exactly one of 'path' or 'text'")
 
@@ -1034,16 +1033,13 @@ class IronToolsMcpServer:
         fmt = raw_fmt.strip().lower()
         if fmt not in fr.IMPORT_FORMATS:
             raise McpParamError(f"unknown format {fmt!r}; expected one of: {', '.join(fr.IMPORT_FORMATS)}")
-        redact = self._opt_bool(args, "redact", True)
-        include_events = self._opt_bool(args, "include_events", True)
-        redactor = None if redact else fr.Redactor.disabled()
 
+        meta_opts: dict[str, str | None] = {}
         for opt_key in ("run_id", "agent", "goal"):
-            if args.get(opt_key) is not None and not isinstance(args[opt_key], str):
+            val = args.get(opt_key)
+            if val is not None and not isinstance(val, str):
                 raise McpParamError(f"{opt_key!r} must be a string")
-        run_id = args["run_id"] if args.get("run_id") else None
-        agent = args["agent"] if args.get("agent") else None
-        goal = args["goal"] if args.get("goal") else None
+            meta_opts[opt_key] = val if val else None
 
         output_path: Path | None = None
         if args.get("output") is not None:
@@ -1053,29 +1049,45 @@ class IronToolsMcpServer:
             if output_path.exists() and output_path.is_dir():
                 raise McpParamError(f"'output' points to an existing directory: {args['output']!r}")
 
+        return {
+            "has_path": has_path,
+            "raw_path": raw_path,
+            "raw_text": raw_text,
+            "fmt": fmt,
+            "redactor": None if self._opt_bool(args, "redact", True) else fr.Redactor.disabled(),
+            "include_events": self._opt_bool(args, "include_events", True),
+            "output_path": output_path,
+            **meta_opts,
+        }
+
+    def _tool_fr_import(self, args: dict[str, Any]) -> dict[str, Any]:
+        fr = import_tool("flight-recorder")
+        opts = self._parse_fr_import_args(fr, args)
+        output_path: Path | None = opts["output_path"]
+
         written_path: Path | None = None
-        if has_path:
-            src_path = self._resolve_path(str(raw_path))
+        if opts["has_path"]:
+            src_path = self._resolve_path(str(opts["raw_path"]))
             if not src_path.is_file():
                 raise FileNotFoundError(f"source log file not found: {src_path}")
             run, detected_fmt, written_path = fr.import_file(
                 src_path,
-                fmt=fmt,
+                fmt=opts["fmt"],
                 output=output_path,
-                run_id=run_id,
-                agent=agent,
-                goal=goal,
-                redactor=redactor,
+                run_id=opts["run_id"],
+                agent=opts["agent"],
+                goal=opts["goal"],
+                redactor=opts["redactor"],
             )
             source_label = str(src_path)
         else:
             run, detected_fmt = fr.import_text(
-                str(raw_text),
-                fmt=fmt,
-                run_id=run_id,
-                agent=agent,
-                goal=goal,
-                redactor=redactor,
+                str(opts["raw_text"]),
+                fmt=opts["fmt"],
+                run_id=opts["run_id"],
+                agent=opts["agent"],
+                goal=opts["goal"],
+                redactor=opts["redactor"],
             )
             if output_path is not None:
                 written_path = fr.dump_run(run, output_path)
@@ -1101,7 +1113,7 @@ class IronToolsMcpServer:
             "validation": validation,
             "output_path": str(written_path) if written_path is not None else None,
         }
-        if include_events:
+        if opts["include_events"]:
             result["events"] = [e.to_dict() for e in run.events]
         return result
 
@@ -1383,6 +1395,63 @@ class IronToolsMcpServer:
             out["tree"] = tree.to_dict()
         return out
 
+    @staticmethod
+    def _compute_gate_failure_rates(
+        gate_map: dict[str, Any],
+        summaries: dict[str, Any],
+    ) -> dict[str, float]:
+        failure_rates: dict[str, float] = {}
+        all_candidates = list(gate_map.keys()) or list(summaries.keys())
+        for cname in all_candidates:
+            g = gate_map.get(cname)
+            if isinstance(g, dict) and "rate" in g:
+                frate = max(0.0, min(1.0, 1.0 - float(g["rate"])))
+            else:
+                s = summaries.get(cname, {})
+                trials = int(s.get("trials", 0) or 0)
+                correct = int(s.get("correct", 0) or 0)
+                frate = (trials - correct) / trials if trials > 0 else 1.0
+            failure_rates[cname] = round(frate, 6)
+        return failure_rates
+
+    @staticmethod
+    def _evaluate_gate_reasons(
+        results: dict[str, Any],
+        failure_rates: dict[str, float],
+        *,
+        require_winner: bool,
+        fail_on_gated: bool,
+        candidate: str | None,
+        max_failure_rate: float | None,
+    ) -> list[str]:
+        d = results["decision"]
+        gate_map = d.get("gate", {})
+        reasons: list[str] = []
+        if not results.get("input_integrity", True):
+            reasons.append("input integrity mismatch detected")
+        if d.get("status") == "no_eligible":
+            reasons.append("no eligible candidate passed the correctness gate")
+        if require_winner and d.get("status") != "winner":
+            reasons.append(f"expected a single winner, got status={d.get('status')}")
+        if fail_on_gated:
+            gated = [name for name, g in gate_map.items() if not g.get("passed", True)]
+            if gated:
+                reasons.append(f"gated-out candidates: {', '.join(sorted(gated))}")
+        if candidate is not None:
+            if candidate not in gate_map:
+                reasons.append(f"candidate {candidate!r} not found in results")
+            elif not gate_map[candidate].get("passed", True):
+                reasons.append(f"candidate {candidate!r} failed the correctness gate")
+        if max_failure_rate is not None:
+            check_names = [candidate] if candidate is not None else sorted(failure_rates)
+            for cname in check_names:
+                if cname in failure_rates and failure_rates[cname] > max_failure_rate + 1e-12:
+                    reasons.append(
+                        f"candidate {cname!r} failure rate {failure_rates[cname]:.1%} "
+                        f"exceeds max_failure_rate {max_failure_rate:.1%}"
+                    )
+        return reasons
+
     def _tool_ee_gate(self, args: dict[str, Any]) -> dict[str, Any]:
         exp_mod = import_tool("experiment-engine")
         path = self._resolve_path(self._req_str(args, "path"))
@@ -1406,48 +1475,17 @@ class IronToolsMcpServer:
         d = results["decision"]
         gate_map = d.get("gate", {})
         summaries = results.get("summaries", {})
-        reasons: list[str] = []
-
-        if not results.get("input_integrity", True):
-            reasons.append("input integrity mismatch detected")
-        if d.get("status") == "no_eligible":
-            reasons.append("no eligible candidate passed the correctness gate")
-        if require_winner and d.get("status") != "winner":
-            reasons.append(f"expected a single winner, got status={d.get('status')}")
-        if fail_on_gated:
-            gated = [name for name, g in gate_map.items() if not g.get("passed", True)]
-            if gated:
-                reasons.append(f"gated-out candidates: {', '.join(sorted(gated))}")
-        if candidate is not None:
-            if candidate not in gate_map:
-                reasons.append(f"candidate {candidate!r} not found in results")
-            elif not gate_map[candidate].get("passed", True):
-                reasons.append(f"candidate {candidate!r} failed the correctness gate")
-
-        failure_rates: dict[str, float] = {}
-        all_candidates = list(gate_map.keys()) or list(summaries.keys())
-        for cname in all_candidates:
-            g = gate_map.get(cname)
-            if isinstance(g, dict) and "rate" in g:
-                frate = max(0.0, min(1.0, 1.0 - float(g["rate"])))
-            else:
-                s = summaries.get(cname, {})
-                trials = int(s.get("trials", 0) or 0)
-                correct = int(s.get("correct", 0) or 0)
-                frate = (trials - correct) / trials if trials > 0 else 1.0
-            failure_rates[cname] = round(frate, 6)
-
-        if max_failure_rate is not None:
-            check_names = [candidate] if candidate is not None else sorted(failure_rates)
-            for cname in check_names:
-                if cname in failure_rates and failure_rates[cname] > max_failure_rate + 1e-12:
-                    reasons.append(
-                        f"candidate {cname!r} failure rate {failure_rates[cname]:.1%} "
-                        f"exceeds max_failure_rate {max_failure_rate:.1%}"
-                    )
-
+        failure_rates = self._compute_gate_failure_rates(gate_map, summaries)
+        reasons = self._evaluate_gate_reasons(
+            results,
+            failure_rates,
+            require_winner=require_winner,
+            fail_on_gated=fail_on_gated,
+            candidate=candidate,
+            max_failure_rate=max_failure_rate,
+        )
         passed = not reasons
-        lb = exp_mod.leaderboard(results) if isinstance(results.get("summaries"), dict) else []
+        lb = exp_mod.leaderboard(results) if isinstance(summaries, dict) else []
         return {
             "path": str(path),
             "experiment": (results.get("experiment") or {}).get("name"),
