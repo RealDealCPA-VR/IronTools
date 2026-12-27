@@ -299,7 +299,7 @@ def score_numeric(response: str, reference: Any, spec: dict[str, Any], ctx: Scor
     except (TypeError, ValueError):
         parsed = extract_answer_number(str(reference))
         if parsed is None:
-            raise ValueError(f"reference {reference!r} has no number")
+            raise ValueError(f"reference {reference!r} has no number") from None
         want = parsed
     tol = float(spec.get("tolerance", 1e-6))
     rel = float(spec.get("rel_tolerance", 0.0))

@@ -357,7 +357,7 @@ class Replayer(Recorder):
                 ),
                 fatal=True,
             )
-            assert False, "unreachable"  # pragma: no cover
+            raise AssertionError("unreachable")  # pragma: no cover
         if res.data.get("ok", True):
             return res.data.get("output")
         raise _builtin_exception(res.data.get("error"))

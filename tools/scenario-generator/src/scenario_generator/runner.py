@@ -540,9 +540,9 @@ def run_scenarios(scenarios: Sequence[Scenario], target: CallableTarget | Comman
         if minimize_failures and status == "fail" and inv.outcome == "crashed":
             sig = inv.signature()
 
-            def still_fails(candidate: Any, _sc: Scenario = sc) -> bool:
+            def still_fails(candidate: Any, _sc: Scenario = sc, _sig: Any = sig) -> bool:
                 p = {**_sc.to_dict(), "input": candidate} if target.pass_scenario else candidate
-                return target.invoke(p).signature() == sig
+                return target.invoke(p).signature() == _sig
 
             res.minimized, res.minimize_tests = minimize(sc.input, still_fails, max_minimize_tests)
         results.append(res)

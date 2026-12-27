@@ -24,7 +24,7 @@ KNOWN_COMMANDS = {
     "crontab", "nginx", "sqlite3", "flask", "django-admin", "rails", "bundle", "gem", "php",
     "composer", "minikube", "kind", "vagrant", "packer", "vault", "consul", "nomad", "uv", "ruff",
     "black", "mypy", "pre-commit", "env", "set", "unset", "pwd", "sleep", "true", "false", "test",
-    "cmd", "del", "copy", "move", "dir", "type", "where", "which", "setx", "certutil", "openssl",
+    "cmd", "del", "copy", "move", "dir", "type", "where", "which", "setx", "certutil",
     "htpasswd", "base64", "sha256sum", "shasum", "md5sum", "diff", "patch", "xargs", "sort",
     "uniq", "wc", "tee", "less", "more", "watch", "nohup", "screen", "tmux", "kubectx", "k9s",
     "skaffold", "tilt", "eksctl", "doctl", "flyctl", "heroku", "vercel", "netlify", "firebase",

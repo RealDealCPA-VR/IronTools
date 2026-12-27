@@ -593,9 +593,9 @@ class Extractor:
             if PARAM_SECTION_TITLE.match(c.title) or STEP_TITLE.match(c.title):
                 doc_blocks.extend((b, True) for b in c.blocks)
         texts = [s.text for s in proc.steps] + [proc.description]
-        apply_param_docs(params, doc_blocks, texts)
+        declared_types = apply_param_docs(params, doc_blocks, texts)
         for p in params.values():
-            t, f = infer_type(p.name, p.default, getattr(p, "_declared_type", None))
+            t, f = infer_type(p.name, p.default, declared_types.get(p.name))
             p.type, p.format = t, f
             if p.default is not None and t in ("integer", "number", "boolean"):
                 from .params import BindingError, coerce
@@ -606,8 +606,6 @@ class Extractor:
             if p.default is not None:
                 p.required = False
             p.secret = p.secret or is_secret(p.name)
-            if hasattr(p, "_declared_type"):
-                delattr(p, "_declared_type")
         proc.parameters = list(params.values())
 
     # ------------------------------------------------------------------ endpoints
@@ -1021,8 +1019,16 @@ def params_from_table(table: Table) -> list[Parameter]:
     return out
 
 
-def apply_param_docs(params: dict[str, Parameter], blocks: list[tuple[Block, bool]], texts: list[str]) -> None:
-    """Attach descriptions, defaults, types and enums from tables, definition lists and prose."""
+def apply_param_docs(
+    params: dict[str, Parameter],
+    blocks: list[tuple[Block, bool]],
+    texts: list[str],
+) -> dict[str, str]:
+    """Attach descriptions, defaults, types and enums from tables, definition lists and prose.
+
+    Returns a mapping of parameter name to declared type/format for type inference.
+    """
+    declared_types: dict[str, str] = {}
     for b, _ in blocks:
         if isinstance(b, Table):
             for p in params_from_table(b):
@@ -1039,7 +1045,7 @@ def apply_param_docs(params: dict[str, Parameter], blocks: list[tuple[Block, boo
                 tgt.enum = p.enum or tgt.enum
                 tgt.documented = True
                 if p.type != "string" or p.format:
-                    setattr(tgt, "_declared_type", p.type if p.format is None else p.format)
+                    declared_types[tgt.name] = p.type if p.format is None else p.format
                 if p.default is None and not p.required:
                     tgt.required = False
         elif isinstance(b, ListBlock):
@@ -1054,6 +1060,7 @@ def apply_param_docs(params: dict[str, Parameter], blocks: list[tuple[Block, boo
             if name in params and not params[name].description:
                 params[name].description = m.group(2).strip()
                 params[name].documented = True
+    return declared_types
 
 
 def _deflist(params: dict[str, Parameter], text: str) -> None:
