@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .models import Cluster, ErrorEvent, Frame
+from .models import Cluster, ErrorEvent
 from .normalize import is_library_frame
 
 _IDENT = re.compile(r"^[A-Za-z_]\w*$")

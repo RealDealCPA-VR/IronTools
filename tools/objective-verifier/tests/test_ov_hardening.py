@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from objective_verifier.checks import CheckResult, Context, explain_check, run_check
+from objective_verifier.checks import Context, explain_check, run_check
 from objective_verifier.compare import CompareError, compare, to_number
 from objective_verifier.crosscheck import claim_polarity, claim_to_clauses, cross_check
 from objective_verifier.engine import ACHIEVED, NOT_ACHIEVED, PARTIAL, verify

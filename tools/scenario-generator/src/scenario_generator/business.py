@@ -21,7 +21,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Callable
 
 from . import synth
-from .synth import Scenario, business_day, iso, money, random_date, rng_for
+from .synth import Scenario, business_day, iso, random_date, rng_for
 
 AS_OF = date(2024, 12, 31)
 TOL = 0.005

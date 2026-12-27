@@ -5,7 +5,7 @@ import pytest
 from context_optimizer import ContextOptimizer, Weights
 from context_optimizer.dedup import MinHasher, clusters, jaccard, near_duplicates, shingles
 from context_optimizer.model import FULL, SIGNATURES, SUMMARY
-from context_optimizer.pack import manifest, pack_markdown
+from context_optimizer.pack import pack_markdown
 from context_optimizer.scoring import Scorer
 from context_optimizer.sources import source_from_text
 
@@ -53,7 +53,7 @@ def test_minhash_estimates_jaccard_and_lsh_finds_near_duplicates():
     a = "the quick brown fox jumps over the lazy dog " * 4
     b = a.replace("lazy", "sleepy", 1)
     c = "completely different text about invoices taxes and coupons " * 4
-    sa, sb, sc = shingles(a, 3), shingles(b, 3), shingles(c, 3)
+    sa, sb = shingles(a, 3), shingles(b, 3)
     mh = MinHasher(128)
     est = mh.similarity(mh.signature(sa), mh.signature(sb))
     assert abs(est - jaccard(sa, sb)) < 0.15

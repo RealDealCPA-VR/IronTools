@@ -193,7 +193,6 @@ def test_risk_refusal(bundle, tmp_path):
 
 def test_precondition_failure(bundle, monkeypatch):
     # GitHub's Ubuntu runners ship pg_dump, so hide it to keep the test host-independent
-    import shutil
     real_which = shutil.which
     monkeypatch.setattr(shutil, "which", lambda cmd, *a, **k: None if cmd == "pg_dump" else real_which(cmd, *a, **k))
     log = run_procedure(bundle.procedure("back_up_database"), {"db_host": "h", "db_port": 1})

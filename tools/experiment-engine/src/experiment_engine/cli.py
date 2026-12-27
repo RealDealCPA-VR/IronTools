@@ -10,7 +10,7 @@ from typing import Any, Sequence
 from . import __version__
 from .compare import compare_results
 from .engine import Engine, clean_json, load_results, save_results
-from .report import FORMATS, leaderboard, render, render_compare, render_gate, render_html, render_markdown
+from .report import FORMATS, leaderboard, render, render_compare, render_gate
 from .selection import _fmt
 from .spec import SpecError, load_experiment, validate
 

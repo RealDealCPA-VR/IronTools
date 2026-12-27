@@ -16,7 +16,7 @@ import textwrap
 import tokenize
 
 from .chunking import _brace_depths
-from .model import CHAT, CODE, DOC, FULL, LOG, SIGNATURES, STRIPPED, SUMMARY, TOOL, TRACE, Chunk
+from .model import CHAT, CODE, DOC, FULL, LOG, SIGNATURES, STRIPPED, TOOL, TRACE, Chunk
 
 _SENT = re.compile(r"(.+?[.!?])(\s|$)", re.S)
 _ERRORISH = re.compile(r"\b(error|exception|traceback|fail(?:ed|ure)?|fatal|panic|critical|warn(?:ing)?|assert)\b", re.I)

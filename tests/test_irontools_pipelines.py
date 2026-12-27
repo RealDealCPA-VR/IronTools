@@ -22,7 +22,6 @@ from irontools.pipelines import (
     PipelineInputError,
     context_pack,
     optimize_traces,
-    verify_run,
 )
 from irontools.registry import import_tool
 

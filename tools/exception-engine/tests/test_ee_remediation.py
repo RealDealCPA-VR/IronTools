@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from exception_engine.models import Cluster, ErrorEvent, ExceptionInfo, Frame
+from exception_engine.models import Cluster, ErrorEvent, ExceptionInfo
 from exception_engine.normalize import annotate
 from exception_engine.remediation import (
     ACTIONS,
