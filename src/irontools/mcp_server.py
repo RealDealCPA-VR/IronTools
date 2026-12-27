@@ -1485,7 +1485,7 @@ class IronToolsMcpServer:
             max_failure_rate=max_failure_rate,
         )
         passed = not reasons
-        lb = exp_mod.leaderboard(results) if isinstance(summaries, dict) else []
+        lb = exp_mod.leaderboard(results) if isinstance(results.get("summaries"), dict) else []
         return {
             "path": str(path),
             "experiment": (results.get("experiment") or {}).get("name"),

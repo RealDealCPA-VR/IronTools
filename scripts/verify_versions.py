@@ -48,23 +48,30 @@ def _normalize_dist_name(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name.strip()).lower()
 
 
-def _import_irontools_toml_fallback(repo_root: Path | None = None) -> Any:
-    """Import canonical Python 3.10 TOML parser from ``irontools.config``."""
-    for candidate_root in (repo_root, DEFAULT_REPO_ROOT):
-        if candidate_root is None:
-            continue
-        src_dir = candidate_root / "src"
+def _import_irontools_toml_fallback() -> Any:
+    """Import canonical Python 3.10 TOML parser from ``irontools.config``.
+
+    Never injects an external audited ``--root`` onto ``sys.path`` (prevents
+    untrusted code execution and ``sys.modules['irontools']`` poisoning).
+    """
+    try:
+        from irontools.config import parse_toml_fallback
+
+        return parse_toml_fallback
+    except ModuleNotFoundError:
+        src_dir = DEFAULT_REPO_ROOT / "src"
         if src_dir.is_dir():
             src_str = str(src_dir.resolve())
             if src_str not in sys.path:
                 sys.path.insert(0, src_str)
-    from irontools.config import parse_toml_fallback
+        from irontools.config import parse_toml_fallback
 
-    return parse_toml_fallback
+        return parse_toml_fallback
 
 
 def load_toml_text(text: str, *, repo_root: Path | None = None, force_fallback: bool = False) -> dict[str, Any]:
     """Parse TOML using stdlib ``tomllib`` (3.11+) or ``irontools.config.parse_toml_fallback`` (3.10)."""
+    del repo_root  # Kept for API compatibility; never loaded onto sys.path.
     cleaned = text.lstrip("\ufeff")
     if _tomllib is not None and not force_fallback:
         parsed = _tomllib.loads(cleaned)
@@ -72,7 +79,7 @@ def load_toml_text(text: str, *, repo_root: Path | None = None, force_fallback: 
             raise ValueError("TOML root must be a table")
         return parsed
 
-    parse_fallback = _import_irontools_toml_fallback(repo_root)
+    parse_fallback = _import_irontools_toml_fallback()
     parsed = parse_fallback(cleaned)
     if not isinstance(parsed, dict):
         raise ValueError("TOML root must be a table")

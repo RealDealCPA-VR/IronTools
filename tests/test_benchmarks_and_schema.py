@@ -537,6 +537,16 @@ def test_verify_versions_detects_all_mismatch_kinds(tmp_path: Path) -> None:
     rep7 = vv.verify_versions(r7, expected_tools=1)
     assert rep7["ok"] is False and any("optional-dependencies" in e and ".all" in e for e in rep7["errors"])
 
+    # Python 3.10 fallback path on external synthetic repo must not inject target repo onto sys.path
+    orig_tomllib = vv._tomllib
+    try:
+        vv._tomllib = None
+        rep_py310 = vv.verify_versions(clean_repo, tag="v0.1.0", expected_tools=1)
+    finally:
+        vv._tomllib = orig_tomllib
+    assert rep_py310["ok"] is True, rep_py310["errors"]
+    assert str((clean_repo / "src").resolve()) not in sys.path
+
 
 def test_build_dists_readme_rewriting_and_staging_preserves_worktree(tmp_path: Path) -> None:
     assert BUILD_DISTS_SCRIPT.is_file()

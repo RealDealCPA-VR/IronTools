@@ -523,6 +523,16 @@ def test_mcp_all_20_tools(irontools_repo_root: Path, tmp_path: Path) -> None:
     assert eg_missing_cand["verdict"] == "FAIL"
     assert any("not found" in r for r in eg_missing_cand["reasons"])
 
+    # Valid results JSON omitting optional "summaries" must return empty leaderboard instead of KeyError
+    no_summaries = {k: v for k, v in exp_results.items() if k != "summaries"}
+    no_sum_path = tmp_path / "exp_no_summaries.json"
+    no_sum_path.write_text(json.dumps(no_summaries), encoding="utf-8")
+    eg_no_sum = _parse_tool_json(
+        _call_tool(srv, "experiment_engine_gate", {"path": str(no_sum_path), "candidate": "fast_sort"})
+    )
+    assert eg_no_sum["verdict"] == "PASS"
+    assert eg_no_sum["leaderboard"] == []
+
     # 18. decision_distiller_rules (train from CSV and load saved model)
     csv_path = tmp_path / "tiny_decisions.csv"
     rows = ["amount,category,decision"]
