@@ -512,21 +512,37 @@ def _extract_metadata_description(metadata_text: str) -> str:
     return parts[1] if len(parts) == 2 else ""
 
 
-def verify_artifact_contents(
-    wheel_path: Path,
-    sdist_path: Path,
+def _verify_readme_text(
+    artifact_name: str,
+    label: str,
+    text: str,
     *,
     is_root: bool,
-    repo: str = DEFAULT_GITHUB_REPO,
-    ref: str = DEFAULT_REF,
-    require_py_typed: bool = False,
-    require_license: bool = False,
+    expected_hero: str,
 ) -> list[str]:
-    """Verify wheel & sdist contents (rewritten README/METADATA, optional py.typed & LICENSE)."""
+    """Validate that a built artifact's README/METADATA contains no unrewritten relative links."""
     errors: list[str] = []
-    expected_hero = f"https://raw.githubusercontent.com/{repo}/{ref}/assets/hero.svg"
+    stripped = _strip_code_for_verify(text)
+    if _REL_ASSET_HTML_RE.search(stripped):
+        errors.append(f"{artifact_name}: {label} still contains relative assets/ link")
+    if _REL_LINK_HTML_RE.search(stripped) or _REL_LINK_MD_RE.search(stripped):
+        errors.append(f"{artifact_name}: {label} still contains unrewritten repo-relative link")
+    if is_root and expected_hero not in text:
+        errors.append(
+            f"{artifact_name}: root {label} missing rewritten hero image URL ({expected_hero})"
+        )
+    return errors
 
-    # 1. Inspect wheel
+
+def _verify_wheel_artifact(
+    wheel_path: Path,
+    *,
+    is_root: bool,
+    expected_hero: str,
+    require_py_typed: bool,
+    require_license: bool,
+) -> list[str]:
+    errors: list[str] = []
     try:
         with zipfile.ZipFile(wheel_path, "r") as zf:
             names = zf.namelist()
@@ -536,25 +552,29 @@ def verify_artifact_contents(
             else:
                 meta_text = zf.read(meta_names[0]).decode("utf-8", errors="replace")
                 desc = _extract_metadata_description(meta_text)
-                stripped_desc = _strip_code_for_verify(desc)
-                if _REL_ASSET_HTML_RE.search(stripped_desc):
-                    errors.append(f"{wheel_path.name}: METADATA still contains relative assets/ link")
-                if _REL_LINK_HTML_RE.search(stripped_desc) or _REL_LINK_MD_RE.search(stripped_desc):
-                    errors.append(f"{wheel_path.name}: METADATA still contains unrewritten repo-relative link")
-                if is_root and expected_hero not in desc:
-                    errors.append(
-                        f"{wheel_path.name}: root METADATA missing rewritten hero image URL ({expected_hero})"
+                errors.extend(
+                    _verify_readme_text(
+                        wheel_path.name, "METADATA", desc, is_root=is_root, expected_hero=expected_hero
                     )
-
+                )
             if require_py_typed and not any(_WHEEL_PY_TYPED_RE.match(n) for n in names):
                 errors.append(f"{wheel_path.name}: missing PEP 561 py.typed marker")
-
             if require_license and not any(_WHEEL_LICENSE_RE.match(n) for n in names):
                 errors.append(f"{wheel_path.name}: missing *.dist-info/licenses/LICENSE")
     except (OSError, zipfile.BadZipFile) as exc:
         errors.append(f"{wheel_path.name}: failed to read wheel: {exc}")
+    return errors
 
-    # 2. Inspect sdist
+
+def _verify_sdist_artifact(
+    sdist_path: Path,
+    *,
+    is_root: bool,
+    expected_hero: str,
+    require_py_typed: bool,
+    require_license: bool,
+) -> list[str]:
+    errors: list[str] = []
     try:
         with tarfile.open(sdist_path, "r:gz") as tf:
             members = tf.getnames()
@@ -567,25 +587,49 @@ def verify_artifact_contents(
                     errors.append(f"{sdist_path.name}: could not extract README.md from sdist")
                 else:
                     sdist_readme = fh.read().decode("utf-8", errors="replace")
-                    stripped_rm = _strip_code_for_verify(sdist_readme)
-                    if _REL_ASSET_HTML_RE.search(stripped_rm):
-                        errors.append(f"{sdist_path.name}: sdist README.md still contains relative assets/ link")
-                    if _REL_LINK_HTML_RE.search(stripped_rm) or _REL_LINK_MD_RE.search(stripped_rm):
-                        errors.append(f"{sdist_path.name}: sdist README.md still contains unrewritten repo-relative link")
-                    if is_root and expected_hero not in sdist_readme:
-                        errors.append(
-                            f"{sdist_path.name}: root sdist README.md missing rewritten hero image URL ({expected_hero})"
+                    errors.extend(
+                        _verify_readme_text(
+                            sdist_path.name,
+                            "sdist README.md",
+                            sdist_readme,
+                            is_root=is_root,
+                            expected_hero=expected_hero,
                         )
-
+                    )
             if require_py_typed and not any(_SDIST_PY_TYPED_RE.match(m) for m in members):
                 errors.append(f"{sdist_path.name}: missing src/<pkg>/py.typed in sdist")
-
             if require_license and not any(_SDIST_LICENSE_RE.match(m) for m in members):
                 errors.append(f"{sdist_path.name}: missing LICENSE in sdist")
     except (OSError, tarfile.TarError) as exc:
         errors.append(f"{sdist_path.name}: failed to read sdist: {exc}")
-
     return errors
+
+
+def verify_artifact_contents(
+    wheel_path: Path,
+    sdist_path: Path,
+    *,
+    is_root: bool,
+    repo: str = DEFAULT_GITHUB_REPO,
+    ref: str = DEFAULT_REF,
+    require_py_typed: bool = False,
+    require_license: bool = False,
+) -> list[str]:
+    """Verify wheel & sdist contents (rewritten README/METADATA, optional py.typed & LICENSE)."""
+    expected_hero = f"https://raw.githubusercontent.com/{repo}/{ref}/assets/hero.svg"
+    return _verify_wheel_artifact(
+        wheel_path,
+        is_root=is_root,
+        expected_hero=expected_hero,
+        require_py_typed=require_py_typed,
+        require_license=require_license,
+    ) + _verify_sdist_artifact(
+        sdist_path,
+        is_root=is_root,
+        expected_hero=expected_hero,
+        require_py_typed=require_py_typed,
+        require_license=require_license,
+    )
 
 
 def _sha256_file(path: Path) -> str:
